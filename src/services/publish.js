@@ -88,6 +88,13 @@ export async function waitForJob(id, timeoutMs = 10 * 60 * 1000) {
 // ---------- validation ----------
 export function resolveFile(file, kinds) {
   if (!file || typeof file !== 'string') throw new Error('file is required: an absolute path on this machine.');
+  // Public https URLs (e.g. a CDN) are passed through as-is: Instagram fetches them directly, no tunnel needed.
+  if (/^https:\/\//i.test(file)) {
+    let ext = '';
+    try { ext = path.extname(new URL(file).pathname).toLowerCase(); } catch { throw new Error(`invalid URL: ${file}`); }
+    if (!kinds.has(ext)) throw new Error(`unsupported file type ${ext || '(none)'}; expected one of ${[...kinds].join(', ')}`);
+    return file;
+  }
   const abs = path.resolve(file);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new Error(`file not found: ${abs}`);
   const ext = path.extname(abs).toLowerCase();
@@ -405,6 +412,13 @@ function releaseTunnel() {
   }
 }
 export async function publicLease(files, log) {
+  const isUrl = f => /^https:\/\//i.test(f);
+  if (files.some(isUrl)) { // remote files keep their own URL; only local ones need a lease
+    const locals = files.filter(f => !isUrl(f));
+    const inner = locals.length ? await publicLease(locals, log) : { urls: [], release: () => {} };
+    let k = 0;
+    return { urls: files.map(f => isUrl(f) ? f : inner.urls[k++]), release: inner.release };
+  }
   const mode = publicUrlMode();
   const base = mode.mode === 'public_base_url' ? mode.base.replace(/\/$/, '') : await openTunnel(log);
   const tokens = files.map(f => { const t = crypto.randomBytes(18).toString('hex'); leases.set(t, { path: f, expires: Date.now() + 60 * 60 * 1000 }); return t; });
