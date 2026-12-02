@@ -14,10 +14,12 @@ import { listChannels, getChannel } from '../services/channels.js';
 import * as control from './control.js';
 import { allowed, carriesPath } from './policy.js';
 import { purgeChannel } from './retention.js';
+import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
+import { installQuotaLedger } from './quota.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
-const SESSION_COOKIE = 'td_session', STATE_COOKIE = 'td_oauth';
+const SESSION_COOKIE = 'td_session', STATE_COOKIE = 'td_oauth', NEXT_COOKIE = 'td_next';
 const REQUIRED_SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl', 'https://www.googleapis.com/auth/yt-analytics.readonly'];
 const FILE_KINDS = new Set(['thumbs', 'clips', 'voiceovers', 'renders', 'made']);
 
@@ -68,6 +70,7 @@ export function createCloudApp() {
   for (const k of ['google_client_id', 'google_client_secret', 'public_base_url']) {
     if (!getSetting(k)) throw new Error(`Hosted TubeDesk needs ${{ google_client_id: 'TUBEDESK_GOOGLE_CLIENT_ID', google_client_secret: 'TUBEDESK_GOOGLE_CLIENT_SECRET', public_base_url: 'TUBEDESK_PUBLIC_URL' }[k]} in the environment.`);
   }
+  installQuotaLedger();
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -93,6 +96,9 @@ export function createCloudApp() {
     next();
   });
 
+  // AI apps talk to these directly, with tokens instead of cookies, so the same-origin rule below does not apply to them.
+  app.use(connectorPublicRoutes({ limiter }));
+
   // Requests that change something must come from TubeDesk's own pages. Browsers attach Origin to every such request;
   // callers without one (scripts) must send a header that a cross-site page cannot add without permission.
   app.use((req, res, next) => {
@@ -109,6 +115,10 @@ export function createCloudApp() {
   app.get('/auth/google', authLimit, (req, res) => {
     const state = crypto.randomBytes(18).toString('base64url');
     setCookie(res, STATE_COOKIE, `${state}.${sign(state)}`, { maxAge: 600 });
+    // coming from an AI app's connection request: return there after sign-in (only to a path TubeDesk itself signed)
+    const next = String(req.query.next || '');
+    if (next.startsWith('/oauth/authorize?') && verify('next:' + next, req.query.sig)) setCookie(res, NEXT_COOKIE, `${Buffer.from(next).toString('base64url')}.${sign('next:' + next)}`, { maxAge: 600 });
+    else clearCookie(res, NEXT_COOKIE);
     const u = new URL(process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth');
     u.searchParams.set('client_id', getSetting('google_client_id'));
     u.searchParams.set('redirect_uri', redirectUri());
@@ -145,6 +155,12 @@ export function createCloudApp() {
     for (const id of ids) control.linkChannel(account.id, id);
     const session = control.createSession(account.id, req.headers['user-agent']);
     setCookie(res, SESSION_COOKIE, session.token, { maxAge: control.SESSION_DAYS * 86400 });
+    const [nextB64, nextMac] = String(cookies(req)[NEXT_COOKIE] || '').split('.');
+    clearCookie(res, NEXT_COOKIE);
+    if (nextB64) {
+      const next = Buffer.from(nextB64, 'base64url').toString('utf8');
+      if (next.startsWith('/oauth/authorize?') && verify('next:' + next, nextMac)) return res.redirect(next);
+    }
     res.redirect(`/?welcome=${created ? 'new' : 'back'}${ids.length ? '' : '&channels=none'}`);
   }));
 
@@ -157,6 +173,8 @@ export function createCloudApp() {
   // ---------- the account ----------
   const requireAccount = (req, res, next) => (req.account ? next() : res.status(401).json({ error: 'Sign in to continue.', signIn: '/auth/google' }));
   const apiLimit = limiter({ windowMs: 60_000, max: Number(process.env.TUBEDESK_API_PER_MINUTE || 300), keyOf: req => req.account?.id || req.ip });
+
+  app.use(connectorAccountRoutes({ requireAccount, listOwned: id => runAs(id, () => listChannels('owned')) }));
 
   app.get('/api/me', requireAccount, (req, res) => {
     const channels = runAs(req.account.id, () => listChannels('owned'));

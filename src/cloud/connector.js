@@ -1,0 +1,201 @@
+// The hosted AI connector: how ChatGPT, Claude and other AI apps connect to a customer's TubeDesk account.
+//   /mcp                      Model Context Protocol over HTTP (JSON-RPC), behind a bearer token
+//   /oauth/register|authorize|token|revoke   OAuth 2.1 with PKCE; the customer approves each app while signed in
+//   /.well-known/…            discovery, so an AI app needs nothing but the TubeDesk address
+// An access token belongs to one account. Every tool call runs inside that account and nowhere else.
+import { Router } from 'express';
+import express from 'express';
+import { getSetting } from '../db.js';
+import { sign, verify } from '../lib/secretbox.js';
+import * as control from './control.js';
+import { toolList, runHostedTool } from './tools.js';
+
+const VERSION = '1.0.0';
+const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+const publicUrl = () => (getSetting('public_base_url', '') || '').replace(/\/$/, '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+const INSTRUCTIONS = base => `TubeDesk (${base}) is this user's YouTube growth tool, connected to their own channel. Use it for anything about their channel: how it is doing, what to make next, keyword research, titles, descriptions, tags, comments and competitors.
+Call "start" first: it returns the channel report, the three biggest problems and the material for video ideas.
+Tools that read never change anything. Tools that change something on YouTube (apply_bulk_edit, reply_to_comment) must only be called after the user has seen exactly what will change and said yes; edits are previewed with preview_bulk_edit and can be put back with undo_bulk_edit.
+Speak plainly to the user: say what you found and what you suggest, not which tools you called. Search volumes are estimates; say so. If a tool says the daily YouTube allowance is used up, tell the user fresh data returns after midnight Pacific and carry on with what is already loaded.`;
+
+/** One JSON-RPC message → its response (null for notifications). */
+export async function handleMessage(msg, { accountId, base }) {
+  const { id, method, params } = msg || {};
+  const note = id === undefined || id === null;
+  const ok = result => (note ? null : { jsonrpc: '2.0', id, result });
+  const fail = (code, message) => (note ? null : { jsonrpc: '2.0', id, error: { code, message } });
+  if (!msg || msg.jsonrpc !== '2.0' || typeof method !== 'string') return { jsonrpc: '2.0', id: id ?? null, error: { code: -32600, message: 'Invalid request.' } };
+  try {
+    if (method === 'initialize') {
+      const protocolVersion = PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0];
+      return ok({ protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'tubedesk', title: 'TubeDesk', version: VERSION }, instructions: INSTRUCTIONS(base) });
+    }
+    if (method.startsWith('notifications/') || method === 'initialized') return null;
+    if (method === 'ping') return ok({});
+    if (method === 'tools/list') return ok({ tools: toolList() });
+    if (method === 'tools/call') {
+      try {
+        const out = await runHostedTool(accountId, params?.name, params?.arguments, { base });
+        return ok({ content: [{ type: 'text', text: JSON.stringify(out ?? null, null, 2) }], isError: false });
+      } catch (e) {
+        // tool errors go back as results the AI can read and act on, never as stack traces
+        return ok({ content: [{ type: 'text', text: `Error: ${e?.status >= 500 ? 'TubeDesk could not complete that. Try again shortly.' : e.message}` }], isError: true });
+      }
+    }
+    if (method === 'resources/list') return ok({ resources: [] });
+    if (method === 'resources/templates/list') return ok({ resourceTemplates: [] });
+    if (method === 'prompts/list') return ok({ prompts: [] });
+    return fail(-32601, `Method not found: ${method}`);
+  } catch (e) { console.error('[mcp]', e); return fail(-32603, 'Internal error.'); }
+}
+
+function validRedirect(uri) {
+  let u; try { u = new URL(uri); } catch { return false; }
+  if (u.hash || u.username || u.password) return false;
+  if (u.protocol === 'https:') return true;
+  return u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname); // apps on the user's own computer
+}
+
+function consentPage({ client, account, channels, request, token }) {
+  const host = new URL(request.redirect_uri).host;
+  const list = channels.length ? channels.map(c => `<li>${esc(c.title || c.id)}</li>`).join('') : '<li>No channel connected yet</li>';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connect ${esc(client.name)} to TubeDesk</title><link rel="stylesheet" href="/app.css"></head><body><main>
+<div class="brand">TubeDesk</div>
+<h1>Connect ${esc(client.name)} to your TubeDesk account?</h1>
+<p>Signed in as <strong>${esc(account.email || account.name || 'your account')}</strong>. You will be sent back to <strong>${esc(host)}</strong>.</p>
+<p>It will be able to:</p>
+<ul><li>Read your channel's videos, analytics, comments and competitors</li><li>Research keywords and video ideas</li><li>Change titles, descriptions and tags, and reply to comments, when you ask it to</li></ul>
+<p>Channels in this account:</p><ul>${list}</ul>
+<p>It cannot see your Google password or your YouTube earnings, and you can disconnect it at any time from TubeDesk.</p>
+<form method="post" action="/oauth/authorize" class="row">
+<input type="hidden" name="request" value="${esc(token)}">
+<button class="button" name="decision" value="allow">Connect</button>
+<button class="button quiet" name="decision" value="deny">Cancel</button>
+</form></main></body></html>`;
+}
+
+/**
+ * Routes that AI apps call directly (no cookies, no browser origin): mount before the same-origin check.
+ */
+export function connectorPublicRoutes({ limiter }) {
+  const r = Router();
+  const base = publicUrl;
+  const noStore = (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); };
+  const form = express.urlencoded({ extended: false, limit: '20kb' });
+  const cors = (req, res, next) => { // discovery and token calls come from other sites' servers and from browser-based apps; they carry no cookies
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  };
+
+  const resourceMeta = (req, res) => res.json({ resource: `${base()}/mcp`, authorization_servers: [base()], bearer_methods_supported: ['header'], scopes_supported: ['tubedesk'], resource_name: 'TubeDesk' });
+  r.use(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server', '/oauth/register', '/oauth/token', '/oauth/revoke', '/mcp'], cors);
+  r.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], resourceMeta);
+  r.get('/.well-known/oauth-authorization-server', (req, res) => res.json({
+    issuer: base(), authorization_endpoint: `${base()}/oauth/authorize`, token_endpoint: `${base()}/oauth/token`, registration_endpoint: `${base()}/oauth/register`,
+    revocation_endpoint: `${base()}/oauth/revoke`, response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
+    code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none'], scopes_supported: ['tubedesk'],
+  }));
+
+  // An AI app introduces itself. It gets an id, never a secret: every connection is proved with PKCE instead.
+  r.post('/oauth/register', limiter({ windowMs: 3600_000, max: 20, keyOf: req => req.ip }), noStore, (req, res) => {
+    const b = req.body || {};
+    const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris.map(String) : [];
+    if (!uris.length || uris.length > 10 || !uris.every(validRedirect)) return res.status(400).json({ error: 'invalid_redirect_uri', error_description: 'redirect_uris must be https:// addresses (or http://localhost for apps on the user\'s computer).' });
+    const name = String(b.client_name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80) || 'AI app';
+    const c = control.registerClient({ name, redirectUris: uris, ip: req.ip });
+    res.status(201).json({ client_id: c.id, client_name: c.name, redirect_uris: c.redirectUris, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' });
+  });
+
+  r.post('/oauth/token', limiter({ windowMs: 60_000, max: 60, keyOf: req => req.ip }), noStore, form, (req, res) => {
+    const b = req.body || {};
+    let out;
+    if (b.grant_type === 'authorization_code') out = control.exchangeAuthCode({ code: b.code, clientId: b.client_id, redirectUri: b.redirect_uri, verifier: b.code_verifier });
+    else if (b.grant_type === 'refresh_token') out = control.refreshGrant({ refreshToken: b.refresh_token, clientId: b.client_id });
+    else return res.status(400).json({ error: 'unsupported_grant_type' });
+    if (out.error) return res.status(400).json({ error: out.error, error_description: 'The code or token is invalid, expired or already used.' });
+    res.json({ access_token: out.access_token, token_type: 'Bearer', expires_in: out.expires_in, refresh_token: out.refresh_token, scope: 'tubedesk' });
+  });
+  r.post('/oauth/revoke', noStore, form, (req, res) => { control.revokeToken(String(req.body?.token || '')); res.json({}); }); // always 200, per RFC 7009
+
+  // ---------- MCP ----------
+  const challenge = res => res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${base()}/.well-known/oauth-protected-resource"`);
+  const mcpLimit = limiter({ windowMs: 60_000, max: Number(process.env.TUBEDESK_MCP_PER_MINUTE || 120), keyOf: req => req.mcp?.account.id || req.ip });
+  r.all('/mcp', noStore, (req, res, next) => {
+    const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '');
+    const who = m ? control.tokenAccount(m[1]) : null;
+    if (!who) { challenge(res); return res.status(401).json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Sign in to TubeDesk to use this connector.' } }); }
+    req.mcp = who;
+    next();
+  }, mcpLimit, w(async (req, res) => {
+    if (req.method === 'DELETE') return res.sendStatus(204); // nothing to end: every call stands alone
+    if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Send JSON-RPC with POST.' } }); }
+    const body = req.body;
+    const ctx = { accountId: req.mcp.account.id, base: base() };
+    if (Array.isArray(body)) {
+      if (!body.length || body.length > 20) return res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid batch.' } });
+      const out = (await Promise.all(body.map(m => handleMessage(m, ctx)))).filter(Boolean);
+      return out.length ? res.json(out) : res.sendStatus(202);
+    }
+    const out = await handleMessage(body, ctx);
+    return out ? res.json(out) : res.sendStatus(202);
+  }));
+  return r;
+}
+
+/**
+ * Routes the customer's own browser uses (session cookie, same-origin): the consent screen and the list of connected apps.
+ */
+export function connectorAccountRoutes({ requireAccount, listOwned }) {
+  const r = Router();
+  const form = express.urlencoded({ extended: false, limit: '20kb' });
+  const fields = ['client_id', 'redirect_uri', 'code_challenge', 'state'];
+
+  // Reply to the app with an error, but only at an address that app registered; otherwise show the error here.
+  const bounce = (res, request, params) => { const u = new URL(request.redirect_uri); for (const [k, v] of Object.entries(params)) if (v) u.searchParams.set(k, v); res.redirect(u.toString()); };
+
+  r.get('/oauth/authorize', (req, res) => {
+    const q = req.query;
+    const client = control.getClient(q.client_id);
+    if (!client || !client.redirectUris.includes(String(q.redirect_uri || ''))) return res.status(400).send('This connection request is not valid: the app or its return address is not registered with TubeDesk.');
+    const request = Object.fromEntries(fields.map(f => [f, String(q[f] || '')]));
+    if (q.response_type !== 'code') return bounce(res, request, { error: 'unsupported_response_type', state: request.state });
+    if (q.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(request.code_challenge)) return bounce(res, request, { error: 'invalid_request', error_description: 'PKCE with S256 is required.', state: request.state });
+    if (!req.account) {
+      // sign in first, then come straight back to this request
+      const next = req.originalUrl;
+      return res.redirect(`/auth/google?next=${encodeURIComponent(`${next}`)}&sig=${sign('next:' + next)}`);
+    }
+    const payload = Buffer.from(JSON.stringify({ ...request, account: req.account.id, exp: Date.now() + 10 * 60_000 })).toString('base64url');
+    res.setHeader('Cache-Control', 'no-store');
+    // this page's form ends in a redirect to the app's registered address, so allow exactly that address
+    res.setHeader('Content-Security-Policy', `default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' ${new URL(request.redirect_uri).origin}`);
+    res.send(consentPage({ client, account: req.account, channels: listOwned(req.account.id), request, token: `${payload}.${sign('consent:' + payload)}` }));
+  });
+
+  r.post('/oauth/authorize', requireAccount, form, (req, res) => {
+    const [payload, mac] = String(req.body?.request || '').split('.');
+    let request = null;
+    if (payload && verify('consent:' + payload, mac)) { try { request = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch { /* */ } }
+    // the approval must be for the request this signed-in person was shown, and recent
+    if (!request || request.exp < Date.now() || request.account !== req.account.id) return res.status(400).send('This approval expired. Go back to your AI app and connect again.');
+    const client = control.getClient(request.client_id);
+    if (!client || !client.redirectUris.includes(request.redirect_uri)) return res.status(400).send('This connection request is no longer valid.');
+    if (req.body.decision !== 'allow') return bounce(res, request, { error: 'access_denied', state: request.state });
+    const code = control.createCode({ clientId: client.id, accountId: req.account.id, redirectUri: request.redirect_uri, challenge: request.code_challenge });
+    bounce(res, request, { code, state: request.state });
+  });
+
+  r.get('/api/connections', requireAccount, (req, res) => res.json(control.listGrants(req.account.id)));
+  r.delete('/api/connections/:id', requireAccount, (req, res) => {
+    const n = control.revokeAccountGrant(req.account.id, String(req.params.id));
+    n ? res.json({ disconnected: true }) : res.status(404).json({ error: 'not found' });
+  });
+  return r;
+}

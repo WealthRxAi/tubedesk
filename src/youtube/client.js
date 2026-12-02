@@ -1,7 +1,7 @@
 // YouTube Data API v3 client with transparent caching and a quota ledger.
 // Every call is logged to api_log so the Settings page can show real quota use.
 import crypto from 'node:crypto';
-import { db, getSetting, setSetting } from '../db.js';
+import { db, getSetting, setSetting, CLOUD } from '../db.js';
 import { getAccessToken } from './oauth.js';
 import { fetchRetry } from '../lib/http.js';
 
@@ -89,7 +89,12 @@ export function cacheClear(prefix = '') {
   return db.prepare('DELETE FROM api_cache WHERE key LIKE ?').run(prefix + '%').changes;
 }
 
+// The hosted service shares one Google project between all accounts, so it installs these to keep a platform-wide
+// count next to each account's own ledger. Self-hosted TubeDesk leaves them empty.
+export const quotaHooks = { record: null, check: null, exhausted: null };
+
 export function logApi({ api, endpoint, units, cached, ms, ok = 1 }) {
+  if (api === 'data' && units > 0) quotaHooks.record?.(quotaDay(), units);
   db.prepare('INSERT INTO api_log(day, api, endpoint, units, cached, ms, ok) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(quotaDay(), api, endpoint, units, cached ? 1 : 0, ms || 0, ok ? 1 : 0);
 }
@@ -108,12 +113,15 @@ export function quotaHistory(days = 14) {
 }
 
 function assertQuota(units, { essential = false } = {}) {
+  quotaHooks.check?.(units, { essential });
   const q = quotaToday();
   if (q.exhausted) throw new YouTubeError(`YouTube says today's API quota is used up. It resets at midnight Pacific (in about ${Math.ceil(q.resetsInMinutes / 60)} h); scheduled work picks up again then.`, { status: 429, reason: 'quotaGuard' });
   // the reserve is kept for essential calls (scheduled uploads, autopilot reverts), so research can't starve them
   const reserve = essential ? 0 : Number(getSetting('yt_quota_reserve', 500));
   if (q.units + units > q.limit - reserve) {
-    throw new YouTubeError(`Daily YouTube API quota guard: ${q.units}/${q.limit} units used today; this call needs ${units}. Resets at midnight Pacific. Raise the limit in Settings if your project has a higher quota.`, { status: 429, reason: 'quotaGuard' });
+    throw new YouTubeError(CLOUD
+      ? `This account has used today's YouTube data allowance (${q.units} of ${q.limit} units). It resets at midnight Pacific; everything already loaded still works.`
+      : `Daily YouTube API quota guard: ${q.units}/${q.limit} units used today; this call needs ${units}. Resets at midnight Pacific. Raise the limit in Settings if your project has a higher quota.`, { status: 429, reason: 'quotaGuard' });
   }
 }
 
@@ -149,7 +157,7 @@ export async function ytGet(endpoint, params = {}, { ttl = 3600, channelId = nul
   if (!res.ok) {
     logApi({ api: 'data', endpoint, units, cached: 0, ms, ok: 0 });
     const reason = reasonOf(body);
-    if (QUOTA_REASONS.has(reason)) setSetting('yt_quota_exhausted', quotaDay());
+    if (QUOTA_REASONS.has(reason)) { setSetting('yt_quota_exhausted', quotaDay()); quotaHooks.exhausted?.(quotaDay()); }
     throw new YouTubeError(body?.error?.message || `YouTube API error ${res.status}`, { status: res.status, reason, endpoint });
   }
   logApi({ api: 'data', endpoint, units, cached: 0, ms });
@@ -178,7 +186,7 @@ export async function ytWrite(endpoint, { method = 'POST', params = {}, json = n
   if (!res.ok) {
     logApi({ api: 'data', endpoint, units, cached: 0, ms, ok: 0 });
     const reason = reasonOf(out);
-    if (QUOTA_REASONS.has(reason)) setSetting('yt_quota_exhausted', quotaDay());
+    if (QUOTA_REASONS.has(reason)) { setSetting('yt_quota_exhausted', quotaDay()); quotaHooks.exhausted?.(quotaDay()); }
     throw new YouTubeError(out?.error?.message || `YouTube API error ${res.status}`, { status: res.status, reason, endpoint });
   }
   logApi({ api: 'data', endpoint, units, cached: 0, ms });

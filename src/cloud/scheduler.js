@@ -22,7 +22,7 @@ export const JOBS = {
   // refresh every connected channel and its tracked competitors (also what keeps stored data under 30 days old)
   snapshot: async () => { const { runDailySnapshot } = await import('../jobs/scheduler.js'); return forEachAccount('snapshot', () => runDailySnapshot({ log: () => {} })); },
   // the privacy policy's retention rules
-  retention: async () => { const r = await forEachAccount('retention', () => enforce()); control.pruneSessions(); return r; },
+  retention: async () => { const r = await forEachAccount('retention', () => enforce()); control.pruneSessions(); control.pruneOauth(); return r; },
 };
 
 const tasks = [];

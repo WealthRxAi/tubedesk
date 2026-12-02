@@ -1,0 +1,182 @@
+// The tools the hosted connector offers to AI apps (ChatGPT, Claude…). Each one reads or changes exactly one kind of
+// thing, says so in its annotations, and reaches the account only through the hosted API allowlist (inproc.js).
+// Reading and changing are separate tools so an AI app can let the reads run freely and ask before each change.
+// There are no tools that generate images, video or audio: the connected AI and the web app do that, not this server.
+import { withAccount } from '../db.js';
+import { createToolRunner } from '../../mcp/tools.js';
+import { callApi } from './inproc.js';
+import { platformQuota } from './quota.js';
+
+const str = description => ({ type: 'string', ...(description ? { description } : {}) });
+const int = (description, extra = {}) => ({ type: 'integer', ...(description ? { description } : {}), ...extra });
+const CHANNEL = str('YouTube channel id (UC…). Leave out to use the connected channel.');
+const obj = (properties = {}, required = []) => ({ type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false });
+const q = o => { const u = new URLSearchParams(); for (const [k, v] of Object.entries(o || {})) if (v !== undefined && v !== null && v !== '') u.set(k, String(v)); const s = u.toString(); return s ? '?' + s : ''; };
+const enc = encodeURIComponent;
+
+const read = (name, title, description, inputSchema, run) => ({ name, title, description, inputSchema, run, annotations: { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } });
+const write = (name, title, description, inputSchema, run, { destructive = false, idempotent = false } = {}) => ({ name, title, description, inputSchema, run, annotations: { title, readOnlyHint: false, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: true } });
+
+async function ownedChannel(ctx, given) {
+  if (given) return given;
+  const owned = await ctx.call('GET', '/api/channels?kind=owned');
+  if (!owned.length) throw new Error('No YouTube channel is connected to this TubeDesk account. Ask the user to sign in at the TubeDesk website with the Google account that manages their channel.');
+  return owned[0].id;
+}
+const soft = async fn => { try { return await fn(); } catch (e) { return { unavailable: e.message }; } };
+
+/** The first thing an AI app calls: who this is, how the channel is doing, what to fix, and material for ideas. */
+async function start(ctx) {
+  const owned = await ctx.call('GET', '/api/channels?kind=owned');
+  if (!owned.length) {
+    return { connected: false, nextStep: `No YouTube channel is connected yet. Ask the user to open ${ctx.base} and choose "Continue with Google" with the account that manages their channel, then call start again.` };
+  }
+  const ch = owned[0];
+  const id = ch.id;
+  const [health, report, score, videos, signals, slots] = await Promise.all([
+    soft(() => ctx.call('GET', `/api/channels/${enc(id)}/health`)),
+    soft(() => ctx.call('GET', `/api/channels/${enc(id)}/report-card`)),
+    soft(() => ctx.call('GET', `/api/scores/channel/${enc(id)}`)),
+    soft(() => ctx.call('GET', `/api/channels/${enc(id)}/videos${q({ limit: 15 })}`)),
+    soft(() => ctx.inAccount(async () => (await import('../services/ideas.js')).gatherSignals(id))),
+    soft(() => ctx.call('GET', `/api/slots/${enc(id)}?count=3`)),
+  ]);
+  // The three biggest problems: the checks that fail on the most videos.
+  const PLAIN = {
+    'title too long': ['Titles get cut off on phones', 'Shorten these titles to 70 characters or fewer.', true],
+    'title too short': ['Titles are too short to say what the video is', 'Lengthen these titles so the topic is clear.', true],
+    'few tags': ['Videos have fewer than five tags', 'Add tags that match what people search for.', true],
+    'thin description': ['Descriptions are too thin', 'Write at least a short paragraph with the key phrases in the first two lines.', true],
+    'no chapters': ['Long videos have no chapters', 'Add timestamped chapters to the description.', true],
+    'no language': ['Videos have no language set', 'Set the video language in YouTube Studio.', false],
+  };
+  const fixes = Object.entries(health?.summary || {}).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([key, n]) => {
+    const [problem, fix, canApply] = PLAIN[key] || [key, null, false];
+    return { problem, videosAffected: n, of: health.total, fix, tubedeskCanApply: canApply, examples: (health.issues || []).filter(i => i.problems.includes(key)).slice(0, 3).map(i => ({ id: i.id, title: i.title })) };
+  });
+  const healthBrief = health?.summary ? { total: health.total, withIssues: health.withIssues, summary: health.summary } : health;
+  return {
+    connected: true,
+    channel: { id, title: ch.title, handle: ch.handle, subscribers: ch.subscriber_count, videos: ch.video_count, analyticsConnected: ch.authorized },
+    otherChannels: owned.slice(1).map(c => ({ id: c.id, title: c.title })),
+    stillLoading: videos?.total === 0 ? 'TubeDesk is still reading this channel for the first time. Call start again in about a minute for the full report.' : null,
+    report: { score, card: report, health: healthBrief },
+    fixes,
+    ideaMaterial: { signals, recentUploads: Array.isArray(videos?.videos) ? videos.videos.map(v => ({ id: v.id, title: v.title, views: v.view_count, publishedAt: v.published_at, short: !!v.is_short })) : videos, bestTimesToPublish: slots?.next || slots },
+    howToUse: 'Tell the user, in plain words: one line on how the channel is doing, the three fixes (offer to apply the ones TubeDesk can change: titles, descriptions and tags, with preview_bulk_edit then apply_bulk_edit after they say yes), and seven video ideas written from ideaMaterial. Use keyword_research to check demand for an idea before recommending it. Never change anything on the channel without the user saying yes to that specific change.',
+  };
+}
+
+export const HOSTED_TOOLS = [
+  read('start', 'Start: channel report, fixes and idea material',
+    'Call this first in a conversation. Returns the connected YouTube channel, how it is doing, its three biggest problems, and the material to write seven video ideas from. If no channel is connected it says how the user connects one.',
+    obj(), (a, ctx) => start(ctx)),
+  read('list_channels', 'List channels', 'The channels in this TubeDesk account: the user\'s own (kind owned) and the competitors they track.',
+    obj({ kind: { type: 'string', enum: ['owned', 'competitor'] } }), (a, ctx) => ctx.call('GET', `/api/channels${q({ kind: a.kind })}`)),
+  read('channel_report', 'Channel report', 'Health checks, report card and score for one of the user\'s channels: what is working and what is holding it back.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => {
+      const id = await ownedChannel(ctx, a.channelId);
+      const [health, card, score] = await Promise.all([soft(() => ctx.call('GET', `/api/channels/${enc(id)}/health`)), soft(() => ctx.call('GET', `/api/channels/${enc(id)}/report-card`)), soft(() => ctx.call('GET', `/api/scores/channel/${enc(id)}`))]);
+      return { channelId: id, score, card, health };
+    }),
+  read('channel_videos', 'List a channel\'s videos', 'Videos of a channel with views, likes, length and publish date, newest first unless sort says otherwise. Returns { total, videos }.',
+    obj({ channelId: CHANNEL, limit: int('How many (default 50, max 200)', { minimum: 1, maximum: 200 }), sort: { type: 'string', enum: ['newest', 'oldest', 'most_viewed'] }, format: { type: 'string', enum: ['all', 'long', 'shorts'] }, q: str('Title or description contains') }),
+    async (a, ctx) => {
+      const sort = a.sort === 'most_viewed' ? { sort: 'view_count', dir: 'desc' } : { sort: 'published_at', dir: a.sort === 'oldest' ? 'asc' : 'desc' };
+      return ctx.call('GET', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/videos${q({ limit: Math.min(200, a.limit || 50), format: a.format, q: a.q, ...sort })}`);
+    }),
+  read('video_details', 'Video details and checklist', 'One video\'s title, description, tags and numbers, plus a checklist of what could be improved.',
+    obj({ videoId: str('YouTube video id') }, ['videoId']), async (a, ctx) => {
+      const [video, checklist] = await Promise.all([ctx.call('GET', `/api/videos/${enc(a.videoId)}`), soft(() => ctx.call('GET', `/api/videos/${enc(a.videoId)}/checklist`))]);
+      return { video, checklist };
+    }),
+  read('channel_analytics', 'Channel analytics', 'Views, watch time, subscribers gained and top videos for the user\'s channel over the last N days (YouTube Analytics).',
+    obj({ channelId: CHANNEL, days: int('Days to look back (default 28)', { minimum: 7, maximum: 365 }) }),
+    async (a, ctx) => ctx.call('GET', `/api/analytics/${enc(await ownedChannel(ctx, a.channelId))}/overview${q({ days: a.days || 28 })}`)),
+  read('click_through_report', 'Impressions and click-through report', 'Impressions and click-through rate by video for the user\'s channel, to find titles and thumbnails that lose viewers.',
+    obj({ channelId: CHANNEL, days: int('Days to look back (default 28)', { minimum: 7, maximum: 90 }) }),
+    async (a, ctx) => ctx.call('GET', `/api/reach/${enc(await ownedChannel(ctx, a.channelId))}${q({ days: a.days || 28 })}`)),
+  read('keyword_research', 'Keyword research', 'What people search for around a topic on YouTube: related searches, an estimate of demand and how strong the competition is. Search numbers are estimates.',
+    obj({ q: str('Topic or keyword'), country: str('Two-letter country (default from settings)') }, ['q']), (a, ctx) => ctx.runner('keyword_research', a)),
+  read('find_outliers', 'Find outlier videos', 'Videos on a topic that did far better than their channel usually does. Uses YouTube search, which is limited each day.',
+    obj({ q: str('Topic'), days: int('Published within N days'), maxSubs: int('Only channels up to this many subscribers'), format: { type: 'string', enum: ['all', 'long', 'shorts'] } }, ['q']), (a, ctx) => ctx.runner('outliers', a)),
+  read('similar_channels', 'Similar channels', 'Channels that make videos like the given channel.',
+    obj({ channelId: CHANNEL, limit: int('How many (default 10)', { minimum: 1, maximum: 25 }) }),
+    async (a, ctx) => ctx.runner('similar_channels', { channelId: await ownedChannel(ctx, a.channelId), limit: a.limit })),
+  read('list_competitors', 'Tracked competitors and their recent uploads', 'The competitors tracked for the user\'s channel, with their uploads from the last N days.',
+    obj({ channelId: CHANNEL, days: int('Days of uploads (default 14)', { minimum: 1, maximum: 60 }) }), async (a, ctx) => {
+      const id = await ownedChannel(ctx, a.channelId);
+      const [competitors, feed] = await Promise.all([ctx.call('GET', `/api/competitors/${enc(id)}`), soft(() => ctx.call('GET', `/api/competitors/${enc(id)}/feed${q({ days: a.days || 14 })}`))]);
+      return { competitors, recentUploads: feed };
+    }),
+  read('idea_material', 'Material for video ideas', 'Signals to write video ideas from: competitor breakouts, rising searches, unanswered viewer questions and the channel\'s own best formats.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => { const id = await ownedChannel(ctx, a.channelId); return ctx.inAccount(async () => (await import('../services/ideas.js')).gatherSignals(id)); }),
+  read('best_publish_time', 'Best time to publish', 'When the user\'s own viewers watch, as the next best publishing slots.',
+    obj({ channelId: CHANNEL, count: int('How many slots (default 3)', { minimum: 1, maximum: 10 }), format: { type: 'string', enum: ['long', 'short'] } }),
+    async (a, ctx) => ctx.runner('best_publish_time', { ...a, channelId: await ownedChannel(ctx, a.channelId) })),
+  read('list_comments', 'Read comments', 'Recent comments on the user\'s channel or one video, with common questions grouped. filter: all, questions or unanswered.',
+    obj({ channelId: CHANNEL, videoId: str('Only this video'), filter: { type: 'string', enum: ['all', 'questions', 'unanswered'] }, q: str('Contains this text') }),
+    async (a, ctx) => { const id = await ownedChannel(ctx, a.channelId); return ctx.call('GET', `/api/comments${q({ video: a.videoId, channel: a.videoId ? undefined : id, owner: id, filter: a.filter, q: a.q, pages: 2 })}`); }),
+  read('score_title', 'Score a title', 'Checks a video title (length, clarity, how it reads on a phone) and returns a score with what to change.',
+    obj({ title: str('The title to check') }, ['title']), (a, ctx) => ctx.call('POST', '/api/packaging/title/analyze', { title: a.title })),
+  read('score_description', 'Score a description', 'Checks a video description (opening lines, links, chapters, length) and returns what to change.',
+    obj({ description: str('The description'), title: str('The video title') }, ['description']), (a, ctx) => ctx.call('POST', '/api/packaging/description/analyze', { description: a.description, title: a.title || '' })),
+  read('list_bulk_edits', 'List previewed and applied edits', 'Edits to titles, descriptions and tags that were previewed, applied or undone, with their batch ids.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('GET', `/api/bulk${q({ channelId: await ownedChannel(ctx, a.channelId) })}`)),
+  read('list_tracked_keywords', 'Tracked search rankings', 'Keywords the user tracks and where their videos rank for each.',
+    obj({ channelId: CHANNEL }), (a, ctx) => ctx.call('GET', `/api/ranks${q({ channelId: a.channelId })}`)),
+  read('get_settings', 'Read settings', 'The account\'s TubeDesk settings and what each one means.',
+    obj({ group: str('Only this group, for example youtube, ideas, schedule') }), (a, ctx) => ctx.call('GET', `/api/config${q({ group: a.group })}`)),
+  read('usage_today', 'Today\'s YouTube data allowance', 'How much of today\'s YouTube data allowance this account has used, and when it resets.',
+    obj(), async (a, ctx) => { const p = platformQuota(); return { account: (await ctx.call('GET', '/api/quota')).today, sharedAllowanceLeft: p.remaining > 0 && !p.exhausted }; }),
+
+  write('refresh_channel', 'Refresh a channel from YouTube', 'Fetch the latest videos and numbers for a channel now. Changes nothing on YouTube.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('POST', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/sync`, {}), { idempotent: true }),
+  write('add_competitor', 'Track a competitor', 'Start tracking another channel as a competitor of the user\'s channel. Changes nothing on YouTube.',
+    obj({ input: str('Channel URL, @handle or id'), channelId: CHANNEL, note: str('Why it is tracked') }, ['input']),
+    async (a, ctx) => ctx.call('POST', `/api/competitors/${enc(await ownedChannel(ctx, a.channelId))}`, { input: a.input, note: a.note || '' })),
+  write('remove_competitor', 'Stop tracking a competitor', 'Stop tracking a competitor and delete what TubeDesk stored about it. Changes nothing on YouTube.',
+    obj({ competitorId: str('The competitor channel id'), channelId: CHANNEL }, ['competitorId']),
+    async (a, ctx) => ctx.call('DELETE', `/api/competitors/${enc(await ownedChannel(ctx, a.channelId))}/${enc(a.competitorId)}`), { destructive: true, idempotent: true }),
+  write('preview_bulk_edit', 'Preview edits to titles, descriptions or tags', 'Prepare edits to one or many of the user\'s videos and return a preview with a batch id. Nothing changes on YouTube until apply_bulk_edit. ops: [{field: title|description|tags, action: set|append|prepend|replace|remove-line (text) or set|add|remove (tags), value, find, values}].',
+    obj({ channelId: CHANNEL, videoIds: { type: 'array', items: { type: 'string' }, description: 'The videos to edit' }, q: str('Or: every video whose title contains this'), format: { type: 'string', enum: ['all', 'long', 'shorts'] }, since: str('Published on or after (YYYY-MM-DD)'), until: str('Published on or before'), ops: { type: 'array', items: { type: 'object' }, description: 'The edits' } }, ['ops']),
+    async (a, ctx) => ctx.call('POST', '/api/bulk/preview', { channelId: await ownedChannel(ctx, a.channelId), videoIds: a.videoIds, q: a.q, format: a.format, since: a.since, until: a.until, ops: a.ops })),
+  write('apply_bulk_edit', 'Apply previewed edits to YouTube', 'Change the videos on YouTube as shown in a preview. Only call this after the user has seen the preview and said yes. The old values are kept so undo_bulk_edit can put them back.',
+    obj({ batchId: int('The batch id from preview_bulk_edit') }, ['batchId']), (a, ctx) => ctx.call('POST', `/api/bulk/${enc(a.batchId)}/apply`, {}), { destructive: true }),
+  write('undo_bulk_edit', 'Undo applied edits', 'Put back the titles, descriptions and tags that an applied batch replaced.',
+    obj({ batchId: int('The batch id') }, ['batchId']), (a, ctx) => ctx.call('POST', `/api/bulk/${enc(a.batchId)}/undo`, {}), { idempotent: true }),
+  write('reply_to_comment', 'Reply to a comment', 'Post a public reply on YouTube as the user\'s channel. Only call this after the user has approved the exact text.',
+    obj({ parentId: str('The comment thread id'), text: str('The reply'), channelId: CHANNEL }, ['parentId', 'text']),
+    async (a, ctx) => ctx.call('POST', '/api/comments/reply', { channelId: await ownedChannel(ctx, a.channelId), parentId: a.parentId, text: a.text })),
+  write('track_keyword', 'Track a search ranking', 'Start tracking where the user\'s videos rank for a keyword. Changes nothing on YouTube.',
+    obj({ keyword: str('The search phrase'), channelId: CHANNEL }, ['keyword']), async (a, ctx) => ctx.call('POST', '/api/ranks', { channelId: await ownedChannel(ctx, a.channelId), keyword: a.keyword })),
+  write('untrack_keyword', 'Stop tracking a search ranking', 'Stop tracking a keyword and delete its ranking history.',
+    obj({ id: int('The tracked keyword id from list_tracked_keywords') }, ['id']), (a, ctx) => ctx.call('DELETE', `/api/ranks/${enc(a.id)}`), { destructive: true, idempotent: true }),
+  write('update_settings', 'Change settings', 'Change TubeDesk settings for this account, for example the default country or how many ideas to prepare.',
+    obj({ settings: { type: 'object', description: 'key: value pairs, from get_settings' } }, ['settings']),
+    (a, ctx) => { if (!a.settings || typeof a.settings !== 'object' || Array.isArray(a.settings)) throw new Error('settings must be an object of key: value pairs'); return ctx.call('PUT', '/api/config', a.settings); }, { idempotent: true }),
+];
+
+for (const t of HOSTED_TOOLS) { if (t.name.length > 64 || !/^[a-z][a-z0-9_]*$/.test(t.name)) throw new Error(`bad tool name ${t.name}`); }
+const BY_NAME = new Map(HOSTED_TOOLS.map(t => [t.name, t]));
+export const toolList = () => HOSTED_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
+
+/** Run a hosted tool for an account. Arguments are checked against the tool's schema first. */
+export async function runHostedTool(accountId, name, args, { base }) {
+  const tool = BY_NAME.get(name);
+  if (!tool) throw new Error(`Unknown tool "${name}". Call tools/list for the tools TubeDesk offers.`);
+  const a = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
+  const props = tool.inputSchema.properties || {};
+  for (const k of Object.keys(a)) if (!Object.hasOwn(props, k)) throw new Error(`"${k}" is not an input of ${name}. Inputs: ${Object.keys(props).join(', ') || 'none'}.`);
+  for (const k of tool.inputSchema.required || []) if (a[k] === undefined || a[k] === null || a[k] === '') throw new Error(`${name} needs "${k}".`);
+  for (const [k, v] of Object.entries(a)) {
+    const want = props[k].type;
+    const ok = want === 'string' ? typeof v === 'string' : want === 'integer' ? Number.isInteger(v) : want === 'array' ? Array.isArray(v) : want === 'object' ? (v && typeof v === 'object' && !Array.isArray(v)) : true;
+    if (!ok) throw new Error(`"${k}" must be ${want === 'integer' ? 'a whole number' : want === 'array' ? 'a list' : `a${want === 'object' ? 'n' : ''} ${want}`}.`);
+    if (props[k].enum && !props[k].enum.includes(v)) throw new Error(`"${k}" must be one of: ${props[k].enum.join(', ')}.`);
+    if (typeof v === 'string' && v.length > 20_000) throw new Error(`"${k}" is too long.`);
+  }
+  const call = (method, p, body) => callApi(accountId, method, p, body);
+  const ctx = { accountId, base, call, runner: createToolRunner(call), inAccount: fn => withAccount(accountId, fn) };
+  return tool.run(a, ctx);
+}
