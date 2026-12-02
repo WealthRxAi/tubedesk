@@ -7,7 +7,7 @@
 //  - Competitor audience: questions and requests in your competitors' comment sections, as idea input.
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
-import { db, getSetting, setSetting } from '../db.js';
+import { db, getSetting, setSetting, registerSchema } from '../db.js';
 import { ytGet, quotaToday } from '../youtube/client.js';
 import { fetchVideosByIds, fetchChannelsByIds, listChannels, getChannel } from './channels.js';
 import { titleSeed } from './packaging.js';
@@ -15,7 +15,7 @@ import { fetchThreads, clusterQuestions } from './comments.js';
 import { toolStatus } from './render.js';
 import { fetchRetry } from '../lib/http.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS index_videos (
   id TEXT PRIMARY KEY,
   channel_id TEXT, channel_title TEXT, channel_subs INTEGER, channel_avg REAL, channel_published TEXT,

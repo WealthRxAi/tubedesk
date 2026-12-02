@@ -2,11 +2,11 @@
 // comments, shares, saves) through the Instagram Graph API you already connected for publishing, and keeps a
 // local copy so earlier reels form the baseline for new ones. `views` is Instagram's current Reels metric
 // (plays was retired in April 2025).
-import { db } from '../db.js';
+import { db, registerSchema } from '../db.js';
 import { ig, instagramStatus } from './publish.js';
 import * as accounts from './accounts.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS ig_media (
   id TEXT PRIMARY KEY,
   ig_user_id TEXT,

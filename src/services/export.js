@@ -3,7 +3,7 @@
 // Studio import). Every dataset carries its source, exact dates and freshness; anything unavailable is null with a reason.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DATA_DIR } from '../db.js';
+import { db, dataDir } from '../db.js';
 import { analyticsQuery, dateRange } from '../youtube/analytics.js';
 import { getChannel, isAuthorized } from './channels.js';
 import { studioData } from './misc.js';
@@ -163,7 +163,7 @@ export async function channelAudit(channelId, { days = 28, retentionLimit = 60, 
 }
 
 export function saveAudit(audit, filename) {
-  const dir = path.join(DATA_DIR, 'exports'); fs.mkdirSync(dir, { recursive: true });
+  const dir = path.join(dataDir(), 'exports'); fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, filename.replace(/[^\w.-]/g, '_'));
   fs.writeFileSync(file, JSON.stringify(audit, null, 2));
   return file;

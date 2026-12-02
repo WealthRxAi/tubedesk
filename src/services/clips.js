@@ -6,7 +6,7 @@
 import * as accounts from './accounts.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir } from '../db.js';
 import { isAuthorized } from '../youtube/oauth.js';
 import { quotaToday } from '../youtube/client.js';
 import { getChannel } from './channels.js';
@@ -18,7 +18,7 @@ import { bestSlots } from './slots.js';
 import { notify } from './notify.js';
 import * as ai from './ai.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS clips (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   video_id TEXT NOT NULL,
@@ -59,9 +59,9 @@ CREATE TABLE IF NOT EXISTS publish_queue (
 );
 CREATE INDEX IF NOT EXISTS idx_queue_due ON publish_queue(status, run_at);
 `);
-try { db.exec('ALTER TABLE publish_queue ADD COLUMN shifts INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
+registerSchema(h => { try { h.exec('ALTER TABLE publish_queue ADD COLUMN shifts INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ } });
 
-const CLIPS_DIR = () => path.join(DATA_DIR, 'clips');
+const CLIPS_DIR = () => path.join(dataDir(), 'clips');
 export const clipUrl = f => f ? '/data/clips/' + path.basename(f) : null;
 
 export function settings() {

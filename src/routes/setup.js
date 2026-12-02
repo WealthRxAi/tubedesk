@@ -4,7 +4,7 @@ import { Router } from 'express';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getSetting, DATA_DIR } from '../db.js';
+import { getSetting, dataDir } from '../db.js';
 import { ytGet } from '../youtube/client.js';
 import { authUrl } from '../youtube/oauth.js';
 import * as ch from '../services/channels.js';
@@ -34,7 +34,7 @@ export const isRemote = req => req.headers['x-tubedesk-origin'] === 'remote';
 
 // ---------- guard for calls arriving from remote AI apps (through the public listener) ----------
 const MEDIA_EXT = /\.(mp4|mov|m4v|webm|mp3|wav|m4a|aac|jpg|jpeg|png|webp|gif|srt|vtt|json)$/i;
-const outputRoots = () => [DATA_DIR, os.tmpdir(), ...['Movies', 'Desktop', 'Documents', 'Downloads', 'Pictures', 'Music'].map(d => path.join(os.homedir(), d))].map(p => path.resolve(p) + path.sep);
+const outputRoots = () => [dataDir(), os.tmpdir(), ...['Movies', 'Desktop', 'Documents', 'Downloads', 'Pictures', 'Music'].map(d => path.join(os.homedir(), d))].map(p => path.resolve(p) + path.sep);
 export function remoteGuard(req, res, next) {
   if (!isRemote(req)) return next();
   // Express matches routes case-insensitively and ignores a trailing slash, so compare a normalised path.

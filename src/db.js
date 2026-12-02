@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.TUBEDESK_DATA_DIR || path.join(__dirname, '..', 'data');
@@ -11,6 +12,7 @@ const DB_PATH = process.env.TUBEDESK_DB || path.join(DATA_DIR, 'tubedesk.sqlite'
 // A restore chosen in Settings is applied here, before the database is opened: the current file is kept as a
 // backup, then the chosen backup takes its place.
 (function applyPendingRestore() {
+  if (process.env.TUBEDESK_CLOUD === '1') return;
   const flag = path.join(DATA_DIR, 'restore-pending.json');
   if (!fs.existsSync(flag)) return;
   try {
@@ -30,11 +32,17 @@ const DB_PATH = process.env.TUBEDESK_DB || path.join(DATA_DIR, 'tubedesk.sqlite'
   fs.rmSync(flag, { force: true });
 })();
 
-export const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
-
-db.exec(`
+// ---------- one database, or one per account ----------
+// Self-hosted TubeDesk has a single database (the "home" database). The hosted service (TUBEDESK_CLOUD=1) gives every
+// account its own database file and its own folder under data/accounts/<id>/, so one account's data can never appear in
+// another's queries, and deleting an account is deleting its folder. Code everywhere keeps using `db`: it is a stand-in
+// that forwards each call to the database of the account the current request or job is running for.
+export const CLOUD = process.env.TUBEDESK_CLOUD === '1';
+export const ACCOUNTS_DIR = path.join(DATA_DIR, 'accounts');
+const ACCOUNT_ID = /^[a-z0-9][a-z0-9_-]{5,63}$/;
+const context = new AsyncLocalStorage(); // { accountId }
+const schemaParts = [];                  // extra tables that services register; applied to every database
+const BASE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -239,7 +247,114 @@ CREATE TABLE IF NOT EXISTS saved_items (
   body TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-`);
+`;
+
+// A part is SQL, or a function (handle) => … for migrations such as adding a column to an existing table.
+function applyPart(handle, part) { if (typeof part === 'function') part(handle); else handle.exec(part); }
+
+function prepare(handle) {
+  handle.pragma('journal_mode = WAL');
+  handle.pragma('foreign_keys = ON');
+  handle.exec(BASE_SCHEMA);
+  for (const part of schemaParts) applyPart(handle, part);
+  return handle;
+}
+
+const home = CLOUD ? null : prepare(new Database(DB_PATH));
+const open = new Map(); // accountId -> { handle, users, last }
+const MAX_OPEN = Number(process.env.TUBEDESK_MAX_OPEN_DBS || 200);
+
+export function isAccountId(id) { return typeof id === 'string' && ACCOUNT_ID.test(id); }
+function accountDir(id) {
+  if (!isAccountId(id)) throw new Error('Invalid account id.');
+  return path.join(ACCOUNTS_DIR, id);
+}
+function accountEntry(id) {
+  let e = open.get(id);
+  if (!e || !e.handle.open) {
+    const dir = accountDir(id);
+    fs.mkdirSync(dir, { recursive: true });
+    e = { handle: prepare(new Database(path.join(dir, 'tubedesk.sqlite'))), users: e?.users || 0, last: Date.now() };
+    open.set(id, e);
+    if (open.size > MAX_OPEN) closeIdle();
+  }
+  e.last = Date.now();
+  return e;
+}
+// Close the least recently used databases nobody is using right now; they reopen on the next call.
+function closeIdle() {
+  const idle = [...open.entries()].filter(([, e]) => e.users === 0).sort((a, b) => a[1].last - b[1].last);
+  for (const [id, e] of idle) {
+    if (open.size <= MAX_OPEN) break;
+    try { e.handle.pragma('wal_checkpoint(TRUNCATE)'); e.handle.close(); } catch { /* already closed */ }
+    open.delete(id);
+  }
+}
+function current() {
+  const ctx = context.getStore();
+  if (ctx) return accountEntry(ctx.accountId).handle;
+  if (home) return home;
+  throw new Error('No account in context: hosted TubeDesk reads and writes data only on behalf of a signed-in account.');
+}
+
+export const db = new Proxy({}, {
+  get(_t, prop) {
+    const handle = current();
+    const value = handle[prop];
+    return typeof value === 'function' ? value.bind(handle) : value;
+  },
+  set(_t, prop, value) { current()[prop] = value; return true; },
+  has(_t, prop) { return prop in current(); },
+});
+
+/** Run fn with every `db` call and every data folder pointed at this account. Works for sync and async functions. */
+export function runAs(accountId, fn) {
+  if (!isAccountId(accountId)) throw new Error('Invalid account id.');
+  const entry = accountEntry(accountId);
+  entry.users++;
+  const done = () => { const e = open.get(accountId); if (e && e.users > 0) e.users--; };
+  let result;
+  try { result = context.run({ accountId }, fn); } catch (e) { done(); throw e; }
+  if (result && typeof result.then === 'function') return result.finally(done);
+  done();
+  return result;
+}
+export function currentAccount() { return context.getStore()?.accountId || null; }
+/** The folder for files (thumbnails, clips, renders…): the account's own in the hosted service, data/ when self-hosted. */
+export function dataDir() {
+  const ctx = context.getStore();
+  if (ctx) return accountDir(ctx.accountId);
+  if (CLOUD) throw new Error('No account in context: hosted TubeDesk keeps files only inside an account folder.');
+  return DATA_DIR;
+}
+/**
+ * Tables and migrations a service needs beyond the base schema: SQL, or a function (handle) => … for a migration.
+ * Applied now to every open database and, in the same order, to each one opened later.
+ */
+export function registerSchema(part) {
+  schemaParts.push(part);
+  if (home) applyPart(home, part);
+  for (const e of open.values()) if (e.handle.open) applyPart(e.handle, part);
+}
+export function listAccountIds() {
+  try { return fs.readdirSync(ACCOUNTS_DIR, { withFileTypes: true }).filter(d => d.isDirectory() && isAccountId(d.name)).map(d => d.name); } catch { return []; }
+}
+/** Permanently remove an account's database and files. */
+export function deleteAccountData(accountId) {
+  const dir = accountDir(accountId);
+  const e = open.get(accountId);
+  if (e) { try { e.handle.close(); } catch { /* */ } open.delete(accountId); }
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+/** Fold write-ahead logs in and close every database (shutdown). */
+export function closeAll() {
+  for (const handle of [home, ...[...open.values()].map(e => e.handle)]) {
+    if (!handle || !handle.open) continue;
+    try { handle.pragma('wal_checkpoint(TRUNCATE)'); handle.close(); } catch { /* */ }
+  }
+  open.clear();
+}
+
 
 export function getSetting(key, fallback = null) {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);

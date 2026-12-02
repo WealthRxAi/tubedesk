@@ -5,9 +5,9 @@
 // Code that talks to Instagram/TikTok runs inside `withAccount(platform, account, fn)`; ig()/tt() and friends read the
 // current account from that context (AsyncLocalStorage), falling back to the default account.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { db, getSetting, setSetting } from '../db.js';
+import { db, getSetting, setSetting, registerSchema } from '../db.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS social_accounts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   platform TEXT NOT NULL,             -- instagram | tiktok

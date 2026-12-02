@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db, getSetting, DATA_DIR } from './db.js';
+import { getSetting, DATA_DIR, closeAll } from './db.js';
 import { api, oauthCallback } from './routes/api.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { servePublic, recoverJobs, adoptLegacyInstagram } from './services/publish.js';
@@ -14,8 +14,8 @@ import { markHealthy } from './services/updater.js';
 // A forgotten .catch() somewhere must not take the whole desk down (Node exits on unhandled rejections by default).
 process.on('unhandledRejection', e => console.error('[unhandled]', e?.stack || e));
 // A real crash leaves state unknown: log it and exit so launchd starts a clean process.
-process.on('uncaughtException', e => { console.error('[crash]', e?.stack || e); try { db.close(); } catch { /* */ } process.exit(1); });
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { db.pragma('wal_checkpoint(TRUNCATE)'); db.close(); } catch { /* */ } process.exit(0); });
+process.on('uncaughtException', e => { console.error('[crash]', e?.stack || e); closeAll(); process.exit(1); });
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { closeAll(); process.exit(0); });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();

@@ -3,7 +3,7 @@
 // quota. Needs the channel connected with Google (yt-analytics.readonly). The first reports appear about two days
 // after TubeDesk schedules the job; each report covers one day and YouTube keeps them for a limited time, so
 // TubeDesk stores every row locally.
-import { db, getSetting, setSetting } from '../db.js';
+import { db, getSetting, setSetting, registerSchema } from '../db.js';
 import { getAccessToken, isAuthorized } from '../youtube/oauth.js';
 import { listChannels } from './channels.js';
 import { parseCsv } from './misc.js';
@@ -13,7 +13,7 @@ import { fetchRetry } from '../lib/http.js';
 const BASE = () => process.env.YT_REPORTING_BASE || 'https://youtubereporting.googleapis.com/v1';
 export const REPORT_TYPE = 'channel_reach_basic_a1';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS reach_daily (
   channel_id TEXT NOT NULL,
   video_id TEXT NOT NULL,

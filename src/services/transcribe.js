@@ -5,11 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, DATA_DIR, registerSchema, dataDir } from '../db.js';
 import { isAuthorized } from '../youtube/oauth.js';
 import { toolStatus, parseSrtGroups } from './render.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS transcripts (
   video_id TEXT PRIMARY KEY,
   source TEXT NOT NULL,          -- whisper | captions
@@ -84,7 +84,7 @@ export async function transcribeFile(file, { log = () => {} } = {}) {
   const st = engineStatus();
   if (!st.ready) throw Object.assign(new Error(st.hint), { status: 400 });
   const model = await ensureModel(log);
-  const work = path.join(DATA_DIR, 'transcribe');
+  const work = path.join(dataDir(), 'transcribe');
   fs.mkdirSync(work, { recursive: true });
   const base = path.join(work, `t-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
   try {

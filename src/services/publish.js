@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { db, getSetting, setSetting, today } from '../db.js';
+import { db, getSetting, setSetting, today, registerSchema } from '../db.js';
 import { getAccessToken, isAuthorized } from '../youtube/oauth.js';
 import { logApi, quotaToday, ytWrite, YouTubeError } from '../youtube/client.js';
 import * as ch from './channels.js';
@@ -19,7 +19,7 @@ const PRIVACY = new Set(['private', 'unlisted', 'public']);
 const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi']);
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png']);
 
-db.exec(`CREATE TABLE IF NOT EXISTS publish_jobs (
+registerSchema(`CREATE TABLE IF NOT EXISTS publish_jobs (
   id TEXT PRIMARY KEY,
   platform TEXT NOT NULL,            -- youtube | instagram
   status TEXT NOT NULL,              -- queued | running | done | failed
