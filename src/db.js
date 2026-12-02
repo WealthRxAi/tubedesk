@@ -373,6 +373,8 @@ export function closeAll() {
 // which AI runs, and anything that points at programs or ports on the server. They come from the server's environment,
 // an account can neither read the secret ones nor change any of them.
 const env = name => (process.env[name] || '').trim();
+// The hosted service sets this to return an account's daily YouTube budget from its plan.
+export const accountHooks = { quotaLimit: null };
 const PLATFORM = !CLOUD ? null : {
   yt_api_key: () => env('TUBEDESK_YT_API_KEY'),
   google_client_id: () => env('TUBEDESK_GOOGLE_CLIENT_ID'),
@@ -382,7 +384,7 @@ const PLATFORM = !CLOUD ? null : {
   anthropic_model: () => env('TUBEDESK_ANTHROPIC_MODEL'),
   // never the command-line AI on the server: the API when a key is configured, otherwise the customer's own AI does the thinking
   ai_provider: () => (env('TUBEDESK_ANTHROPIC_API_KEY') ? 'anthropic-api' : 'none'),
-  yt_quota_limit: () => env('TUBEDESK_ACCOUNT_QUOTA') || '300',
+  yt_quota_limit: () => String(accountHooks.quotaLimit?.(context.getStore()?.accountId) ?? (env('TUBEDESK_ACCOUNT_QUOTA') || '300')),
   yt_quota_reserve: () => '0',
   // programs, ports and Mac-only features: fixed off
   claude_cli_path: () => '', whisper_path: () => '', whisper_model: () => '', ffmpeg_path: () => '', ffprobe_path: () => '',

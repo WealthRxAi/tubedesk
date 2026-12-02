@@ -5,21 +5,23 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getSetting, runAs, withAccount, holdAccount, ACCOUNTS_DIR } from '../db.js';
+import { getSetting, runAs, withAccount, holdAccount, ACCOUNTS_DIR, accountHooks } from '../db.js';
 import { assertKey, sign, verify } from '../lib/secretbox.js';
 import { api } from '../routes/api.js';
 import { exchangeCode, redirectUri, scopes, getTokens } from '../youtube/oauth.js';
 import { connectGoogleChannels } from '../youtube/connect.js';
 import { listChannels, getChannel } from '../services/channels.js';
 import * as control from './control.js';
-import { allowed, carriesPath } from './policy.js';
+import { hostedRules } from './guard.js';
+import { limitsOf } from './plans.js';
+import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady } from './billing.js';
 import { purgeChannel } from './retention.js';
 import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
 import { installQuotaLedger } from './quota.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
-const SESSION_COOKIE = 'td_session', STATE_COOKIE = 'td_oauth', NEXT_COOKIE = 'td_next';
+const SESSION_COOKIE = 'td_session', STATE_COOKIE = 'td_oauth', NEXT_COOKIE = 'td_next', ADD_COOKIE = 'td_add';
 const REQUIRED_SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl', 'https://www.googleapis.com/auth/yt-analytics.readonly'];
 const FILE_KINDS = new Set(['thumbs', 'clips', 'voiceovers', 'renders', 'made']);
 
@@ -71,6 +73,8 @@ export function createCloudApp() {
     if (!getSetting(k)) throw new Error(`Hosted TubeDesk needs ${{ google_client_id: 'TUBEDESK_GOOGLE_CLIENT_ID', google_client_secret: 'TUBEDESK_GOOGLE_CLIENT_SECRET', public_base_url: 'TUBEDESK_PUBLIC_URL' }[k]} in the environment.`);
   }
   installQuotaLedger();
+  // each account's daily YouTube budget comes from its plan
+  accountHooks.quotaLimit = id => { const a = id && control.getAccount(id); return a ? limitsOf(a).quota : null; };
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -84,6 +88,7 @@ export function createCloudApp() {
     next();
   });
   app.get('/healthz', (req, res) => res.json({ ok: true }));
+  app.use(webhookRoute()); // before the JSON parser: Stripe signs the exact bytes it sent
 
   app.use(express.json({ limit: '2mb' }));
   app.use(express.text({ type: 'text/csv', limit: '10mb' }));
@@ -91,8 +96,11 @@ export function createCloudApp() {
   // who is asking
   app.use((req, res, next) => {
     const token = cookies(req)[SESSION_COOKIE];
+    const info = token ? control.sessionInfo(token) : null;
     req.sessionToken = token || null;
-    req.account = token ? control.sessionAccount(token) : null;
+    req.user = info?.user || null;       // the person
+    req.account = info?.account || null; // the account they are working in (their own, or a team's)
+    req.role = info?.role || null;       // owner | member
     next();
   });
 
@@ -119,6 +127,9 @@ export function createCloudApp() {
     const next = String(req.query.next || '');
     if (next.startsWith('/oauth/authorize?') && verify('next:' + next, req.query.sig)) setCookie(res, NEXT_COOKIE, `${Buffer.from(next).toString('base64url')}.${sign('next:' + next)}`, { maxAge: 600 });
     else clearCookie(res, NEXT_COOKIE);
+    // "Add another channel": the channel(s) of the Google sign-in that follows join the account this person is working in
+    if (req.query.add === '1' && req.account) setCookie(res, ADD_COOKIE, `${req.account.id}.${sign(`add:${req.account.id}:${state}`)}`, { maxAge: 600 });
+    else clearCookie(res, ADD_COOKIE);
     const u = new URL(process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth');
     u.searchParams.set('client_id', getSetting('google_client_id'));
     u.searchParams.set('redirect_uri', redirectUri());
@@ -145,14 +156,28 @@ export function createCloudApp() {
     const r = await fetch(process.env.GOOGLE_USERINFO_URL || 'https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tokens.access_token}` }, signal: AbortSignal.timeout(15_000) });
     const who = await r.json().catch(() => ({}));
     if (!r.ok || !who.sub) return res.redirect('/?signin=failed');
-    const { account, created } = control.findOrCreateAccount(who);
-    let ids = [];
-    try {
-      ids = await runAs(account.id, () => connectGoogleChannels(tokens, who.email || null));
-    } catch (e) {
-      console.error('[signin] channel connect failed for', account.id, e.message);
+    // Connect channels up to the plan's limit; channels beyond it are left unconnected, never half-connected.
+    const connectInto = async acct => {
+      const limit = limitsOf(acct).channels;
+      const have = new Set(runAs(acct.id, () => listChannels('owned')).map(c => c.id));
+      let ids = [];
+      try {
+        ids = await runAs(acct.id, () => connectGoogleChannels(tokens, who.email || null, { allow: id => have.has(id) || (have.size < limit && !!have.add(id)) }));
+      } catch (e) { console.error('[signin] channel connect failed for', acct.id, e.message); ids = Object.assign([], { skipped: [] }); }
+      for (const id of ids) control.linkChannel(acct.id, id);
+      return ids;
+    };
+    const [addAccount, addMac] = String(cookies(req)[ADD_COOKIE] || '').split('.');
+    clearCookie(res, ADD_COOKIE);
+    if (addAccount && req.account?.id === addAccount && verify(`add:${addAccount}:${cookieState}`, addMac)) {
+      // adding a channel to the account already signed in: the session and the account stay as they are
+      const ids = await connectInto(req.account);
+      if (!ids.length) await revoke(tokens.refresh_token || tokens.access_token); // nothing was connected, so nothing of this sign-in is kept
+      return res.redirect(`/?channels=${ids.skipped.length ? 'limit' : ids.length ? 'added' : 'none'}`);
     }
-    for (const id of ids) control.linkChannel(account.id, id);
+    const { account, created } = control.findOrCreateAccount(who);
+    if (who.email && who.email_verified !== false) control.acceptInvites(account.id, who.email);
+    const ids = await connectInto(account);
     const session = control.createSession(account.id, req.headers['user-agent']);
     setCookie(res, SESSION_COOKIE, session.token, { maxAge: control.SESSION_DAYS * 86400 });
     const [nextB64, nextMac] = String(cookies(req)[NEXT_COOKIE] || '').split('.');
@@ -161,7 +186,7 @@ export function createCloudApp() {
       const next = Buffer.from(nextB64, 'base64url').toString('utf8');
       if (next.startsWith('/oauth/authorize?') && verify('next:' + next, nextMac)) return res.redirect(next);
     }
-    res.redirect(`/?welcome=${created ? 'new' : 'back'}${ids.length ? '' : '&channels=none'}`);
+    res.redirect(`/?welcome=${created ? 'new' : 'back'}${ids.skipped.length ? '&channels=limit' : ids.length ? '' : '&channels=none'}`);
   }));
 
   app.post('/auth/signout', (req, res) => {
@@ -172,17 +197,59 @@ export function createCloudApp() {
 
   // ---------- the account ----------
   const requireAccount = (req, res, next) => (req.account ? next() : res.status(401).json({ error: 'Sign in to continue.', signIn: '/auth/google' }));
+  const requireOwner = (req, res, next) => (req.role === 'owner' ? next() : res.status(403).json({ error: 'Only the account owner can do this.' }));
   const apiLimit = limiter({ windowMs: 60_000, max: Number(process.env.TUBEDESK_API_PER_MINUTE || 300), keyOf: req => req.account?.id || req.ip });
 
   app.use(connectorAccountRoutes({ requireAccount, listOwned: id => runAs(id, () => listChannels('owned')) }));
 
+  const usageOf = account => ({
+    channels: runAs(account.id, () => listChannels('owned').length), competitors: runAs(account.id, () => listChannels('competitor').length),
+    seats: 1 + control.listMembers(account.id).length,
+  });
   app.get('/api/me', requireAccount, (req, res) => {
     const channels = runAs(req.account.id, () => listChannels('owned'));
-    res.json({ account: control.publicAccount(req.account), channels: channels.map(c => ({ id: c.id, title: c.title, handle: c.handle, thumbnail: c.thumbnail, authorized: c.authorized, subscribers: c.subscriber_count })) });
+    const l = limitsOf(req.account);
+    res.json({
+      account: { ...control.publicAccount(req.account), plan: l.plan, planName: l.planName }, role: req.role,
+      user: { email: req.user.email, name: req.user.name }, workspaces: control.workspaces(req.user.id),
+      limits: { channels: l.channels, seats: l.seats, competitors: l.competitors },
+      channels: channels.map(c => ({ id: c.id, title: c.title, handle: c.handle, thumbnail: c.thumbnail, authorized: c.authorized, subscribers: c.subscriber_count })),
+    });
+  });
+
+  // ---------- billing ----------
+  app.get('/api/billing', requireAccount, (req, res) => res.json(billingSummary(req.account, usageOf(req.account))));
+  const needBilling = (req, res, next) => (billingReady() ? next() : res.status(503).json({ error: 'Paid plans are not open yet.' }));
+  app.post('/api/billing/checkout', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await createCheckout(req.account, req.body || {}))));
+  app.post('/api/billing/portal', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await createPortal(req.account))));
+
+  // ---------- team seats ----------
+  app.get('/api/team', requireAccount, (req, res) => res.json({ role: req.role, seats: limitsOf(req.account).seats, owner: { email: req.account.email, name: req.account.name }, members: control.listMembers(req.account.id), workspaces: control.workspaces(req.user.id) }));
+  app.post('/api/team/invite', requireAccount, requireOwner, apiLimit, (req, res) => {
+    const l = limitsOf(req.account);
+    const members = control.listMembers(req.account.id);
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (email && email === String(req.account.email || '').toLowerCase()) return res.status(400).json({ error: 'That is your own address.' });
+    if (!members.some(m => m.email === email) && 1 + members.length >= l.seats) {
+      return res.status(402).json({ error: l.seats <= 1 ? 'Team seats come with the Agency plan.' : `The ${l.planName} plan includes ${l.seats} seats, and they are all in use.`, upgrade: '/?upgrade=1' });
+    }
+    try { res.json({ invited: control.inviteMember(req.account.id, email), members: control.listMembers(req.account.id) }); }
+    catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  });
+  app.delete('/api/team/members/:email', requireAccount, requireOwner, (req, res) => (control.removeMember(req.account.id, req.params.email) ? res.json({ removed: true }) : res.status(404).json({ error: 'not found' })));
+  app.post('/api/team/switch', requireAccount, (req, res) => {
+    const target = String(req.body?.accountId || '');
+    // seats beyond the plan (after a downgrade) cannot be used, but nobody is removed
+    const acct = control.getAccount(target);
+    if (acct && target !== req.user.id) {
+      const order = control.listMembers(target).filter(m => m.joined).map(m => m.email);
+      if (order.indexOf(String(req.user.email || '').toLowerCase()) + 2 > limitsOf(acct).seats) return res.status(402).json({ error: 'This team\'s plan no longer includes your seat. Ask the owner to upgrade.' });
+    }
+    control.switchSession(req.sessionToken, req.user.id, target) ? res.json({ switched: true, accountId: target }) : res.status(403).json({ error: 'You are not a member of that account.' });
   });
 
   // Delete everything: Google access is revoked, then the account's database, files, sessions and record are removed.
-  app.delete('/api/account', requireAccount, w(async (req, res) => {
+  app.delete('/api/account', requireAccount, requireOwner, w(async (req, res) => {
     if (req.body?.confirm !== 'delete my account') return res.status(400).json({ error: 'Send {"confirm":"delete my account"} to delete the account and all of its data.' });
     const id = req.account.id;
     const tokens = runAs(id, () => listChannels('owned').map(c => getTokens(c.id)).filter(Boolean));
@@ -202,20 +269,18 @@ export function createCloudApp() {
     control.unlinkChannel(id, channelId);
     res.json({ removed: true, channel: channelId, rowsDeleted: rows });
   });
-  app.post('/api/channels/:id/disconnect', requireAccount, apiLimit, dropChannel);
-  app.delete('/api/channels/:id', requireAccount, apiLimit, dropChannel);
+  app.post('/api/channels/:id/disconnect', requireAccount, requireOwner, apiLimit, dropChannel);
+  app.delete('/api/channels/:id', requireAccount, requireOwner, apiLimit, dropChannel);
 
   // ---------- the product API, inside the account ----------
-  app.use('/api', requireAccount, apiLimit, (req, res, next) => {
-    if (!allowed(req.method, req.path)) return res.status(404).json({ error: 'Not available in hosted TubeDesk.' });
-    const field = carriesPath(req.body);
-    if (field) return res.status(400).json({ error: `"${field}" names a file on the server, which hosted TubeDesk does not accept.` });
-    if (req.method === 'POST' && req.path.replace(/\/+$/, '') === '/channels') req.body = { ...req.body, kind: 'competitor' }; // owned channels come only from Google sign-in
+  app.use('/api', requireAccount, apiLimit, w(async (req, res, next) => {
+    try { req.body = await hostedRules(req.account, req.method, req.path, req.body); }
+    catch (e) { return res.status(e.status || 500).json({ error: e.message, ...(e.upgrade ? { upgrade: e.upgrade, needs: e.needs } : {}) }); }
     req.headers['x-tubedesk-origin'] = 'remote'; // also apply the rules TubeDesk already has for callers that are not on the owner's Mac
     const release = holdAccount(req.account.id);
     res.on('close', release);
     withAccount(req.account.id, () => api(req, res, next));
-  });
+  }));
 
   // Files TubeDesk made for this account (thumbnails, clips…): served only to the account they belong to.
   app.get('/data/:kind/*', requireAccount, (req, res) => {

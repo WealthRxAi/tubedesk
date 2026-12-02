@@ -18,15 +18,39 @@ CREATE TABLE IF NOT EXISTS accounts (
   name TEXT,
   picture TEXT,
   plan TEXT NOT NULL DEFAULT 'free',
+  plan_status TEXT NOT NULL DEFAULT 'active',   -- active | trialing | past_due | canceled (as Stripe reports it)
+  plan_interval TEXT,                           -- month | year
+  plan_quantity INTEGER NOT NULL DEFAULT 1,     -- Managed: number of channels paid for
+  plan_renews_at INTEGER,                       -- end of the paid period (ms)
+  cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+  grace_until INTEGER,                          -- after a failed payment, the paid plan works until this time (ms)
+  stripe_customer_id TEXT UNIQUE,
+  stripe_subscription_id TEXT,
+  billing_event_at INTEGER NOT NULL DEFAULT 0,  -- time of the newest Stripe event applied, so late events cannot undo newer ones
   created_at TEXT NOT NULL,
   last_seen_at TEXT
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,          -- sha256 of the cookie value; the value itself is never stored
-  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,       -- the account this session is working in
+  user_account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,  -- the person's own account (who they are)
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   user_agent TEXT
+);
+-- Team seats: people an account owner has invited to work in the account. A person joins by signing in with Google
+-- using the invited email address.
+CREATE TABLE IF NOT EXISTS account_members (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,                          -- lower case
+  member_account_id TEXT REFERENCES accounts(id) ON DELETE CASCADE, -- set once they have signed in
+  invited_at TEXT NOT NULL,
+  joined_at TEXT,
+  PRIMARY KEY (account_id, email)
+);
+CREATE INDEX IF NOT EXISTS idx_members_member ON account_members(member_account_id);
+CREATE TABLE IF NOT EXISTS stripe_events (
+  id TEXT PRIMARY KEY, type TEXT NOT NULL, received_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_account ON sessions(account_id);
 CREATE TABLE IF NOT EXISTS account_channels (
@@ -50,6 +74,7 @@ CREATE TABLE IF NOT EXISTS oauth_codes (
   account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   redirect_uri TEXT NOT NULL,
   challenge TEXT NOT NULL,              -- PKCE S256
+  granted_by TEXT,                      -- the person who approved (their own account id)
   expires_at INTEGER NOT NULL,
   used_grant TEXT                       -- set when exchanged; a second use revokes that grant
 );
@@ -62,6 +87,7 @@ CREATE TABLE IF NOT EXISTS oauth_grants (
   refresh_hash TEXT NOT NULL UNIQUE,
   refresh_expires INTEGER NOT NULL,
   prev_refresh_hash TEXT,               -- the refresh token this one replaced: seeing it again means it leaked
+  granted_by TEXT,                      -- the person who approved; removing them from a team ends the connection
   created_at TEXT NOT NULL,
   last_used_at TEXT,
   revoked_at TEXT
@@ -107,18 +133,96 @@ export function publicAccount(a) { return a && { id: a.id, email: a.email, name:
 export function createSession(accountId, userAgent = '') {
   const token = crypto.randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString();
-  control.prepare('INSERT INTO sessions (token_hash, account_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
-    .run(sha(token), accountId, now(), expires, String(userAgent).slice(0, 200));
+  control.prepare('INSERT INTO sessions (token_hash, account_id, user_account_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(sha(token), accountId, accountId, now(), expires, String(userAgent).slice(0, 200));
   return { token, expires };
 }
-/** The account a session cookie belongs to, or null (unknown, expired, or the account is gone). */
-export function sessionAccount(token) {
+/**
+ * Who a session cookie belongs to: { user, account, role } or null. `user` is the person's own account; `account` is
+ * the one they are working in (their own, or a team's while they are still a member of it).
+ */
+export function sessionInfo(token) {
   if (!token || typeof token !== 'string' || token.length > 200) return null;
-  const s = control.prepare('SELECT account_id, expires_at FROM sessions WHERE token_hash = ?').get(sha(token));
+  const s = control.prepare('SELECT account_id, user_account_id, expires_at FROM sessions WHERE token_hash = ?').get(sha(token));
   if (!s) return null;
   if (Date.parse(s.expires_at) < Date.now()) { control.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha(token)); return null; }
-  return getAccount(s.account_id);
+  const user = getAccount(s.user_account_id);
+  if (!user) return null;
+  if (s.account_id === s.user_account_id) return { user, account: user, role: 'owner' };
+  const account = getAccount(s.account_id);
+  if (account && isMember(account.id, user.id)) return { user, account, role: 'member' };
+  // removed from the team (or the team is gone): fall back to their own account at once
+  control.prepare('UPDATE sessions SET account_id = user_account_id WHERE token_hash = ?').run(sha(token));
+  return { user, account: user, role: 'owner' };
 }
+export function sessionAccount(token) { return sessionInfo(token)?.account || null; }
+/** Point a session at one of the accounts the person may work in. */
+export function switchSession(token, userId, accountId) {
+  if (accountId !== userId && !isMember(accountId, userId)) return false;
+  return control.prepare('UPDATE sessions SET account_id = ? WHERE token_hash = ? AND user_account_id = ?').run(accountId, sha(token), userId).changes > 0;
+}
+
+// ---------- team seats ----------
+const normEmail = e => String(e || '').trim().toLowerCase();
+export function isMember(accountId, memberAccountId) {
+  return !!control.prepare('SELECT 1 FROM account_members WHERE account_id = ? AND member_account_id = ?').get(accountId, memberAccountId);
+}
+export function listMembers(accountId) {
+  return control.prepare('SELECT email, member_account_id, invited_at, joined_at FROM account_members WHERE account_id = ? ORDER BY invited_at').all(accountId)
+    .map(m => ({ email: m.email, joined: !!m.joined_at, invitedAt: m.invited_at, joinedAt: m.joined_at }));
+}
+export function inviteMember(accountId, email) {
+  const e = normEmail(e2s(email));
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) || e.length > 200) throw Object.assign(new Error('That is not a valid email address.'), { status: 400 });
+  control.prepare('INSERT OR IGNORE INTO account_members (account_id, email, invited_at) VALUES (?, ?, ?)').run(accountId, e, now());
+  return e;
+}
+function e2s(v) { return typeof v === 'string' ? v : ''; }
+/** Remove a seat. Their sessions leave the account at once and any AI app they connected to it is cut off. */
+export function removeMember(accountId, email) {
+  const e = normEmail(email);
+  const m = control.prepare('SELECT member_account_id FROM account_members WHERE account_id = ? AND email = ?').get(accountId, e);
+  if (!m) return 0;
+  control.prepare('DELETE FROM account_members WHERE account_id = ? AND email = ?').run(accountId, e);
+  if (m.member_account_id) {
+    control.prepare('UPDATE sessions SET account_id = user_account_id WHERE account_id = ? AND user_account_id = ?').run(accountId, m.member_account_id);
+    control.prepare('UPDATE oauth_grants SET revoked_at = COALESCE(revoked_at, ?) WHERE account_id = ? AND granted_by = ?').run(now(), accountId, m.member_account_id);
+  }
+  return 1;
+}
+/** After sign-in: accept any invitations sent to this (Google-verified) email address. */
+export function acceptInvites(userAccountId, email) {
+  const e = normEmail(email);
+  if (!e) return 0;
+  return control.prepare('UPDATE account_members SET member_account_id = ?, joined_at = COALESCE(joined_at, ?) WHERE email = ? AND account_id != ? AND (member_account_id IS NULL OR member_account_id = ?)')
+    .run(userAccountId, now(), e, userAccountId, userAccountId).changes;
+}
+/** The accounts a person may work in: their own first, then teams. */
+export function workspaces(userAccountId) {
+  const own = getAccount(userAccountId);
+  const teams = control.prepare('SELECT a.* FROM account_members m JOIN accounts a ON a.id = m.account_id WHERE m.member_account_id = ? ORDER BY m.joined_at').all(userAccountId);
+  return [{ id: own.id, name: own.name || own.email, role: 'owner' }, ...teams.map(t => ({ id: t.id, name: t.name || t.email, role: 'member' }))];
+}
+
+// ---------- billing state ----------
+export function accountByCustomer(customerId) { return customerId ? control.prepare('SELECT * FROM accounts WHERE stripe_customer_id = ?').get(String(customerId)) || null : null; }
+export function setCustomer(accountId, customerId) { control.prepare('UPDATE accounts SET stripe_customer_id = ? WHERE id = ? AND (stripe_customer_id IS NULL OR stripe_customer_id = ?)').run(customerId, accountId, customerId); }
+/** Apply billing fields from a Stripe event, unless a newer event was already applied. Returns true when applied. */
+export function applyBilling(accountId, eventAt, fields) {
+  const a = getAccount(accountId);
+  if (!a || eventAt < a.billing_event_at) return false;
+  const allowed = ['plan', 'plan_status', 'plan_interval', 'plan_quantity', 'plan_renews_at', 'cancel_at_period_end', 'grace_until', 'stripe_subscription_id'];
+  const keys = Object.keys(fields).filter(k => allowed.includes(k));
+  if (!keys.length) return false;
+  control.prepare(`UPDATE accounts SET ${keys.map(k => `${k} = ?`).join(', ')}, billing_event_at = ? WHERE id = ?`).run(...keys.map(k => fields[k]), eventAt, accountId);
+  return true;
+}
+/** Record a Stripe event id. False when it was already handled (Stripe retries and can deliver twice). */
+export function firstTimeSeeing(eventId, type) {
+  return control.prepare('INSERT OR IGNORE INTO stripe_events (id, type, received_at) VALUES (?, ?, ?)').run(String(eventId), String(type), now()).changes === 1;
+}
+export function forgetEvent(eventId) { control.prepare('DELETE FROM stripe_events WHERE id = ?').run(String(eventId)); }
+
 export function destroySession(token) { if (token) control.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha(token)); }
 export function pruneSessions() { return control.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now()).changes; }
 
@@ -152,18 +256,18 @@ export function getClient(id) {
   const c = id ? control.prepare('SELECT * FROM oauth_clients WHERE id = ?').get(String(id)) : null;
   return c ? { id: c.id, name: c.name, redirectUris: JSON.parse(c.redirect_uris), createdAt: c.created_at } : null;
 }
-export function createCode({ clientId, accountId, redirectUri, challenge }) {
+export function createCode({ clientId, accountId, redirectUri, challenge, grantedBy = null }) {
   const code = rand(32);
-  control.prepare('INSERT INTO oauth_codes (code_hash, client_id, account_id, redirect_uri, challenge, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(sha(code), clientId, accountId, redirectUri, challenge, Date.now() + CODE_TTL);
+  control.prepare('INSERT INTO oauth_codes (code_hash, client_id, account_id, redirect_uri, challenge, expires_at, granted_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(sha(code), clientId, accountId, redirectUri, challenge, Date.now() + CODE_TTL, grantedBy || accountId);
   return code;
 }
-function issue(clientId, accountId, { id = 'g_' + rand(12), prevRefreshHash = null } = {}) {
+function issue(clientId, accountId, { id = 'g_' + rand(12), prevRefreshHash = null, grantedBy = null } = {}) {
   const access = 'tda_' + rand(32), refresh = 'tdr_' + rand(32);
   const t = Date.now();
-  control.prepare(`INSERT INTO oauth_grants (id, client_id, account_id, access_hash, access_expires, refresh_hash, refresh_expires, prev_refresh_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  control.prepare(`INSERT INTO oauth_grants (id, client_id, account_id, access_hash, access_expires, refresh_hash, refresh_expires, prev_refresh_hash, created_at, granted_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET access_hash = excluded.access_hash, access_expires = excluded.access_expires, refresh_hash = excluded.refresh_hash, refresh_expires = excluded.refresh_expires, prev_refresh_hash = excluded.prev_refresh_hash`)
-    .run(id, clientId, accountId, sha(access), t + ACCESS_TTL, sha(refresh), t + REFRESH_TTL, prevRefreshHash, now());
+    .run(id, clientId, accountId, sha(access), t + ACCESS_TTL, sha(refresh), t + REFRESH_TTL, prevRefreshHash, now(), grantedBy || accountId);
   return { grantId: id, access_token: access, refresh_token: refresh, expires_in: ACCESS_TTL / 1000 };
 }
 /** Exchange an authorization code once. Returns tokens, or { error }. */
@@ -174,7 +278,7 @@ export const exchangeAuthCode = control.transaction(({ code, clientId, redirectU
   if (row.expires_at < Date.now() || row.client_id !== clientId || row.redirect_uri !== redirectUri) return { error: 'invalid_grant' };
   const s256 = crypto.createHash('sha256').update(String(verifier || '')).digest('base64url');
   if (!verifier || s256 !== row.challenge) return { error: 'invalid_grant' };
-  const tokens = issue(row.client_id, row.account_id);
+  const tokens = issue(row.client_id, row.account_id, { grantedBy: row.granted_by });
   control.prepare('UPDATE oauth_codes SET used_grant = ? WHERE code_hash = ?').run(tokens.grantId, row.code_hash);
   return tokens;
 });
@@ -197,6 +301,7 @@ export function tokenAccount(accessToken) {
   if (!g || g.revoked_at || g.access_expires < Date.now()) return null;
   const account = getAccount(g.account_id);
   if (!account) return null;
+  if (g.granted_by && g.granted_by !== g.account_id && !isMember(g.account_id, g.granted_by)) return null; // approved by someone no longer on the team
   control.prepare('UPDATE oauth_grants SET last_used_at = ? WHERE id = ?').run(now(), g.id);
   return { account, grantId: g.id, clientId: g.client_id };
 }

@@ -6,32 +6,26 @@ import http from 'node:http';
 import net from 'node:net';
 import { withAccount, holdAccount } from '../db.js';
 import { api } from '../routes/api.js';
-import { allowed, carriesPath } from './policy.js';
 
 const shell = express(); // supplies the settings Express responses look up (etag, json spaces…)
 shell.disable('x-powered-by');
 shell.disable('etag');
 
-export class ApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
-
-/** Apply the hosted rules to a request. Returns the (possibly adjusted) body, or throws ApiError. */
-export function hostedRules(method, pathname, body) {
-  if (!allowed(method, pathname)) throw new ApiError('Not available in hosted TubeDesk.', 404);
-  const field = carriesPath(body);
-  if (field) throw new ApiError(`"${field}" names a file on the server, which hosted TubeDesk does not accept.`, 400);
-  if (method === 'POST' && pathname.replace(/\/+$/, '') === '/channels') return { ...body, kind: 'competitor' }; // owned channels come only from Google sign-in
-  return body;
-}
+export { ApiError } from './guard.js';
+import { ApiError, hostedRules } from './guard.js';
+import { getAccount } from './control.js';
 
 /**
  * callApi(accountId, 'GET', '/api/channels?kind=owned') → parsed JSON. Throws ApiError with the API's status and message.
  */
-export function callApi(accountId, method, fullPath, body) {
+export async function callApi(accountId, method, fullPath, body) {
   method = String(method || 'GET').toUpperCase();
   const u = new URL(String(fullPath), 'http://tubedesk.internal');
   if (u.origin !== 'http://tubedesk.internal' || !u.pathname.startsWith('/api/') || /\.\.|\\|%2e|%2f|%5c/i.test(fullPath)) throw new ApiError('Not a TubeDesk API path.', 400);
   const pathname = u.pathname.slice(4);
-  const sent = hostedRules(method, pathname, body && typeof body === 'object' ? body : undefined);
+  const account = getAccount(accountId);
+  if (!account) throw new ApiError('This account no longer exists.', 401);
+  const sent = await hostedRules(account, method, pathname, body && typeof body === 'object' ? body : undefined);
 
   return new Promise((resolve, reject) => {
     const req = new http.IncomingMessage(new net.Socket());

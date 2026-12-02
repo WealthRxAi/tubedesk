@@ -188,7 +188,7 @@ export function connectorAccountRoutes({ requireAccount, listOwned }) {
     const client = control.getClient(request.client_id);
     if (!client || !client.redirectUris.includes(request.redirect_uri)) return res.status(400).send('This connection request is no longer valid.');
     if (req.body.decision !== 'allow') return bounce(res, request, { error: 'access_denied', state: request.state });
-    const code = control.createCode({ clientId: client.id, accountId: req.account.id, redirectUri: request.redirect_uri, challenge: request.code_challenge });
+    const code = control.createCode({ clientId: client.id, accountId: req.account.id, redirectUri: request.redirect_uri, challenge: request.code_challenge, grantedBy: req.user.id });
     bounce(res, request, { code, state: request.state });
   });
 

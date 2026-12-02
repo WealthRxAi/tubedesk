@@ -4,13 +4,15 @@ import { db } from '../db.js';
 import { saveTokens } from './oauth.js';
 import * as ch from '../services/channels.js';
 
-export async function connectGoogleChannels(tokens, email) {
+/** allow(channelId) → false leaves that channel unconnected (a plan's channel limit). Returns the connected ids; skipped ids are on `.skipped`. */
+export async function connectGoogleChannels(tokens, email, { allow = () => true } = {}) {
   const base = process.env.YT_API_BASE || 'https://www.googleapis.com/youtube/v3';
   const res = await fetch(`${base}/channels?part=snippet,statistics,contentDetails,brandingSettings&mine=true&maxResults=50`, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Could not list channels: ${j?.error?.message || res.status}`);
-  const ids = [];
+  const ids = []; ids.skipped = [];
   for (const item of j.items || []) {
+    if (!allow(item.id)) { ids.skipped.push(item.id); continue; }
     ch.upsertChannel(ch.channelFromResource(item), 'owned');
     saveTokens(item.id, tokens);
     db.prepare('UPDATE channels SET oauth_email = ? WHERE id = ?').run(email, item.id);
