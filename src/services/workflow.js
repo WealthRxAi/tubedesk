@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir } from '../db.js';
 import { quotaToday, ytGet, ytWrite } from '../youtube/client.js';
 import { getChannel, getVideo } from './channels.js';
 import { isAuthorized } from '../youtube/oauth.js';
@@ -12,7 +12,7 @@ import * as ai from './ai.js';
 import * as accounts from './accounts.js';
 
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS bulk_batches (
   id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id TEXT NOT NULL, ops_json TEXT NOT NULL, changes_json TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'preview', results_json TEXT, undo_of INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), applied_at TEXT
@@ -217,7 +217,7 @@ export async function matchSources(channelId = null, { rescan = true } = {}) {
 }
 
 // ======================= make a video =======================
-const MAKE_DIR = path.join(DATA_DIR, 'made');
+const MAKE_DIR = () => { const dir = path.join(dataDir(), 'made'); fs.mkdirSync(dir, { recursive: true }); return dir; };
 function bestSlotFor(channelId, format) {
   return import('./slots.js').then(m => (m.bestSlots || m.nextSlots)(channelId, { format, count: 1 })[0] || null).catch(() => null);
 }
@@ -231,7 +231,7 @@ export async function makeVideo({ channelId, topic = '', script = null, title = 
   if (!ch || ch.kind !== 'owned') throw err('Pick one of your own channels.');
   if (!topic && !script) throw err('Give a topic (or a finished script).');
   if (format !== 'short') throw err('format: "short" (vertical, up to 60 s) is supported for made-from-scratch videos; long-form uses your own footage with render_video.');
-  fs.mkdirSync(MAKE_DIR, { recursive: true });
+  fs.mkdirSync(MAKE_DIR(), { recursive: true });
   // 1. script + title options
   let plan = { script, titles: title ? [title] : [], headline: '', description: '' };
   if (!script || !title) {
@@ -263,7 +263,7 @@ Return JSON: {"script": "...", "titles": ["5 different titles, each under 60 cha
   const voice = await import('./voice.js');
   let bg = background;
   if (bg === 'ai') {
-    try { const thumbs = await import('./thumbs.js'); const img = await thumbs.hfImage({ prompt: `${chosen}. vertical background`, aspect: '9:16', output: path.join(MAKE_DIR, `bg-${Date.now()}.jpg`) }); bg = img?.file || img?.path || img; }
+    try { const thumbs = await import('./thumbs.js'); const img = await thumbs.hfImage({ prompt: `${chosen}. vertical background`, aspect: '9:16', output: path.join(MAKE_DIR(), `bg-${Date.now()}.jpg`) }); bg = img?.file || img?.path || img; }
     catch (e) { log(`AI background unavailable (${e.message}) — using a clean card`); bg = null; }
   }
   if (bg && !fs.existsSync(bg)) throw err(`background not found: ${bg}`);
@@ -282,12 +282,12 @@ Return JSON: {"script": "...", "titles": ["5 different titles, each under 60 cha
     ] };
   }
   const id = `made-${Date.now()}`;
-  timeline.output = path.join(MAKE_DIR, `${id}.mp4`);
+  timeline.output = path.join(MAKE_DIR(), `${id}.mp4`);
   log('rendering');
   const job = ren.render(timeline);
   const done = await ren.waitForJob(job.id, 20 * 60 * 1000);
   if (done.status !== 'done') throw err(`render failed: ${done.error || done.status}`, 500);
-  const cover = await ren.frame({ file: timeline.output, at: Math.min(2, (vo.duration || 4) / 2), output: path.join(MAKE_DIR, `${id}-cover.jpg`) }).catch(() => null);
+  const cover = await ren.frame({ file: timeline.output, at: Math.min(2, (vo.duration || 4) / 2), output: path.join(MAKE_DIR(), `${id}-cover.jpg`) }).catch(() => null);
   const result = { id, channelId, file: timeline.output, cover: cover?.file || null, title: chosen, titles: plan.titles, scores, script: plan.script, description: plan.description, voiceover: vo, renderJob: job.id };
   // 4. publish
   if (publish === 'schedule' || publish === 'now') result.scheduled = await scheduleFile({ channelId, file: result.file, title: chosen, description: plan.description, cover: result.cover, when: publish });

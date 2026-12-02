@@ -7,10 +7,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
-import { db, getSetting, setSetting } from '../db.js';
+import { db, getSetting, setSetting, registerSchema } from '../db.js';
 import { notify } from './notify.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS remote_clients (
   client_id TEXT PRIMARY KEY,
   secret_hash TEXT,

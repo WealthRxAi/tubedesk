@@ -2,7 +2,7 @@ import { Router } from 'express';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { db, getSetting, setSetting, allSettings, DATA_DIR } from '../db.js';
+import { db, getSetting, setSetting, allSettings, DATA_DIR, dataDir } from '../db.js';
 import { quotaToday, quotaHistory, cacheClear, YouTubeError } from '../youtube/client.js';
 import { authUrl, consumeState, exchangeCode, fetchEmail, saveTokens, clearTokens, isAuthorized } from '../youtube/oauth.js';
 import { ytGet } from '../youtube/client.js';
@@ -361,7 +361,7 @@ api.post('/packaging/thumbnail/upload', w(async (req, res) => {
   // body: { dataUrl, name }
   const m = /^data:(image\/\w+);base64,(.+)$/.exec(req.body.dataUrl || '');
   if (!m) return res.status(400).json({ error: 'dataUrl required' });
-  const dir = path.join(DATA_DIR, 'thumbs'); fs.mkdirSync(dir, { recursive: true });
+  const dir = path.join(dataDir(), 'thumbs'); fs.mkdirSync(dir, { recursive: true });
   const ext = m[1] === 'image/png' ? '.png' : '.jpg';
   const file = path.join(dir, `${Date.now()}-${(req.body.name || 'thumb').replace(/[^\w.-]/g, '_')}${ext}`);
   fs.writeFileSync(file, Buffer.from(m[2], 'base64'));

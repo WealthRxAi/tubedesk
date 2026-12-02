@@ -6,7 +6,7 @@
 // graded on real CTR (Reporting API) and reverted automatically if it made things worse.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir } from '../db.js';
 import { isAuthorized } from '../youtube/oauth.js';
 import { getChannel, syncVideos } from './channels.js';
 import { setThumbnail, assertThumbPath } from './packaging.js';
@@ -17,7 +17,7 @@ import * as render from './render.js';
 import { notify } from './notify.js';
 import * as ai from './ai.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS autopilot_actions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_id TEXT NOT NULL,
@@ -63,7 +63,7 @@ export function settings() {
   };
 }
 
-const THUMBS = () => path.join(DATA_DIR, 'thumbs');
+const THUMBS = () => path.join(dataDir(), 'thumbs');
 const fmtCtr = v => v === null || v === undefined ? 'n/a' : v.toFixed(1) + '%';
 const stamp = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 

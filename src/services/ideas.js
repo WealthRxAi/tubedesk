@@ -1,7 +1,7 @@
 // Daily idea list: every morning, turn fresh evidence (competitor breakouts, your own winners, the search terms that
 // bring viewers to you, new autocomplete suggestions) into video ideas, score every title on the virality radar,
 // and send the top three to your phone. Ideas always cite the signals they came from.
-import { db, getSetting } from '../db.js';
+import { db, getSetting, registerSchema } from '../db.js';
 import { getChannel, listChannels } from './channels.js';
 import { analyticsQuery, dateRange } from '../youtube/analytics.js';
 import { isAuthorized } from '../youtube/oauth.js';
@@ -13,7 +13,7 @@ import { fetchThreads, clusterQuestions } from './comments.js';
 import { notify } from './notify.js';
 import * as ai from './ai.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS radar_ideas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_id TEXT NOT NULL,

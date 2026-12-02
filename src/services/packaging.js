@@ -1,7 +1,7 @@
 // Titles, descriptions, tags, chapters, thumbnails, staged metadata edits.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DATA_DIR } from '../db.js';
+import { db, dataDir } from '../db.js';
 import { ytGet, ytWrite, suggest } from '../youtube/client.js';
 import { getVideo } from './channels.js';
 import * as ai from './ai.js';
@@ -200,7 +200,7 @@ Return JSON: {"score":0-100,"strengths":[],"weaknesses":[],"fixes":[],"textDetec
 }
 
 export async function downloadImage(url) {
-  const dir = path.join(DATA_DIR, 'thumbs');
+  const dir = path.join(dataDir(), 'thumbs');
   fs.mkdirSync(dir, { recursive: true });
   const name = Buffer.from(url).toString('base64url').slice(0, 80) + (url.includes('.png') ? '.png' : '.jpg');
   const file = path.join(dir, name);
@@ -287,7 +287,7 @@ export async function applyStaged(channelId, videoId) {
 }
 
 export function assertThumbPath(p) {
-  const dir = path.resolve(DATA_DIR, 'thumbs');
+  const dir = path.resolve(dataDir(), 'thumbs');
   const r = path.resolve(String(p || ''));
   if (!r.startsWith(dir + path.sep)) throw new Error('Image path must be inside the app thumbs folder (use the upload button or an image URL).');
   return r;

@@ -7,7 +7,7 @@
 // Every number exposes its inputs. Nothing here claims to know YouTube's algorithm; the prediction is a
 // calibrated range from your own history, and the app says how good that calibration is.
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir } from '../db.js';
 import { ytGet } from '../youtube/client.js';
 import { analyticsQuery, dateRange } from '../youtube/analytics.js';
 import { fetchVideosByIds, getChannel, listChannels } from './channels.js';
@@ -20,7 +20,7 @@ import * as ai from './ai.js';
 import * as reach from './reach.js';
 import { flushHeld } from './notify.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS radar_features (
   video_id TEXT NOT NULL,
   version TEXT NOT NULL,
@@ -103,9 +103,11 @@ CREATE TABLE IF NOT EXISTS radar_ticks (
 CREATE INDEX IF NOT EXISTS idx_radar_ticks_video ON radar_ticks(video_id, age_hours);
 `);
 
-for (const [col, type] of [['ctr', 'REAL'], ['ctr_vs_channel', 'REAL'], ['impressions', 'INTEGER'], ['autopilot_note', 'TEXT']]) {
-  if (!db.prepare('PRAGMA table_info(radar_watch)').all().some(c => c.name === col)) db.exec(`ALTER TABLE radar_watch ADD COLUMN ${col} ${type}`);
-}
+registerSchema(h => {
+  for (const [col, type] of [['ctr', 'REAL'], ['ctr_vs_channel', 'REAL'], ['impressions', 'INTEGER'], ['autopilot_note', 'TEXT']]) {
+    if (!h.prepare('PRAGMA table_info(radar_watch)').all().some(c => c.name === col)) h.exec(`ALTER TABLE radar_watch ADD COLUMN ${col} ${type}`);
+  }
+});
 
 const FEATURE_VERSION = 'v1';
 const HOUR = 3600000, DAY = 86400000;
@@ -311,7 +313,7 @@ export async function localImage({ thumbnailPath, thumbnailUrl }) {
   if (thumbnailPath) return assertThumbPath(thumbnailPath);
   if (!thumbnailUrl) return null;
   // Images uploaded through TubeDesk are served at /data/thumbs/<name>; read them from disk instead of over HTTP.
-  if (/^\/data\/thumbs\/[^/]+$/.test(thumbnailUrl)) return assertThumbPath(path.join(DATA_DIR, 'thumbs', path.basename(thumbnailUrl)));
+  if (/^\/data\/thumbs\/[^/]+$/.test(thumbnailUrl)) return assertThumbPath(path.join(dataDir(), 'thumbs', path.basename(thumbnailUrl)));
   return await downloadImage(thumbnailUrl);
 }
 
