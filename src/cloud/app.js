@@ -17,7 +17,8 @@ import { limitsOf } from './plans.js';
 import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady } from './billing.js';
 import { purgeChannel } from './retention.js';
 import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
-import { installQuotaLedger } from './quota.js';
+import { installQuotaLedger, platformQuota } from './quota.js';
+import { runHostedTool } from './tools.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
@@ -217,6 +218,14 @@ export function createCloudApp() {
     });
   });
 
+  // Everything the home screen needs in one call: the channel, its report, the top fixes and idea material.
+  app.get('/api/app/home', requireAccount, apiLimit, w(async (req, res) => {
+    const args = req.query.channel ? { channelId: String(req.query.channel) } : {};
+    const home = await runHostedTool(req.account.id, 'start', args, { base: publicUrl() });
+    const shared = platformQuota();
+    res.json({ ...home, howToUse: undefined, connector: `${publicUrl()}/mcp`, sharedAllowanceLeft: !shared.exhausted && shared.remaining > 0 });
+  }));
+
   // ---------- billing ----------
   app.get('/api/billing', requireAccount, (req, res) => res.json(billingSummary(req.account, usageOf(req.account))));
   const needBilling = (req, res, next) => (billingReady() ? next() : res.status(503).json({ error: 'Paid plans are not open yet.' }));
@@ -294,7 +303,7 @@ export function createCloudApp() {
 
   // ---------- pages ----------
   app.use(express.static(PAGES, { index: false, extensions: ['html'] }));
-  app.get('/', (req, res) => res.sendFile(path.join(PAGES, req.account ? 'home.html' : 'signin.html')));
+  app.get('/', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(PAGES, req.account ? 'app.html' : 'signin.html')); });
   app.use((req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err, req, res, _next) => {
     const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeDesk</title>
+<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#/">TubeDesk</a>
+    <select id="channel" aria-label="Channel" hidden></select>
+    <span class="spacer"></span>
+    <a class="plan" id="plan" href="#/plan"></a>
+    <div class="menu">
+      <button id="more" aria-haspopup="true" aria-expanded="false">More</button>
+      <div class="sheet" id="sheet" hidden>
+        <a href="#/apps">Use it in ChatGPT or Claude</a>
+        <a href="#/changes">Recent changes</a>
+        <a href="#/plan">Plan and billing</a>
+        <a href="#/team">Team</a>
+        <a href="#/account">Account</a>
+        <button id="signout">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div id="home" hidden>
+    <div class="hello"><h1 id="hello"></h1><p id="standing"></p></div>
+    <div class="asks" role="tablist" aria-label="What do you want to do?">
+      <button class="ask" role="tab" data-go="#/next" aria-selected="false">What should I make next?<small>Keywords and idea material</small></button>
+      <button class="ask" role="tab" data-go="#/growth" aria-selected="false">Why isn't my channel growing?<small>Your report, with fixes</small></button>
+      <button class="ask" role="tab" data-go="#/do" aria-selected="false">Do it for me<small>Replies, rankings and your AI</small></button>
+    </div>
+  </div>
+  <main id="view" aria-live="polite"></main>
+  <footer>
+    <a href="https://gettubedesk.com/privacy.html">Privacy</a><a href="https://gettubedesk.com/terms.html">Terms</a><a href="mailto:salman@llcreativityllc.com">Help</a>
+    TubeDesk uses YouTube API Services.
+  </footer>
+</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

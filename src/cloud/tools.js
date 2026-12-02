@@ -26,12 +26,12 @@ async function ownedChannel(ctx, given) {
 const soft = async fn => { try { return await fn(); } catch (e) { return { unavailable: e.message }; } };
 
 /** The first thing an AI app calls: who this is, how the channel is doing, what to fix, and material for ideas. */
-async function start(ctx) {
+async function start(ctx, wanted) {
   const owned = await ctx.call('GET', '/api/channels?kind=owned');
   if (!owned.length) {
     return { connected: false, nextStep: `No YouTube channel is connected yet. Ask the user to open ${ctx.base} and choose "Continue with Google" with the account that manages their channel, then call start again.` };
   }
-  const ch = owned[0];
+  const ch = owned.find(c => c.id === wanted) || owned[0];
   const id = ch.id;
   const [health, report, score, videos, signals, slots] = await Promise.all([
     soft(() => ctx.call('GET', `/api/channels/${enc(id)}/health`)),
@@ -52,13 +52,13 @@ async function start(ctx) {
   };
   const fixes = Object.entries(health?.summary || {}).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([key, n]) => {
     const [problem, fix, canApply] = PLAIN[key] || [key, null, false];
-    return { problem, videosAffected: n, of: health.total, fix, tubedeskCanApply: canApply, examples: (health.issues || []).filter(i => i.problems.includes(key)).slice(0, 3).map(i => ({ id: i.id, title: i.title })) };
+    return { key, problem, videosAffected: n, of: health.total, fix, tubedeskCanApply: canApply, examples: (health.issues || []).filter(i => i.problems.includes(key)).slice(0, 3).map(i => ({ id: i.id, title: i.title })) };
   });
   const healthBrief = health?.summary ? { total: health.total, withIssues: health.withIssues, summary: health.summary } : health;
   return {
     connected: true,
     channel: { id, title: ch.title, handle: ch.handle, subscribers: ch.subscriber_count, videos: ch.video_count, analyticsConnected: ch.authorized },
-    otherChannels: owned.slice(1).map(c => ({ id: c.id, title: c.title })),
+    otherChannels: owned.filter(c => c.id !== id).map(c => ({ id: c.id, title: c.title })),
     stillLoading: videos?.total === 0 ? 'TubeDesk is still reading this channel for the first time. Call start again in about a minute for the full report.' : null,
     report: { score, card: report, health: healthBrief },
     fixes,
@@ -70,7 +70,7 @@ async function start(ctx) {
 export const HOSTED_TOOLS = [
   read('start', 'Start: channel report, fixes and idea material',
     'Call this first in a conversation. Returns the connected YouTube channel, how it is doing, its three biggest problems, and the material to write seven video ideas from. If no channel is connected it says how the user connects one.',
-    obj(), (a, ctx) => start(ctx)),
+    obj({ channelId: CHANNEL }), (a, ctx) => start(ctx, a.channelId)),
   read('list_channels', 'List channels', 'The channels in this TubeDesk account: the user\'s own (kind owned) and the competitors they track.',
     obj({ kind: { type: 'string', enum: ['owned', 'competitor'] } }), (a, ctx) => ctx.call('GET', `/api/channels${q({ kind: a.kind })}`)),
   read('channel_report', 'Channel report', 'Health checks, report card and score for one of the user\'s channels: what is working and what is holding it back.',
