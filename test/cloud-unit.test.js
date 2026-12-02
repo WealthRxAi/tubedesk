@@ -130,9 +130,9 @@ test('retention: data not refreshed for 30 days is deleted', () => runAs('acct_s
 
 test('the hosted allowlist: read and analysis routes in, machine and file routes out', () => {
   for (const [m, p] of [['GET', '/channels'], ['GET', '/analytics/UCx/overview'], ['GET', '/keywords/explore'], ['POST', '/packaging/title/analyze'], ['POST', '/coach/UCx/ask'],
-    ['GET', '/index'], ['GET', '/shorts/UCx'], ['PUT', '/config'], ['GET', '/tools'], ['POST', '/bulk/preview'], ['GET', '/channels/UCx/videos/']]) assert.equal(allowed(m, p), true, `${m} ${p}`);
+    ['GET', '/index'], ['GET', '/shorts/UCx'], ['POST', '/shorts/make/abc'], ['POST', '/media/thumbnails'], ['POST', '/packaging/thumbnail/set'], ['POST', '/transcripts/abc'], ['PUT', '/config'], ['GET', '/tools'], ['POST', '/bulk/preview'], ['GET', '/channels/UCx/videos/']]) assert.equal(allowed(m, p), true, `${m} ${p}`);
   for (const [m, p] of [['GET', '/settings'], ['POST', '/render'], ['POST', '/media/frame'], ['POST', '/publish/youtube'], ['POST', '/system/restart'], ['GET', '/backups'],
-    ['POST', '/tools/make_shorts'], ['POST', '/shorts/make/abc'], ['POST', '/index/crawl'], ['POST', '/packaging/thumbnail/upload'], ['GET', '/remote/status'], ['GET', '/channelsx'],
+    ['POST', '/tools/make_shorts'], ['POST', '/media/thumbnails/compose'], ['POST', '/media/thumbnails/ai'], ['POST', '/media/voiceover'], ['POST', '/publish-queue/run'], ['POST', '/index/crawl'], ['POST', '/packaging/thumbnail/upload'], ['GET', '/remote/status'], ['GET', '/channelsx'],
     ['POST', '/social/tiktok/connect'], ['GET', '/jobs'], ['POST', '/sources/match'], ['HEAD', '/channels/UCx/backup'], ['GET', '/'], ['GET', '/phone']]) assert.equal(allowed(m, p), false, `${m} ${p}`);
   assert.equal(carriesPath({ title: 'x' }), false);
   assert.equal(carriesPath({ file: '/etc/passwd' }), 'file');
@@ -177,4 +177,85 @@ test('scheduled jobs run once per account, and one account failing does not stop
   control.deleteAccount(a.id);
   assert.equal(control.sessionAccount(s.token), null);
   assert.equal(fs.existsSync(path.join(process.env.TUBEDESK_DATA_DIR, 'accounts', a.id)), false);
+});
+
+test('plans: media ceilings, monthly counts and the built-in AI budget', async () => {
+  process.env.TUBEDESK_PUBLIC_URL = 'https://app.example.com';
+  const control = await import('../src/cloud/control.js');
+  const { limitsOf } = await import('../src/cloud/plans.js');
+  const { accountHooks } = await import('../src/db.js');
+  (await import('../src/cloud/app.js')).createCloudApp();
+  const a = control.findOrCreateAccount({ sub: 'budget-a', email: 'budget@example.com' }).account;
+  assert.deepEqual((({ uploadMb, storageMb, shortsPerMonth, aiPerMonth }) => [uploadMb, storageMb, shortsPerMonth, aiPerMonth])(limitsOf(a)), [0, 0, 0, 0], 'Free stores no files and has no built-in AI');
+  assert.throws(() => runAs(a.id, () => accountHooks.aiAllow('x')), /comes with paid plans/);
+  const paid = { ...a, plan: 'creator', plan_status: 'active' };
+  assert.equal(limitsOf(paid).shortsPerMonth, 20); assert.equal(limitsOf(paid).aiPerMonth, 150);
+  assert.equal(limitsOf({ ...paid, plan_status: 'canceled' }).shortsPerMonth, 0, 'a lapsed plan falls back to Free');
+  // counting is per account and per calendar month
+  assert.equal(control.usageGet(a.id, 'ai'), 0);
+  runAs(a.id, () => { accountHooks.count('ai'); accountHooks.count('ai', 2); });
+  assert.equal(control.usageGet(a.id, 'ai'), 3);
+  assert.equal(control.usageGet(a.id, 'ai', '2020-01'), 0);
+  assert.equal(control.usageGet('acct_someoneelse', 'ai'), 0);
+  // at the cap the built-in AI refuses, with a message that points to the customer's own AI app
+  process.env.TUBEDESK_AI_CREATOR = '3';
+  const c = (await import('better-sqlite3')).default; const raw = new c(path.join(process.env.TUBEDESK_DATA_DIR, 'control.sqlite')); raw.prepare("UPDATE accounts SET plan = 'creator' WHERE id = ?").run(a.id); raw.close();
+  assert.throws(() => runAs(a.id, () => accountHooks.aiAllow('x')), /used the 3 AI requests/);
+  process.env.TUBEDESK_AI_CREATOR = '4';
+  assert.doesNotThrow(() => runAs(a.id, () => accountHooks.aiAllow('x')));
+  delete process.env.TUBEDESK_AI_CREATOR;
+  control.deleteAccount(a.id);
+  assert.equal(control.usageGet(a.id, 'ai'), 0, 'usage goes with the account');
+});
+
+test('after a downgrade only the channels the plan includes keep refreshing', async () => {
+  const control = await import('../src/cloud/control.js');
+  const { includedChannels } = await import('../src/cloud/scheduler.js');
+  const { runDailySnapshot } = await import('../src/jobs/scheduler.js');
+  const a = control.findOrCreateAccount({ sub: 'down-a', email: 'down@example.com' }).account;
+  for (const id of ['UCfirst', 'UCsecond', 'UCthird']) { control.linkChannel(a.id, id); await new Promise(r => setTimeout(r, 3)); }
+  assert.deepEqual(includedChannels({ ...a, plan: 'creator', plan_status: 'active' }), ['UCfirst', 'UCsecond', 'UCthird']);
+  assert.deepEqual(includedChannels(a), ['UCfirst'], 'Free covers the channel connected first');
+  // the snapshot leaves the others alone: no YouTube call is made for them
+  const summary = await runAs(a.id, () => { for (const id of ['UCfirst', 'UCsecond', 'UCthird']) seedChannel(id, { videos: 0 }); return runDailySnapshot({ log: () => {}, only: new Set() }); });
+  assert.equal(summary.channels, 0); assert.equal(summary.skipped, 3); assert.deepEqual(summary.errors, []);
+});
+
+test('retention: uploaded videos go after 14 days, made files after 30, and with their channel', async () => {
+  const up = await import('../src/cloud/uploads.js');
+  await runAs('acct_files001', () => {
+    seedChannel('UCfiles', { videos: 1 });
+    const dir = path.join(dataDir(), 'uploads'), clips = path.join(dataDir(), 'clips'); fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(clips, { recursive: true });
+    const old = (f, days) => { fs.writeFileSync(f, 'x'); const t = new Date(Date.now() - days * DAY); fs.utimesSync(f, t, t); };
+    old(path.join(dir, 'fresh.mp4'), 1); old(path.join(dir, 'aged.mp4'), 15); old(path.join(dir, 'orphan.mp4'), 2); old(path.join(dir, 'arriving.mp4.part'), 0);
+    const ins = db.prepare('INSERT INTO uploads (id, video_id, channel_id, name, file, bytes, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)');
+    ins.run('u1', 'UCfiles-v0', 'UCfiles', 'a.mp4', 'fresh.mp4', ago(1).slice(0, 19).replace('T', ' '));
+    ins.run('u2', 'UCfiles-v0', 'UCfiles', 'b.mp4', '/somewhere/else/aged.mp4', ago(15).slice(0, 19).replace('T', ' '));
+    old(path.join(clips, 'new.mp4'), 1); old(path.join(clips, 'old.mp4'), 31); old(path.join(clips, 'stray.mp4'), 3);
+    const clip = db.prepare("INSERT INTO clips (video_id, channel_id, title, file, status, created_at) VALUES ('UCfiles-v0', 'UCfiles', 't', ?, 'ready', ?)");
+    clip.run(path.join(clips, 'new.mp4'), ago(1).slice(0, 19).replace('T', ' ')); clip.run(path.join(clips, 'old.mp4'), ago(31).slice(0, 19).replace('T', ' '));
+    assert.equal(up.sourceFor('UCfiles-v0'), path.join(dir, 'fresh.mp4'));
+    const out = enforce();
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['arriving.mp4.part', 'fresh.mp4'], 'aged and unreferenced uploads are gone; one still arriving is left');
+    assert.deepEqual(fs.readdirSync(clips), ['new.mp4']);
+    assert.ok(out.files >= 4);
+    assert.equal(count('uploads'), 1);
+    purgeChannel('UCfiles');
+    assert.deepEqual(fs.readdirSync(dir), ['arriving.mp4.part']); assert.deepEqual(fs.readdirSync(clips), []);
+    assert.equal(count('uploads'), 0); assert.equal(up.sourceFor('UCfiles-v0'), null);
+  });
+});
+
+test('moments are picked without AI: strong openers, complete thoughts, no overlap', async () => {
+  const { localMoments } = await import('../src/services/clips.js');
+  const text = ['And that brings us to the next part.', 'Medicaid can take the house unless you know this rule.', 'Most families find out too late.', 'The lookback is five years and it counts every gift.', 'Here is the one exception nobody mentions.', 'If your parent pays a caregiver child under a written contract the money is not a gift.', 'That single document saved one family eighty thousand dollars.', 'So before anyone signs anything write the agreement down.', 'It is a lot of paper.', 'Why does this matter?', 'Because the state asks for every bank statement.', 'They look at five full years.', 'Keep the records in one folder.'];
+  const lines = text.map((t, i) => ({ start: i * 6.5, end: i * 6.5 + 6, text: t }));
+  const m = localMoments(lines, { want: 3, videoTitle: 'The 5-Year Rule' });
+  assert.ok(m.length >= 2);
+  for (const [i, x] of m.entries()) { assert.ok(x.end - x.start >= 15 && x.end - x.start <= 58); assert.ok(x.title.length <= 60 && x.title); if (i) assert.ok(x.start >= m[i - 1].end, 'no overlap'); }
+  assert.ok(!m.some(x => /^And that brings/.test(x.title)), 'a line that leans on what came before never opens a Short');
+  assert.equal(m[0].title, 'Medicaid can take the house unless you know this rule');
+  assert.equal(m[0].hookText, '', 'no cut-off words on screen');
+  assert.equal(m.find(x => x.title === 'Why does this matter?')?.hookText, 'Why does this matter?');
+  assert.deepEqual(localMoments(lines.slice(0, 2)), [], 'too little speech for a Short');
 });

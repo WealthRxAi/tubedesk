@@ -6,7 +6,7 @@
 // graded on real CTR (Reporting API) and reverted automatically if it made things worse.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, getSetting, registerSchema, dataDir } from '../db.js';
+import { db, getSetting, registerSchema, dataDir, scopeKey } from '../db.js';
 import { isAuthorized } from '../youtube/oauth.js';
 import { getChannel, syncVideos } from './channels.js';
 import { setThumbnail, assertThumbPath } from './packaging.js';
@@ -197,9 +197,10 @@ export function shouldRun(video, { ageHours, confidence, paceIndex }) {
 /** Run the autopilot for one owned video. force = manual "run now" (skips the lag check, never the guardrails). */
 const inFlight = new Map(); // videoId → promise: a manual run and the hourly watch never act on one video twice
 export function runForVideo(videoId, opts = {}) {
-  if (inFlight.has(videoId)) return inFlight.get(videoId);
-  const p = runForVideoInner(videoId, opts).finally(() => inFlight.delete(videoId));
-  inFlight.set(videoId, p);
+  const key = scopeKey(videoId);
+  if (inFlight.has(key)) return inFlight.get(key);
+  const p = runForVideoInner(videoId, opts).finally(() => inFlight.delete(key));
+  inFlight.set(key, p);
   return p;
 }
 async function runForVideoInner(videoId, { force = false, trigger = 'manual', paceIndex = null, diagnosis = null } = {}) {

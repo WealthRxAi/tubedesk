@@ -477,11 +477,13 @@ api.post('/ideas/item/:id/status', (req, res) => { try { res.json({ updated: ide
 
 // ---------- Shorts from breakouts + publish queue + best slots ----------
 api.get('/shorts/status', (req, res) => res.json({ engine: transcribe.engineStatus(), settings: clips.settings(), instagram: pub.instagramStatus().configured }));
+api.get('/shorts/job/:video', (req, res) => res.json(clips.jobState(req.params.video) || { running: false, step: null, error: null, clips: null }));
 api.get('/shorts/:channel', (req, res) => res.json(clips.listClips(req.params.channel, Number(req.query.limit || 60))));
 api.post('/shorts/make/:video', w(async (req, res) => {
   const b = req.body || {};
-  clips.preflight(req.params.video); // fail fast with a clear message even when not waiting
-  const p = clips.makeClips(req.params.video, { count: b.count ? Number(b.count) : undefined, autoPublish: b.autoPublish ?? null, force: b.force === true });
+  const moments = Array.isArray(b.moments) && b.moments.length ? b.moments : null; // chosen by the caller (an AI app that read the transcript)
+  clips.preflight(req.params.video, { moments }); // fail fast with a clear message even when not waiting
+  const p = clips.makeClips(req.params.video, { count: b.count ? Number(b.count) : undefined, autoPublish: b.autoPublish ?? null, force: b.force === true, moments });
   if (req.query.wait === '1' || b.wait === true) return res.json(await p);
   p.catch(() => {});
   res.json({ started: true });

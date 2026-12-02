@@ -7,7 +7,7 @@
 // Every number exposes its inputs. Nothing here claims to know YouTube's algorithm; the prediction is a
 // calibrated range from your own history, and the app says how good that calibration is.
 import path from 'node:path';
-import { db, getSetting, registerSchema, dataDir } from '../db.js';
+import { db, getSetting, registerSchema, dataDir, scopeKey } from '../db.js';
 import { ytGet } from '../youtube/client.js';
 import { analyticsQuery, dateRange } from '../youtube/analytics.js';
 import { fetchVideosByIds, getChannel, listChannels } from './channels.js';
@@ -778,11 +778,13 @@ function linkScores(channelId, video) {
   return best;
 }
 
-let watching = null;
+const watching = new Map(); // one tick at a time per account
 export function watchTick(opts = {}) {
-  if (watching) return watching;
-  watching = watchTickInner(opts).finally(() => { watching = null; });
-  return watching;
+  const key = scopeKey('watch');
+  if (watching.has(key)) return watching.get(key);
+  const p = watchTickInner(opts).finally(() => watching.delete(key));
+  watching.set(key, p);
+  return p;
 }
 async function watchTickInner({ log = () => {} } = {}) {
   const ownDays = Number(getSetting('radar_watch_days', 7));

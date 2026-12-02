@@ -4,10 +4,11 @@ import cron from 'node-cron';
 import { runAs } from '../db.js';
 import * as control from './control.js';
 import { enforce } from './retention.js';
+import { limitsOf, effectivePlan, hostedPublishOn } from './plans.js';
 
 /** Run fn once inside every account. Returns { accounts, failed, errors }. */
-export async function forEachAccount(job, fn) {
-  const finish = control.recordRun(job);
+export async function forEachAccount(job, fn, { quiet = false } = {}) {
+  const finish = quiet ? () => {} : control.recordRun(job); // frequent jobs are not logged run by run
   const out = { accounts: 0, failed: 0, errors: [] };
   for (const a of control.listAccounts()) {
     out.accounts++;
@@ -18,16 +19,45 @@ export async function forEachAccount(job, fn) {
   return out;
 }
 
+/** The owned channels an account's plan covers: the first ones it connected. */
+export const includedChannels = a => control.accountChannels(a.id).slice(0, limitsOf(a).channels);
+
 export const JOBS = {
   // refresh every connected channel and its tracked competitors (also what keeps stored data under 30 days old)
-  snapshot: async () => { const { runDailySnapshot } = await import('../jobs/scheduler.js'); return forEachAccount('snapshot', () => runDailySnapshot({ log: () => {} })); },
+  // After a downgrade only the channels the plan includes keep refreshing (the ones connected first); the rest stay
+  // readable until the 30-day rule removes their stored data.
+  snapshot: async () => {
+    const { runDailySnapshot } = await import('../jobs/scheduler.js');
+    return forEachAccount('snapshot', a => runDailySnapshot({ log: () => {}, only: new Set(includedChannels(a)) }));
+  },
+  // New uploads on paid plans are watched through their first days (a few YouTube units each pass, from the account's own budget).
+  watch: async () => {
+    const { watchTick } = await import('../services/radar.js');
+    return forEachAccount('watch', a => (effectivePlan(a).rank > 0 ? watchTick() : null), { quiet: true });
+  },
+  // A fresh idea list each day, only when the server has its own AI and the account's plan has AI budget left.
+  ideas: async () => {
+    const [{ runDaily }, { aiAvailable }] = await Promise.all([import('../services/ideas.js'), import('../services/radar.js')]);
+    return forEachAccount('ideas', async a => {
+      if (effectivePlan(a).rank === 0 || !aiAvailable()) return;
+      for (const id of includedChannels(a)) await runDaily(id, { notifyPhone: false });
+    });
+  },
+  // Shorts the customer scheduled: upload when their time comes. Only when posting from the server is switched on.
+  publish: async () => {
+    if (!hostedPublishOn()) return { accounts: 0, failed: 0, errors: [] };
+    const { processQueue } = await import('../services/clips.js');
+    return forEachAccount('publish', a => (effectivePlan(a).rank > 0 ? processQueue() : null), { quiet: true });
+  },
   // the privacy policy's retention rules
   retention: async () => { const r = await forEachAccount('retention', () => enforce()); control.pruneSessions(); control.pruneOauth(); return r; },
 };
 
 const tasks = [];
 export function startCloudScheduler() {
-  const plan = [['snapshot', process.env.TUBEDESK_SNAPSHOT_CRON || '15 9 * * *'], ['retention', process.env.TUBEDESK_RETENTION_CRON || '45 8 * * *']];
+  const plan = [['snapshot', process.env.TUBEDESK_SNAPSHOT_CRON || '15 9 * * *'], ['retention', process.env.TUBEDESK_RETENTION_CRON || '45 8 * * *'],
+    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
+    ...(hostedPublishOn() ? [['publish', '*/5 * * * *']] : [])];
   for (const [name, expr] of plan) {
     let running = false;
     tasks.push(cron.schedule(expr, async () => {

@@ -332,6 +332,8 @@ export function holdAccount(accountId) {
   return () => { if (released) return; released = true; const e = open.get(accountId); if (e && e.users > 0) e.users--; };
 }
 export function currentAccount() { return context.getStore()?.accountId || null; }
+/** A key for in-memory maps (jobs in flight, locks) that must never be shared between accounts. */
+export const scopeKey = k => `${context.getStore()?.accountId || ''}:${k}`;
 /** The folder for files (thumbnails, clips, renders…): the account's own in the hosted service, data/ when self-hosted. */
 export function dataDir() {
   const ctx = context.getStore();
@@ -374,7 +376,9 @@ export function closeAll() {
 // an account can neither read the secret ones nor change any of them.
 const env = name => (process.env[name] || '').trim();
 // The hosted service sets this to return an account's daily YouTube budget from its plan.
-export const accountHooks = { quotaLimit: null };
+// count(key, n): add to the account's monthly usage. aiAllow(feature): throws when the plan's AI budget is used up.
+// sourceFile(videoId): the customer's uploaded source video for one of their uploads.
+export const accountHooks = { quotaLimit: null, count: null, aiAllow: null, sourceFile: null };
 const PLATFORM = !CLOUD ? null : {
   yt_api_key: () => env('TUBEDESK_YT_API_KEY'),
   google_client_id: () => env('TUBEDESK_GOOGLE_CLIENT_ID'),
@@ -387,7 +391,11 @@ const PLATFORM = !CLOUD ? null : {
   yt_quota_limit: () => String(accountHooks.quotaLimit?.(context.getStore()?.accountId) ?? (env('TUBEDESK_ACCOUNT_QUOTA') || '300')),
   yt_quota_reserve: () => '0',
   // programs, ports and Mac-only features: fixed off
-  claude_cli_path: () => '', whisper_path: () => '', whisper_model: () => '', ffmpeg_path: () => '', ffprobe_path: () => '',
+  claude_cli_path: () => '', ffmpeg_path: () => '', ffprobe_path: () => '',
+  // the speech-to-text program and model are installed with the server, never chosen by an account
+  whisper_path: () => env('TUBEDESK_WHISPER_PATH'), whisper_model: () => env('TUBEDESK_WHISPER_MODEL'),
+  // hosted Shorts are always reviewed before anything is posted, and only YouTube is offered
+  clips_publish: () => 'review', clips_platforms: () => 'youtube',
   cloudflared_path: () => '', tailscale_path: () => '', allow_lan: () => '0', port: () => '', remote_port: () => '',
   ai_autoconnect: () => '0', remote_auto: () => '0', notify_imessage_to: () => '', auto_update: () => '0',
 };

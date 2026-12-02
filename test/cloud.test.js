@@ -177,7 +177,7 @@ test('a Google account without a channel still signs in and is told so', async (
 test('machine-level and file routes are not available in the hosted service', async () => {
   for (const [method, p] of [['GET', '/api/settings'], ['PUT', '/api/settings'], ['POST', '/api/system/restart'], ['POST', '/api/render'], ['POST', '/api/media/probe'],
     ['POST', '/api/publish/youtube'], ['GET', '/api/backups'], ['POST', '/api/update/apply'], ['POST', '/api/remote/enable'], ['GET', '/api/oauth/url'],
-    ['POST', '/api/tools/keyword_research'], ['POST', '/api/packaging/thumbnail/set'], ['POST', '/api/make-video'], ['POST', '/api/index/crawl'], ['POST', '/api/notify/test'],
+    ['POST', '/api/tools/keyword_research'], ['POST', '/api/packaging/thumbnail/upload'], ['POST', '/api/media/thumbnails/ai'], ['POST', '/api/media/voiceover'], ['POST', '/api/make-video'], ['POST', '/api/index/crawl'], ['POST', '/api/notify/test'],
     ['POST', '/api/ai-clients/connect'], ['GET', '/api/plugin/download'], ['POST', `/api/channels/${USERS.alice.channel}/kind`]]) {
     const r = await alice.call(p, { method, body: method === 'GET' ? undefined : {} });
     assert.equal(r.status, 404, `${method} ${p} → ${r.status}`);

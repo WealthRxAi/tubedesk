@@ -129,7 +129,7 @@ test('a new account is on the Free plan with its limits', async () => {
   alice = (await google_('alice')).j; bob = (await google_('bob')).j;
   const a = await me(alice); aliceId = a.account.id; bobId = (await me(bob)).account.id;
   assert.equal(a.account.plan, 'free');
-  assert.deepEqual(a.limits, { channels: 1, seats: 1, competitors: 3 });
+  assert.deepEqual(a.limits, { channels: 1, seats: 1, competitors: 3, uploadMb: 0, shortsPerMonth: 0 });
   const b = (await alice.call('/api/billing')).json;
   assert.equal(b.plan, 'free');
   assert.equal(b.limits.dailyYouTubeUnits, 300);
@@ -211,7 +211,7 @@ test('the plan changes only on a correctly signed Stripe event', async () => {
   assert.equal(ok.json.result, 'plan creator active');
   const a = await me(alice);
   assert.equal(a.account.plan, 'creator');
-  assert.deepEqual(a.limits, { channels: 5, seats: 1, competitors: 15 });
+  assert.deepEqual(a.limits, { channels: 5, seats: 1, competitors: 15, uploadMb: 2048, shortsPerMonth: 20 });
   const b = (await alice.call('/api/billing')).json;
   assert.equal(b.status, 'active'); assert.equal(b.interval, 'month'); assert.ok(b.renewsAt); assert.equal(b.canManage, true);
   assert.equal(b.limits.dailyYouTubeUnits, 1500);
@@ -297,7 +297,7 @@ test('cancelling returns the account to Free without deleting anything; undo sti
 test('Agency: seats are invited by email, join by signing in, and work inside the team account', async () => {
   assert.equal((await alice.call('/api/team/invite', { method: 'POST', body: { email: 'carol@example.com' } })).status, 402, 'Free has no seats');
   await stripeEvent('customer.subscription.created', sub(aliceId, PRICES.agencyMonth, { id: 'sub_2' }), { created: Math.floor(Date.now() / 1000) + 60 });
-  assert.deepEqual((await me(alice)).limits, { channels: 25, seats: 10, competitors: 100 });
+  assert.deepEqual((await me(alice)).limits, { channels: 25, seats: 10, competitors: 100, uploadMb: 4096, shortsPerMonth: 100 });
   assert.equal((await alice.call('/api/team/invite', { method: 'POST', body: { email: 'not-an-email' } })).status, 400);
   assert.equal((await alice.call('/api/team/invite', { method: 'POST', body: { email: 'alice@example.com' } })).status, 400);
   const inv = await alice.call('/api/team/invite', { method: 'POST', body: { email: ' Carol@Example.com ' } });

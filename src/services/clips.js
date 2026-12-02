@@ -6,7 +6,7 @@
 import * as accounts from './accounts.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, getSetting, registerSchema, dataDir } from '../db.js';
+import { db, getSetting, registerSchema, dataDir, CLOUD, scopeKey, holdAccount, currentAccount, accountHooks } from '../db.js';
 import { isAuthorized } from '../youtube/oauth.js';
 import { quotaToday } from '../youtube/client.js';
 import { getChannel } from './channels.js';
@@ -117,29 +117,83 @@ export function snapWindow(words, s, e, { min = 15, max = 58 } = {}) {
 
 const running = new Map();
 export function makeClips(videoId, opts = {}) {
-  if (running.has(videoId)) return running.get(videoId);
-  const p = makeClipsInner(videoId, opts).finally(() => running.delete(videoId));
-  running.set(videoId, p);
+  const key = scopeKey(videoId);
+  if (running.has(key)) return running.get(key);
+  const state = { running: true, step: 'waiting to start', startedAt: new Date().toISOString(), error: null, clips: null };
+  progress.set(key, state);
+  const log = m => { state.step = String(m); opts.log?.(m); };
+  // The hosted server cuts one video at a time, whoever asked, so one customer cannot take all its processor time.
+  const release = CLOUD ? holdAccount(currentAccount()) : () => {};
+  const start = () => makeClipsInner(videoId, { ...opts, log });
+  const turn = CLOUD ? line.then(start, start) : start();
+  if (CLOUD) line = turn.catch(() => {});
+  const p = turn.then(r => { state.clips = r.clips.length; return r; }, e => { state.error = e.message; throw e; })
+    .finally(() => { state.running = false; state.step = state.error ? 'failed' : 'done'; running.delete(key); release(); });
+  running.set(key, p);
   return p;
+}
+let line = Promise.resolve();
+const progress = new Map();
+/** Where the cutting of one video stands: { running, step, error, clips } or null if it was never started since the server began. */
+export function jobState(videoId) { return progress.get(scopeKey(videoId)) || null; }
+
+// Words that tend to open a strong moment, and openers that lean on what came before.
+const STRONG = /\b(never|always|mistake|secret|truth|nobody|everyone|most people|stop|worst|best|biggest|only|before you|unless|why|how|what if|here is|here's|the reason|rule|exception|saved|lost|cost|free|\$|percent)\b/i;
+const DANGLING = /^(and|but|so|or|because|then|also|it|that|this|they|those|these|which|he|she)\b/i;
+/**
+ * Pick moments without AI: every sentence is tried as an opening line, extended to a complete thought of a good
+ * Shorts length, and ranked by how strongly it opens. Used when no AI picked them (the hosted server has none by
+ * default; a connected AI app can pass its own moments instead).
+ */
+export function localMoments(lines, { min = 15, max = 58, want = 5, videoTitle = '' } = {}) {
+  const target = Math.min(max, Math.max(min + 5, 35));
+  const cands = [];
+  lines.forEach((l, i) => {
+    let j = i;
+    while (j + 1 < lines.length && lines[j + 1].end - l.start <= target) j++;
+    const end = lines[j].end;
+    if (end - l.start < min) return;
+    let score = 0;
+    if (/\?$/.test(l.text)) score += 2;
+    if (/\d/.test(l.text)) score += 2;
+    if (STRONG.test(l.text)) score += 3;
+    if (/\byou(r)?\b/i.test(l.text)) score += 1;
+    if (DANGLING.test(l.text.trim())) score -= 4;
+    if (/[.!?]$/.test(lines[j].text)) score += 1;                   // ends on a finished sentence
+    const n = l.text.split(/\s+/).length; if (n >= 5 && n <= 16) score += 1;
+    if (i === 0) score += 1;                                        // the video's own opening was written as a hook
+    cands.push({ start: l.start, end, score, line: l.text.trim() });
+  });
+  cands.sort((a, b) => b.score - a.score || a.start - b.start);
+  const picked = [];
+  for (const c of cands) { if (picked.length >= want) break; if (!picked.some(x => c.start < x.end && x.start < c.end)) picked.push(c); }
+  // on-screen opening words are only added when the whole line fits; never a cut-off phrase
+  return picked.sort((a, b) => a.start - b.start).map(c => {
+    const clean = c.line.replace(/\s+/g, ' ').replace(/[.,;:]+$/, '');
+    const title = (clean.length <= 60 ? clean : clean.slice(0, 57).replace(/\s+\S*$/, '') + '…');
+    return { start: c.start, end: c.end, title: title.charAt(0).toUpperCase() + title.slice(1), hookText: clean.split(' ').length <= 5 ? clean.slice(0, 40) : '', description: videoTitle ? `From "${videoTitle}"` : '', why: 'Opens on a strong line and ends on a complete thought.' };
+  });
 }
 
 /** Everything that must hold before cutting starts; throws a clear 4xx error otherwise. */
-export function preflight(videoId) {
+export function preflight(videoId, { moments = null } = {}) {
   const video = db.prepare('SELECT * FROM videos WHERE id = ?').get(videoId);
   if (!video) throw Object.assign(new Error('Video not synced'), { status: 404 });
   const ch = getChannel(video.channel_id);
   if (!ch || ch.kind !== 'owned') throw Object.assign(new Error('Shorts can only be cut from your own videos'), { status: 400 });
   if (video.is_short) throw Object.assign(new Error('This upload is already a Short'), { status: 400 });
-  if (!aiAvailable()) throw Object.assign(new Error('Cutting Shorts needs the AI provider (Settings → AI) to pick the moments.'), { status: 400 });
+  if (!CLOUD && !moments && !aiAvailable()) throw Object.assign(new Error('Cutting Shorts needs the AI provider (Settings → AI) to pick the moments.'), { status: 400 });
   const file = sourceFileFor(videoId);
-  if (!file) throw Object.assign(new Error('No source file for this video on this Mac. Link it in Virality radar → Autopilot → Source file (videos published through TubeDesk are linked automatically).'), { status: 400 });
+  if (!file) throw Object.assign(new Error(CLOUD ? 'Upload the original video file for this video first.' : 'No source file for this video on this Mac. Link it in Virality radar → Autopilot → Source file (videos published through TubeDesk are linked automatically).'), { status: 400 });
   const eng = engineStatus();
   if (!eng.ready) throw Object.assign(new Error(eng.hint), { status: 400 });
   return { video, file };
 }
 
-async function makeClipsInner(videoId, { count = settings().count, trigger = 'manual', autoPublish = null, force = false, log = () => {} } = {}) {
-  const { video, file } = preflight(videoId);
+async function makeClipsInner(videoId, { count = settings().count, trigger = 'manual', autoPublish = null, force = false, moments = null, log = () => {} } = {}) {
+  const { video, file } = preflight(videoId, { moments });
+  count = Math.max(1, Math.min(6, Number(count) || 3));
+  log('listening to the video');
   // Moments already cut from this video (and not failed/cancelled) are never cut and posted twice unless forced.
   const existing = force ? [] : db.prepare("SELECT start, end FROM clips WHERE video_id = ? AND status NOT IN ('failed', 'cancelled')").all(videoId);
   const t = await transcriptFor(videoId, { needWords: true, log });
@@ -154,7 +208,11 @@ Pick the ${count + 2} best self-contained moments to cut as vertical Shorts (${s
 Each must make sense with no context, open with its strongest line (a claim, number, question or surprise), and end on a complete thought.
 For each give: start and end (seconds, from the timestamps above), a Shorts title under 60 characters that is honest to the clip, hookText (2-5 words shown on screen for the first 3 seconds), a one-sentence description, and why it will hold attention.
 Return JSON: {"clips":[{"start":0,"end":0,"title":"...","hookText":"...","description":"...","why":"..."}]}`;
-  const out = await ai.ask('shorts_moments', prompt, { json: true });
+  log('choosing the moments');
+  // Who picks the moments: the caller (a connected AI app that read the transcript), TubeDesk's own AI, or the local picker.
+  const out = Array.isArray(moments) && moments.length ? { clips: moments.slice(0, 12) }
+    : aiAvailable() ? await ai.ask('shorts_moments', prompt, { json: true })
+      : { clips: localMoments(lines, { min: s.minSeconds, max: s.maxSeconds, want: count + 2, videoTitle: video.title }) };
   const cands = [];
   for (const c of out.clips || []) {
     const win = snapWindow(words, Number(c.start), Number(c.end), { min: s.minSeconds, max: s.maxSeconds });
@@ -163,7 +221,7 @@ Return JSON: {"clips":[{"start":0,"end":0,"title":"...","hookText":"...","descri
     if (existing.some(x => win.start < x.end && x.start < win.end)) continue; // already cut
     cands.push({ ...win, title: String(c.title).trim().slice(0, 95), hookText: String(c.hookText || '').slice(0, 40), description: String(c.description || '').slice(0, 300), why: String(c.why || '').slice(0, 300) });
   }
-  if (!cands.length) throw Object.assign(new Error(existing.length ? 'Every strong moment in this video has already been cut into a Short. Pass force to cut again.' : 'The AI found no usable moments in this transcript.'), { status: existing.length ? 409 : 422 });
+  if (!cands.length) throw Object.assign(new Error(existing.length ? 'Every strong moment in this video has already been cut into a Short. Pass force to cut again.' : 'No usable moments were found in this video: it needs at least one stretch of continuous speech long enough for a Short.'), { status: existing.length ? 409 : 422 });
   // Score every candidate's title (with its opening words as the hook) and keep the best `count`.
   const packages = cands.map((c, i) => ({ key: 'c' + i, title: c.title, hook: words.filter(w => w.start >= c.start && w.start < c.start + 8).map(w => w.text).join(' ') }));
   const { results } = await scorePackages(video.channel_id, packages, { format: 'short' });
@@ -183,6 +241,7 @@ Return JSON: {"clips":[{"start":0,"end":0,"title":"...","hookText":"...","descri
     const ins = db.prepare(`INSERT INTO clips (video_id, channel_id, rank, start, end, title, hook_text, description, file, score, prediction_json, status, trigger) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rendering', ?)`)
       .run(videoId, video.channel_id, k + 1, c.start, c.end, c.title, c.hookText, c.description, output, c.score, JSON.stringify(c.prediction), trigger);
     const id = ins.lastInsertRowid;
+    log(`making Short ${k + 1} of ${chosen.length}`);
     try {
       const job = render.render({ width: 1080, height: 1920, fps: 30, duration: D, output, tracks, preset: 'veryfast', crf: 20 });
       const done = await render.waitForJob(job.id, 30 * 60 * 1000);
@@ -195,7 +254,8 @@ Return JSON: {"clips":[{"start":0,"end":0,"title":"...","hookText":"...","descri
       db.prepare("UPDATE clips SET status = 'failed', error = ? WHERE id = ?").run(e.message, id);
     }
   }
-  const auto = autoPublish ?? s.publish === 'auto';
+  if (ids.length) accountHooks.count?.('shorts', 1);
+  const auto = CLOUD ? false : autoPublish ?? s.publish === 'auto'; // hosted Shorts are never posted without the customer choosing to
   let scheduled = [];
   if (auto && ids.length) scheduled = schedule(ids);
   const list = ids.map(getClip);

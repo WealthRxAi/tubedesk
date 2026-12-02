@@ -95,6 +95,13 @@ CREATE TABLE IF NOT EXISTS oauth_grants (
 CREATE INDEX IF NOT EXISTS idx_grants_account ON oauth_grants(account_id);
 CREATE INDEX IF NOT EXISTS idx_grants_prev ON oauth_grants(prev_refresh_hash);
 -- YouTube API units used by all accounts together, per Pacific day (Google's quota is per project, not per customer).
+CREATE TABLE IF NOT EXISTS usage (
+  account_id TEXT NOT NULL,
+  period TEXT NOT NULL,           -- YYYY-MM (UTC)
+  key TEXT NOT NULL,              -- shorts | ai | thumbnails
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, period, key)
+);
 CREATE TABLE IF NOT EXISTS quota_ledger (
   day TEXT PRIMARY KEY,
   units INTEGER NOT NULL DEFAULT 0,
@@ -240,6 +247,7 @@ export function accountChannels(accountId) {
 export function deleteAccount(accountId) {
   if (!isAccountId(accountId)) throw new Error('Invalid account id.');
   control.prepare('DELETE FROM accounts WHERE id = ?').run(accountId); // sessions and channel links go with it
+  control.prepare('DELETE FROM usage WHERE account_id = ?').run(accountId);
   deleteAccountData(accountId);
 }
 
@@ -334,6 +342,16 @@ export function quotaAdd(day, units) {
 }
 export function quotaMarkExhausted(day) {
   control.prepare('INSERT INTO quota_ledger (day, units, exhausted) VALUES (?, 0, 1) ON CONFLICT(day) DO UPDATE SET exhausted = 1').run(day);
+}
+
+// What an account has used this calendar month of the things a plan limits by count (Shorts cut, AI calls).
+export const usagePeriod = (now = Date.now()) => new Date(now).toISOString().slice(0, 7);
+export function usageGet(accountId, key, period = usagePeriod()) {
+  return control.prepare('SELECT n FROM usage WHERE account_id = ? AND period = ? AND key = ?').get(accountId, period, key)?.n || 0;
+}
+export function usageAdd(accountId, key, n = 1, period = usagePeriod()) {
+  control.prepare('INSERT INTO usage (account_id, period, key, n) VALUES (?, ?, ?, ?) ON CONFLICT(account_id, period, key) DO UPDATE SET n = n + excluded.n').run(accountId, period, key, Math.max(0, Math.round(n)));
+  return usageGet(accountId, key, period);
 }
 
 export function recordRun(job, fn) {

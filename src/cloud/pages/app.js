@@ -290,8 +290,10 @@ async function showDo() {
     h('h2', {}, 'Hand the rest to your AI'),
     h('p', { class: 'sub' }, 'Connected to ChatGPT or Claude, TubeDesk can rewrite titles across many videos, draft replies and plan your next uploads. You approve each change.'),
     h('a', { class: 'button quiet', href: '#/apps' }, 'Connect your AI'),
-    h('h2', {}, 'Not here yet'),
-    h('p', { class: 'sub' }, 'Cutting Shorts from your long videos and scheduling posts to YouTube, Instagram and TikTok are being built for the hosted version. They work today in the free version you run on your own Mac.'),
+    h('h2', {}, 'Cut Shorts and make thumbnails'),
+    h('p', { class: 'sub' }, 'Upload the original file of a long video. TubeDesk cuts captioned vertical Shorts from it and makes thumbnails from its frames.'),
+    h('a', { class: 'button quiet', href: '#/shorts' }, 'Open Shorts and thumbnails'),
+    h('p', { class: 'sub', style: 'margin-top:26px' }, 'Posting to Instagram and TikTok is not part of the hosted version. It works in the free version you run on your own Mac.'),
   ));
   drawRanks();
   try {
@@ -311,6 +313,135 @@ async function showDo() {
       return h('li', {}, h('div', {}, t.text), h('div', { class: 'meta' }, `${t.author}${t.likes ? `, ${t.likes} likes` : ''}`), h('div', { class: 'editor' }, text, h('div', { class: 'acts' }, send), out));
     })) : h('p', { class: 'sub' }, 'No unanswered questions on your recent videos.'));
   } catch (e) { fill(replies, problem(e)); }
+}
+
+// ---------- Shorts and thumbnails ----------
+const mins = sec => (sec >= 90 ? `${Math.round(sec / 60)} minutes` : `${Math.round(sec)} seconds`);
+const size = bytes => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`);
+/** Send a file with a progress callback. fetch cannot report upload progress, so this one call uses XMLHttpRequest. */
+function sendFile(url, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', url); x.setRequestHeader('x-requested-with', 'tubedesk'); x.setRequestHeader('content-type', 'application/octet-stream');
+    x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch { /* */ } x.status >= 200 && x.status < 300 ? resolve(d) : reject(new ApiError(d?.error || 'The upload did not finish. Try again.', x.status, { upgrade: d?.upgrade })); };
+    x.onerror = () => reject(new ApiError('The upload was interrupted. Check your connection and try again.', 0));
+    x.send(file);
+  });
+}
+async function showShorts() {
+  setTitle('Shorts and thumbnails');
+  view.replaceChildren(loading());
+  const paid = state.me.account.plan !== 'free';
+  const [vids, ups] = await Promise.all([api(`/api/channels/${enc(state.channelId)}/videos?format=long&limit=40&sort=published_at&dir=desc`), api('/api/uploads').catch(() => ({ uploads: [], limits: {} }))]);
+  const videos = (vids.videos || []).filter(v => !v.is_short);
+  const pick = h('select', { 'aria-label': 'Video to work on' }, videos.map(v => h('option', { value: v.id }, v.title)));
+  const wanted = new URLSearchParams(location.hash.split('?')[1] || '').get('video'); if (wanted && videos.some(v => v.id === wanted)) pick.value = wanted;
+  const fileBox = h('div', {}), cutBox = h('div', {}), thumbBox = h('div', {}), shortsBox = h('div', {}, loading());
+  let uploads = ups.uploads || [], timer = null;
+  const video = () => videos.find(v => v.id === pick.value);
+  const stillHere = () => location.hash.startsWith('#/shorts') && view.contains(fileBox);
+
+  async function drawShorts() {
+    try {
+      const clips = await api(`/api/shorts/${enc(state.channelId)}`);
+      fill(shortsBox, clips.length ? h('div', { class: 'shorts' }, clips.map(c => {
+        const out = h('div', {});
+        const acts = [];
+        if (c.url) acts.push(h('a', { class: 'button small', href: c.url, download: `${c.title.replace(/[^\w -]+/g, '').trim() || 'short'}.mp4` }, 'Download'));
+        if (c.url && state.me.features?.postToYouTube && c.status === 'ready') {
+          const post = h('button', { class: 'button small quiet', type: 'button' }, 'Schedule on YouTube');
+          post.addEventListener('click', busy(post, async () => { if (!confirm(`Schedule "${c.title}" to post on your channel at your next good time?`)) return; try { await api(`/api/shorts/clip/${enc(c.id)}/schedule`, { method: 'POST', body: {} }); drawShorts(); } catch (e) { fill(out, problem(e)); } }));
+          acts.push(post);
+        }
+        const state_ = c.status === 'ready' ? `${mins(c.end - c.start)}` : c.status === 'rendering' ? 'Being made…' : c.status === 'failed' ? 'Could not be made' : c.status === 'scheduled' || c.status === 'queued' ? `Scheduled${c.publish_at ? ` for ${new Date(c.publish_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}` : c.status === 'published' ? 'On YouTube' : c.status;
+        return h('div', { class: 'short' },
+          c.url ? h('video', { controls: true, preload: 'none', playsinline: true, poster: c.coverUrl || null, src: c.url, 'aria-label': c.title }) : h('div', { class: 'ph' }, state_),
+          h('h3', {}, c.title), h('div', { class: 'meta' }, `${state_} · from "${c.video_title || 'your video'}"`), h('div', { class: 'acts' }, acts), out);
+      })) : h('p', { class: 'sub' }, 'No Shorts yet. Pick a video above to cut your first ones.'));
+    } catch (e) { fill(shortsBox, problem(e)); }
+  }
+  async function watchJob() {
+    clearTimeout(timer);
+    if (!stillHere()) return;
+    const v = video(); if (!v) return;
+    let job; try { job = await api(`/api/shorts/job/${enc(v.id)}`); } catch { return; }
+    if (job.running) { fill(cutBox, notice(`Working: ${job.step}. This takes a few minutes; you can leave this page and come back.`)); timer = setTimeout(watchJob, 2500); return; }
+    if (job.step === 'failed') fill(cutBox, notice(job.error || 'The Shorts could not be made.', 'bad'), cutButton());
+    else { if (job.step === 'done') { await loadMe().catch(() => {}); drawShorts(); } fill(cutBox, job.step === 'done' ? notice(`${job.clips} Short${job.clips === 1 ? '' : 's'} ready below.`, 'good') : null, cutButton()); }
+  }
+  function cutButton() {
+    const cut = h('button', { class: 'button', type: 'button' }, 'Cut 3 Shorts from this video');
+    cut.addEventListener('click', busy(cut, async () => {
+      try { await api(`/api/shorts/make/${enc(pick.value)}`, { method: 'POST', body: { count: 3 } }); watchJob(); }
+      catch (e) { fill(cutBox, problem(e), cutButton()); }
+    }));
+    const left = state.me.limits.shortsPerMonth ? `${state.me.usage?.shorts || 0} of ${state.me.limits.shortsPerMonth} videos cut this month.` : '';
+    return h('div', { class: 'acts' }, cut, h('span', { class: 'count' }, `TubeDesk picks the strongest moments, adds captions and frames them upright. ${left}`));
+  }
+  function drawThumbs() {
+    const words = h('input', { type: 'text', maxlength: '60', placeholder: 'Words on the thumbnail, for example: The 5-year rule', 'aria-label': 'Words on the thumbnail' });
+    const make = h('button', { class: 'button', type: 'submit' }, 'Make thumbnails');
+    const out = h('div', {});
+    fill(thumbBox, h('form', { class: 'search', onsubmit: busy(make, async () => {
+      const v = video();
+      try {
+        const set = await api('/api/media/thumbnails', { method: 'POST', body: { videoId: v.id, title: v.title, headlines: words.value.trim() ? [words.value.trim()] : [], frames: 3 } });
+        fill(out, h('div', { class: 'thumbs' }, set.candidates.map((c, n) => {
+          const src = `/api/media/thumbnails/${enc(set.id)}/file/${n}`;
+          const msg = h('div', {});
+          const use = h('button', { class: 'button small quiet', type: 'button' }, 'Use on YouTube');
+          use.addEventListener('click', busy(use, async () => {
+            if (!confirm(`Replace the thumbnail of "${v.title}" on YouTube with this one?`)) return;
+            try { await api('/api/packaging/thumbnail/set', { method: 'POST', body: { channelId: state.channelId, videoId: v.id, setId: set.id, n } }); fill(msg, notice('This is now the thumbnail on YouTube.', 'good')); }
+            catch (e) { fill(msg, problem(e)); }
+          }));
+          return h('div', { class: 'thumb' }, h('img', { src, alt: `Thumbnail option ${n + 1}: ${c.headline}`, loading: 'lazy' }), h('div', { class: 'acts' }, h('a', { class: 'button small', href: src, download: `thumbnail-${n + 1}.jpg` }, 'Download'), use), msg);
+        })));
+      } catch (e) { fill(out, problem(e)); }
+    }) }, words, make), out);
+  }
+  function drawFile() {
+    clearTimeout(timer);
+    const v = video();
+    if (!v) return fill(fileBox, notice('This channel has no long videos yet. Shorts are cut from videos longer than a minute.'));
+    const up = uploads.find(u => u.videoId === v.id);
+    if (up) {
+      const rm = h('button', { class: 'link', type: 'button' }, 'Delete this file');
+      rm.addEventListener('click', busy(rm, async () => { try { await api(`/api/uploads/${enc(up.id)}`, { method: 'DELETE' }); uploads = uploads.filter(u => u.id !== up.id); drawFile(); } catch (e) { fileBox.append(problem(e)); } }));
+      fill(fileBox, notice(`Uploaded: ${up.name}, ${mins(up.duration)}, ${size(up.bytes)}. TubeDesk deletes the file by itself ${up.deletedAfterDays} days after upload.`, 'good', rm));
+      fill(cutBox, cutButton()); drawThumbs(); watchJob();
+      return;
+    }
+    fill(cutBox); fill(thumbBox, h('p', { class: 'sub' }, 'Upload the video file first; thumbnails are made from its frames.'));
+    const input = h('input', { type: 'file', accept: 'video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.m4v,.webm,.mkv', 'aria-label': 'Original video file' });
+    const send = h('button', { class: 'button', type: 'button' }, 'Upload');
+    const bar = h('progress', { max: '100', value: '0', hidden: true, 'aria-label': 'Upload progress' });
+    const msg = h('div', {});
+    send.addEventListener('click', busy(send, async () => {
+      const f = input.files?.[0];
+      if (!f) return fill(msg, notice('Choose the video file first.', 'warn'));
+      const cap = (ups.limits?.uploadMb || state.me.limits.uploadMb || 0) * 1024 * 1024;
+      if (cap && f.size > cap) return fill(msg, notice(`That file is ${size(f.size)}. Your plan takes files up to ${size(cap)}. Export a smaller copy (1080p is plenty for Shorts) and try again.`, 'warn'));
+      bar.hidden = false; fill(msg);
+      try { const done = await sendFile(`/api/uploads?videoId=${enc(v.id)}&name=${enc(f.name)}`, f, p => { bar.value = Math.round(p * 100); }); uploads = uploads.filter(u => u.videoId !== v.id).concat(done); drawFile(); }
+      catch (e) { bar.hidden = true; fill(msg, problem(e)); }
+    }));
+    fill(fileBox, h('p', { class: 'sub' }, `Choose the original file of "${v.title}" from your computer or phone: the same video you published, with its sound.`), h('div', { class: 'search' }, input, send), bar, msg);
+  }
+  pick.addEventListener('change', drawFile);
+  view.replaceChildren(h('section', { class: 'view' },
+    h('h2', {}, 'Cut Shorts from a long video'),
+    h('p', { class: 'sub' }, 'Pick one of your videos and upload its original file. TubeDesk finds the strongest moments and cuts them into upright Shorts with captions.'),
+    paid ? null : notice('Cutting Shorts and making thumbnails come with the Creator plan.', 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans')),
+    videos.length ? h('label', { class: 'field' }, 'Video', pick) : null,
+    fileBox, cutBox,
+    h('h2', {}, 'Thumbnails for this video'), thumbBox,
+    h('h2', {}, 'Your Shorts'),
+    state.me.features?.postToYouTube ? null : h('p', { class: 'sub' }, 'Download a Short and upload it in YouTube Studio or the YouTube app. Posting straight from TubeDesk is not switched on yet.'),
+    shortsBox,
+  ));
+  drawFile(); drawShorts();
 }
 
 // ---------- More: AI apps ----------
@@ -469,7 +600,7 @@ async function showAccount() {
 }
 
 // ---------- routing ----------
-const ROUTES = { '': showHome, next: showNext, growth: showGrowth, do: showDo, apps: showApps, changes: showChanges, plan: showPlan, team: showTeam, account: showAccount };
+const ROUTES = { '': showHome, next: showNext, growth: showGrowth, do: showDo, shorts: showShorts, apps: showApps, changes: showChanges, plan: showPlan, team: showTeam, account: showAccount };
 const TABS = ['next', 'growth', 'do'];
 let routing = 0;
 async function route() {

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, dataDir, getSetting } from '../db.js';
 import { clearTokens, readTokens } from '../youtube/oauth.js';
+import { sweep as sweepUploads } from './uploads.js';
 
 export const STALE_DAYS = 30;
 export const REVOKED_DAYS = 6; // purge on day 6 so a daily job never lands after day 7
@@ -37,6 +38,11 @@ function deleteVideoRows(videoIds) {
  */
 export function purgeChannel(channelId, { keepConnection = false } = {}) {
   const id = String(channelId);
+  // the channel's uploaded source videos and the Shorts cut from them go with its rows
+  for (const [t, cols, folder] of [['uploads', ['file'], 'uploads'], ['clips', ['file', 'cover'], 'clips']]) {
+    try { for (const r of db.prepare(`SELECT ${cols.join(', ')} FROM ${t} WHERE channel_id = ?`).all(id)) for (const c of cols) if (r[c]) fs.rmSync(path.join(dataDir(), folder, path.basename(r[c])), { force: true }); }
+    catch { /* feature never used in this account */ }
+  }
   return db.transaction(() => {
     let rows = deleteVideoRows(db.prepare('SELECT id FROM videos WHERE channel_id = ?').all(id).map(r => r.id));
     for (const t of tables()) {
@@ -102,5 +108,28 @@ export function enforce({ now = Date.now() } = {}) {
       if (now - fs.statSync(p).mtimeMs >= STALE_DAYS * 86400_000) { fs.rmSync(p, { force: true }); out.files++; }
     }
   } catch { /* no thumbnails yet */ }
+  // the customer's uploaded source videos (14 days) and the Shorts cut from them (30 days). Thumbnails the customer made are theirs and are kept.
+  out.files += sweepUploads({ now });
+  for (const [t, col] of [['clips', 'file'], ['clips', 'cover']]) {
+    try {
+      for (const r of db.prepare(`SELECT id, ${col} f FROM clips WHERE ${col} IS NOT NULL AND created_at < ? AND status NOT IN ('queued', 'scheduled')`).all(sqlStale)) {
+        fs.rmSync(path.join(dataDir(), 'clips', path.basename(r.f)), { force: true }); out.files++;
+        db.prepare(`UPDATE ${t} SET ${col} = NULL WHERE id = ?`).run(r.id);
+      }
+    } catch { /* no Shorts were ever cut here */ }
+  }
+  out.files += sweepFolder(path.join(dataDir(), 'clips'), () => new Set(db.prepare('SELECT file f FROM clips WHERE file IS NOT NULL UNION SELECT cover FROM clips WHERE cover IS NOT NULL').all().map(r => path.basename(r.f))), now);
   return out;
+}
+/** Remove files in a folder (and its sub-folders) that no stored row refers to any more. */
+function sweepFolder(dir, keep, now) {
+  let n = 0, known;
+  try { known = keep(); } catch { return 0; } // the table does not exist: nothing was ever made here
+  let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return 0; }
+  for (const f of entries) {
+    const p = path.join(dir, f.name);
+    if (f.isDirectory()) { n += sweepFolder(p, () => known, now); continue; }
+    if (!known.has(f.name) && now - fs.statSync(p).mtimeMs > 3600_000) { fs.rmSync(p, { force: true }); n++; }
+  }
+  return n;
 }

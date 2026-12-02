@@ -4,12 +4,20 @@
 const num = (name, fallback) => { const v = Number(process.env[name]); return Number.isFinite(v) && v > 0 ? v : fallback; };
 
 export const PLANS = {
-  free:    { id: 'free',    name: 'Free',    rank: 0, channels: 1,  seats: 1,  competitors: 3,   quota: () => num('TUBEDESK_QUOTA_FREE', num('TUBEDESK_ACCOUNT_QUOTA', 300)) },
-  creator: { id: 'creator', name: 'Creator', rank: 1, channels: 5,  seats: 1,  competitors: 15,  quota: () => num('TUBEDESK_QUOTA_CREATOR', 1500) },
-  agency:  { id: 'agency',  name: 'Agency',  rank: 2, channels: 25, seats: 10, competitors: 100, quota: () => num('TUBEDESK_QUOTA_AGENCY', 5000) },
+  free:    { id: 'free',    name: 'Free',    rank: 0, channels: 1,  seats: 1,  competitors: 3,   quota: () => num('TUBEDESK_QUOTA_FREE', num('TUBEDESK_ACCOUNT_QUOTA', 300)), media: [0, 0, 0, 0] },
+  creator: { id: 'creator', name: 'Creator', rank: 1, channels: 5,  seats: 1,  competitors: 15,  quota: () => num('TUBEDESK_QUOTA_CREATOR', 1500), media: [2048, 6144, 20, 150] },
+  agency:  { id: 'agency',  name: 'Agency',  rank: 2, channels: 25, seats: 10, competitors: 100, quota: () => num('TUBEDESK_QUOTA_AGENCY', 5000), media: [4096, 30720, 100, 600] },
   // Managed is sold per channel: the quantity on the subscription is the number of channels.
-  managed: { id: 'managed', name: 'Managed', rank: 3, channels: 1,  seats: 10, competitors: 100, quota: () => num('TUBEDESK_QUOTA_MANAGED', 5000), perChannel: true },
+  managed: { id: 'managed', name: 'Managed', rank: 3, channels: 1,  seats: 10, competitors: 100, quota: () => num('TUBEDESK_QUOTA_MANAGED', 5000), media: [4096, 30720, 100, 600], perChannel: true },
 };
+// media: [largest single upload in MB, total stored uploads in MB, videos cut into Shorts per month, AI calls per month].
+// These cost server time and disk, so every plan has a ceiling. The whole server can also lower the upload size.
+const mediaOf = p => ({
+  uploadMb: Math.min(p.media[0], num('TUBEDESK_UPLOAD_MAX_MB', Infinity)), storageMb: p.media[1],
+  shortsPerMonth: num(`TUBEDESK_SHORTS_${p.id.toUpperCase()}`, p.media[2]), aiPerMonth: num(`TUBEDESK_AI_${p.id.toUpperCase()}`, p.media[3]),
+});
+/** Whether posting to YouTube from the server is switched on. Off until YouTube grants a larger daily allowance: one upload costs 1,600 units. */
+export const hostedPublishOn = () => process.env.TUBEDESK_HOSTED_PUBLISH === '1';
 export const GRACE_DAYS = 7; // after a failed payment the paid plan keeps working this long while the customer fixes the card
 
 /** The plan an account can use right now, given its billing state. */
@@ -24,7 +32,7 @@ export function effectivePlan(account, now = Date.now()) {
 export function limitsOf(account, now = Date.now()) {
   const p = effectivePlan(account, now);
   const channels = p.perChannel ? Math.max(1, Number(account.plan_quantity || 1)) : p.channels;
-  return { plan: p.id, planName: p.name, channels, seats: p.seats, competitors: p.competitors, quota: p.quota() };
+  return { plan: p.id, planName: p.name, channels, seats: p.seats, competitors: p.competitors, quota: p.quota(), ...mediaOf(p) };
 }
 
 // Routes that act on the customer's YouTube channel or cost ongoing quota: these need a paid plan.
@@ -37,6 +45,11 @@ const PAID_ROUTES = [
   ['POST', /^\/autopilot\/(run|actions|evaluate)/, 'creator', 'Autopilot'],
   ['POST', /^\/channels\/[^/]+\/playlists/, 'creator', 'Managing playlists'],
   ['POST', /^\/portfolio\/weekly-summary$/, 'creator', 'The weekly summary'],
+  ['PUT', /^\/uploads$/, 'creator', 'Uploading a video to cut into Shorts'],
+  ['POST', /^\/shorts\/(make|clip)\//, 'creator', 'Cutting Shorts'],
+  ['POST', /^\/transcripts\//, 'creator', 'Transcribing a video'],
+  ['POST', /^\/media\/thumbnails$/, 'creator', 'Making thumbnails'],
+  ['POST', /^\/packaging\/thumbnail\/set$/, 'creator', 'Changing a thumbnail on YouTube'],
 ];
 /** The plan a route needs, or null when every plan may use it. */
 export function routeNeeds(method, pathname) {

@@ -1,7 +1,8 @@
 // The tools the hosted connector offers to AI apps (ChatGPT, Claude…). Each one reads or changes exactly one kind of
 // thing, says so in its annotations, and reaches the account only through the hosted API allowlist (inproc.js).
 // Reading and changing are separate tools so an AI app can let the reads run freely and ask before each change.
-// There are no tools that generate images, video or audio: the connected AI and the web app do that, not this server.
+// Shorts are cut from a source video the customer uploaded in the web app; an AI app can read its transcript and
+// choose the moments. No tool takes a file or a file name.
 import { withAccount } from '../db.js';
 import { createToolRunner } from '../../mcp/tools.js';
 import { callApi } from './inproc.js';
@@ -23,6 +24,7 @@ async function ownedChannel(ctx, given) {
   if (!owned.length) throw new Error('No YouTube channel is connected to this TubeDesk account. Ask the user to sign in at the TubeDesk website with the Google account that manages their channel.');
   return owned[0].id;
 }
+const shortOut = (c, base) => ({ id: c.id, fromVideo: c.video_id, title: c.title, seconds: c.end && c.start !== null ? +(c.end - c.start).toFixed(1) : null, status: c.status, watchOrDownload: c.url ? base + c.url : null, error: c.error || undefined });
 const soft = async fn => { try { return await fn(); } catch (e) { return { unavailable: e.message }; } };
 
 /** The first thing an AI app calls: who this is, how the channel is doing, what to fix, and material for ideas. */
@@ -130,6 +132,24 @@ export const HOSTED_TOOLS = [
   read('usage_today', 'Today\'s YouTube data allowance', 'How much of today\'s YouTube data allowance this account has used, and when it resets.',
     obj(), async (a, ctx) => { const p = platformQuota(); return { account: (await ctx.call('GET', '/api/quota')).today, sharedAllowanceLeft: p.remaining > 0 && !p.exhausted }; }),
 
+  read('list_shorts', 'Shorts cut from the user\'s videos', 'Shorts TubeDesk has cut for a channel, with a link to watch or download each one, and the videos that have a source file uploaded and can be cut.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => {
+      const id = await ownedChannel(ctx, a.channelId);
+      const [clips, up] = await Promise.all([ctx.call('GET', `/api/shorts/${enc(id)}`), ctx.inAccount(async () => (await import('./uploads.js')).list())]);
+      return { shorts: clips.map(c => shortOut(c, ctx.base)), videosReadyToCut: up.map(u => ({ videoId: u.videoId, file: u.name, minutes: u.duration ? +(u.duration / 60).toFixed(1) : null })), howToAddAVideo: `The user uploads the original video file at ${ctx.base}/#/shorts (files cannot be sent through this connection).` };
+    }),
+
+  write('video_transcript', 'Transcribe an uploaded video', 'The spoken words of one of the user\'s videos with timestamps in seconds, from the source file they uploaded in the TubeDesk web app. Use it to choose moments for cut_shorts. Changes nothing on YouTube.',
+    obj({ videoId: str('YouTube video id') }, ['videoId']), async (a, ctx) => {
+      const t = await ctx.call('POST', `/api/transcripts/${enc(a.videoId)}`, {});
+      const lines = []; let cur = [];
+      (t.words || []).forEach((w, i) => { cur.push(w); const n = t.words[i + 1]; if (!n || /[.!?]$/.test(w.text) || n.start - w.end > 0.7 || cur.length >= 16) { lines.push({ start: +cur[0].start.toFixed(1), end: +cur.at(-1).end.toFixed(1), text: cur.map(x => x.text).join(' ') }); cur = []; } });
+      return { videoId: a.videoId, seconds: t.duration, lines: lines.slice(0, 1500) };
+    }, { idempotent: true }),
+  write('cut_shorts', 'Cut Shorts from an uploaded video', 'Cut vertical Shorts with captions from one of the user\'s videos. Pass the moments you chose from video_transcript, or leave moments out and TubeDesk picks them. Returns at once; call list_shorts after a few minutes for the results. Nothing is posted to YouTube.',
+    obj({ videoId: str('YouTube video id'), count: int('How many Shorts (default 3)', { minimum: 1, maximum: 6 }),
+      moments: { type: 'array', description: 'Moments to cut: start and end in seconds (15 to 58 seconds long), a title under 60 characters, optional hookText (2 to 5 words shown on screen first) and description', items: { type: 'object', properties: { start: { type: 'number' }, end: { type: 'number' }, title: { type: 'string' }, hookText: { type: 'string' }, description: { type: 'string' } }, required: ['start', 'end', 'title'] } } }, ['videoId']),
+    (a, ctx) => ctx.call('POST', `/api/shorts/make/${enc(a.videoId)}`, { count: a.count, moments: a.moments })),
   write('refresh_channel', 'Refresh a channel from YouTube', 'Fetch the latest videos and numbers for a channel now. Changes nothing on YouTube.',
     obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('POST', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/sync`, {}), { idempotent: true }),
   write('add_competitor', 'Track a competitor', 'Start tracking another channel as a competitor of the user\'s channel. Changes nothing on YouTube.',

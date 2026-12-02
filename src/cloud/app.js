@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getSetting, runAs, withAccount, holdAccount, ACCOUNTS_DIR, accountHooks } from '../db.js';
+import { getSetting, runAs, withAccount, holdAccount, ACCOUNTS_DIR, accountHooks, currentAccount } from '../db.js';
 import { assertKey, sign, verify } from '../lib/secretbox.js';
 import { api } from '../routes/api.js';
 import { exchangeCode, redirectUri, scopes, getTokens } from '../youtube/oauth.js';
@@ -19,6 +19,8 @@ import { purgeChannel } from './retention.js';
 import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
 import { installQuotaLedger, platformQuota } from './quota.js';
 import { runHostedTool } from './tools.js';
+import { uploadRoutes, installUploads } from './uploads.js';
+import { hostedPublishOn } from './plans.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
@@ -76,6 +78,15 @@ export function createCloudApp() {
   installQuotaLedger();
   // each account's daily YouTube budget comes from its plan
   accountHooks.quotaLimit = id => { const a = id && control.getAccount(id); return a ? limitsOf(a).quota : null; };
+  // things a plan limits by count each month: videos cut into Shorts, and calls to TubeDesk's own AI when it has one
+  accountHooks.count = (key, n = 1) => { const id = currentAccount(); if (id) control.usageAdd(id, key, n); };
+  accountHooks.aiAllow = () => {
+    const a = control.getAccount(currentAccount() || '');
+    if (!a) throw Object.assign(new Error('AI is not available outside an account.'), { status: 403 });
+    const cap = limitsOf(a).aiPerMonth;
+    if (control.usageGet(a.id, 'ai') >= cap) throw Object.assign(new Error(cap ? `This account has used the ${cap} AI requests its plan includes this month. Your own AI app (ChatGPT or Claude) connected to TubeDesk has no such limit.` : 'TubeDesk\'s built-in AI comes with paid plans. Your own AI app (ChatGPT or Claude) connected to TubeDesk works on every plan.'), { status: 402 });
+  };
+  installUploads();
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -213,7 +224,9 @@ export function createCloudApp() {
     res.json({
       account: { ...control.publicAccount(req.account), plan: l.plan, planName: l.planName }, role: req.role,
       user: { email: req.user.email, name: req.user.name }, workspaces: control.workspaces(req.user.id),
-      limits: { channels: l.channels, seats: l.seats, competitors: l.competitors },
+      limits: { channels: l.channels, seats: l.seats, competitors: l.competitors, uploadMb: l.uploadMb, shortsPerMonth: l.shortsPerMonth },
+      usage: { shorts: control.usageGet(req.account.id, 'shorts') },
+      features: { postToYouTube: hostedPublishOn() },
       channels: channels.map(c => ({ id: c.id, title: c.title, handle: c.handle, thumbnail: c.thumbnail, authorized: c.authorized, subscribers: c.subscriber_count })),
     });
   });
@@ -280,6 +293,8 @@ export function createCloudApp() {
   });
   app.post('/api/channels/:id/disconnect', requireAccount, requireOwner, apiLimit, dropChannel);
   app.delete('/api/channels/:id', requireAccount, requireOwner, apiLimit, dropChannel);
+
+  app.use(uploadRoutes({ requireAccount, limit: apiLimit }));
 
   // ---------- the product API, inside the account ----------
   app.use('/api', requireAccount, apiLimit, w(async (req, res, next) => {

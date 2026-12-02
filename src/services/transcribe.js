@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { db, getSetting, DATA_DIR, registerSchema, dataDir } from '../db.js';
+import { db, getSetting, DATA_DIR, registerSchema, dataDir, accountHooks } from '../db.js';
 import { isAuthorized } from '../youtube/oauth.js';
 import { toolStatus, parseSrtGroups } from './render.js';
 
@@ -103,6 +103,7 @@ export async function transcribeFile(file, { log = () => {} } = {}) {
 
 /** The local source video for an upload: autopilot asset, or the file it was published from through TubeDesk. */
 export function sourceFileFor(videoId) {
+  if (accountHooks.sourceFile) return accountHooks.sourceFile(videoId); // hosted: only the file the customer uploaded for this video
   const hasAssets = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'autopilot_assets'").get();
   if (hasAssets) {
     const a = db.prepare("SELECT path FROM autopilot_assets WHERE video_id = ? AND kind = 'source' ORDER BY id DESC LIMIT 1").get(videoId);

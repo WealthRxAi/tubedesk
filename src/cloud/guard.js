@@ -3,7 +3,9 @@
 // limits, and does it try to name a file on the server.
 import { runAs, getSetting } from '../db.js';
 import { allowed, carriesPath } from './policy.js';
-import { routeNeeds, assertPlan, limitsOf, PLANS } from './plans.js';
+import path from 'node:path';
+import { routeNeeds, assertPlan, limitsOf, PLANS, hostedPublishOn } from './plans.js';
+import * as control from './control.js';
 
 export class ApiError extends Error { constructor(message, status, extra = {}) { super(message); this.status = status; Object.assign(this, extra); } }
 export const upgradeUrl = () => `${(getSetting('public_base_url', '') || '').replace(/\/$/, '')}/?upgrade=1`;
@@ -26,5 +28,39 @@ export async function hostedRules(account, method, pathname, body) {
     }
   }
   if (method === 'POST' && p === '/channels') return { ...body, kind: 'competitor' }; // owned channels come only from Google sign-in
+  if (method === 'POST') return mediaRules(account, p, body || {});
+  return body;
+}
+
+// Routes that work with files. The caller never names one (carriesPath already refused that): the account's own
+// uploaded source file, or an image TubeDesk made for this account, is filled in here.
+async function mediaRules(account, p, body) {
+  const limits = limitsOf(account);
+  if (/^\/shorts\/make\//.test(p)) {
+    const used = control.usageGet(account.id, 'shorts');
+    if (used >= limits.shortsPerMonth) throw new ApiError(`You have cut Shorts from ${used} video${used === 1 ? '' : 's'} this month, which is what the ${limits.planName} plan includes. The count starts again on the 1st.`, 402, { upgrade: upgradeUrl() });
+    const { autoPublish: _a, ...rest } = body; // nothing is posted without the customer choosing to
+    return rest;
+  }
+  if (/^\/shorts\/clip\/[^/]+\/(schedule|publish-now)$/.test(p) && !hostedPublishOn()) {
+    throw new ApiError('Posting straight to YouTube from TubeDesk is not switched on yet. Download the Short and upload it in YouTube Studio or the YouTube app.', 409);
+  }
+  if (p === '/media/thumbnails') {
+    if (!body.videoId) throw new ApiError('Say which video the thumbnails are for (videoId).', 400);
+    const file = await runAs(account.id, async () => (await import('./uploads.js')).sourceFor(body.videoId));
+    if (!file) throw new ApiError('Upload the original video file for this video first.', 400);
+    const headlines = (Array.isArray(body.headlines) ? body.headlines : []).map(h => String(h).trim().slice(0, 60)).filter(Boolean).slice(0, 3);
+    const styles = (Array.isArray(body.styles) ? body.styles : []).map(String).slice(0, 3);
+    return { file, title: String(body.title || '').slice(0, 200), headlines, ...(styles.length ? { styles } : {}), frames: Math.max(1, Math.min(4, Number(body.frames) || 3)), max: 12 };
+  }
+  if (p === '/packaging/thumbnail/set') {
+    const imagePath = await runAs(account.id, async () => {
+      const { getSet } = await import('../services/thumbs.js'); const { dataDir } = await import('../db.js');
+      const f = getSet(String(body.setId || ''))?.candidates?.[Number(body.n)]?.file;
+      return f && path.resolve(f).startsWith(path.resolve(dataDir()) + path.sep) ? path.resolve(f) : null;
+    });
+    if (!imagePath) throw new ApiError('Choose one of the thumbnails TubeDesk made (setId and n).', 400);
+    return { channelId: body.channelId, videoId: body.videoId, imagePath };
+  }
   return body;
 }

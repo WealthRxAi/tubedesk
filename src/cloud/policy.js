@@ -1,7 +1,7 @@
 // Which API routes the hosted service answers. TubeDesk was written for one owner on their own Mac, so many routes
 // read files by path, run programs or change the machine. In the hosted service a route is refused unless it is
-// listed here: default deny. Routes that work with files (cutting Shorts, thumbnails, publishing) are added only
-// once they are confined to the account's folder.
+// listed here: default deny. Routes that work with files (cutting Shorts, thumbnails) take no file name from the
+// caller: the guard fills in the account's own uploaded file (uploads.js), and nothing outside the account's folder is read.
 
 // Path prefixes that only read or compute from the account's own data and public YouTube data.
 const ALLOW = [
@@ -10,14 +10,14 @@ const ALLOW = [
   '/titles', '/formulas', '/competitors', '/competitor-audience', '/alerts', '/packaging', '/comments', '/coach', '/transcript',
   '/production', '/safety-checklist', '/boards', '/blueprints', '/saved', '/calc', '/scores', '/radar', '/reach', '/autopilot',
   '/ideas', '/slots', '/portfolio', '/index', '/ranks', '/bulk', '/ext', '/export/audit', '/publish-queue', '/shorts', '/notify/config',
-  '/thumbnails/similar',
+  '/thumbnails/similar', '/media/thumbnails', '/transcripts',
 ];
 // Exceptions inside the allowed prefixes: [method or '*', pattern].
 const DENY = [
-  ['*', /^\/packaging\/thumbnail\/(set|upload)$/],          // reads an image by file path
+  ['*', /^\/packaging\/thumbnail\/upload$/],               // takes an image from the caller; hosted thumbnails come from a made set
+  ['POST', /^\/media\/thumbnails\/(compose|ai)$/],          // take a background image by path / call an image service
   ['POST', /^\/autopilot\/assets$/],                        // registers image files by path
   ['POST', /^\/thumbnails\/similar$/],                      // reads an image by file path
-  ['POST', /^\/shorts\/(make|clip)\//],                     // cutting and publishing video files
   ['POST', /^\/publish-queue\/run$/],
   ['POST', /^\/index\/(crawl|queries)$/],                   // the research index is filled by the platform, on its own budget
   ['POST', /^\/health\/doctor$/],

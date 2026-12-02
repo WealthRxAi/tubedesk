@@ -6,7 +6,7 @@ import * as backup from '../services/backup.js';
 import * as health from '../services/health.js';
 import * as updater from '../services/updater.js';
 import * as research from '../services/research.js';
-import { db, getSetting, setSetting, today } from '../db.js';
+import { db, getSetting, setSetting, today, scopeKey } from '../db.js';
 import { listChannels, refreshChannel, syncVideos } from '../services/channels.js';
 import { refreshAll, addAlert } from '../services/competitors.js';
 import { watchTick, calibrate, buildCorpus } from '../services/radar.js';
@@ -19,16 +19,20 @@ import * as social from '../services/social.js';
 import * as pub from '../services/publish.js';
 import { aiAvailable } from '../services/radar.js';
 
-let running = null;
+const running = new Map(); // one snapshot at a time per account
 export function runDailySnapshot(opts = {}) {
-  if (running) return running;
-  running = runDailySnapshotInner(opts).finally(() => { running = null; });
-  return running;
+  const key = scopeKey('snapshot');
+  if (running.has(key)) return running.get(key);
+  const p = runDailySnapshotInner(opts).finally(() => running.delete(key));
+  running.set(key, p);
+  return p;
 }
-async function runDailySnapshotInner({ log = console.log } = {}) {
+/** opts.only: a Set of owned channel ids to refresh (hosted: the channels the plan includes). */
+async function runDailySnapshotInner({ log = console.log, only = null } = {}) {
   const started = Date.now();
   const summary = { channels: 0, videos: 0, alerts: 0, errors: [] };
   for (const ch of listChannels('owned')) {
+    if (only && !only.has(ch.id)) { summary.skipped = (summary.skipped || 0) + 1; continue; }
     try {
       await refreshChannel(ch.id, { force: true });
       const r = await syncVideos(ch.id, { maxVideos: Number(getSetting('sync_depth_owned', 500)), force: true });
