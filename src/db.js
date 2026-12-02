@@ -319,6 +319,18 @@ export function runAs(accountId, fn) {
   done();
   return result;
 }
+/** Run fn in an account's context without counting it as a user of the database (pair with holdAccount). */
+export function withAccount(accountId, fn) {
+  if (!isAccountId(accountId)) throw new Error('Invalid account id.');
+  return context.run({ accountId }, fn);
+}
+/** Keep an account's database open until the returned function is called (a web request holds it until it ends). */
+export function holdAccount(accountId) {
+  const entry = accountEntry(accountId);
+  entry.users++;
+  let released = false;
+  return () => { if (released) return; released = true; const e = open.get(accountId); if (e && e.users > 0) e.users--; };
+}
 export function currentAccount() { return context.getStore()?.accountId || null; }
 /** The folder for files (thumbnails, clips, renders…): the account's own in the hosted service, data/ when self-hosted. */
 export function dataDir() {
@@ -356,17 +368,44 @@ export function closeAll() {
 }
 
 
+// ---------- settings ----------
+// In the hosted service some settings belong to the platform, not to an account: the Google and YouTube credentials,
+// which AI runs, and anything that points at programs or ports on the server. They come from the server's environment,
+// an account can neither read the secret ones nor change any of them.
+const env = name => (process.env[name] || '').trim();
+const PLATFORM = !CLOUD ? null : {
+  yt_api_key: () => env('TUBEDESK_YT_API_KEY'),
+  google_client_id: () => env('TUBEDESK_GOOGLE_CLIENT_ID'),
+  google_client_secret: () => env('TUBEDESK_GOOGLE_CLIENT_SECRET'),
+  public_base_url: () => env('TUBEDESK_PUBLIC_URL'),
+  anthropic_api_key: () => env('TUBEDESK_ANTHROPIC_API_KEY'),
+  anthropic_model: () => env('TUBEDESK_ANTHROPIC_MODEL'),
+  // never the command-line AI on the server: the API when a key is configured, otherwise the customer's own AI does the thinking
+  ai_provider: () => (env('TUBEDESK_ANTHROPIC_API_KEY') ? 'anthropic-api' : 'none'),
+  yt_quota_limit: () => env('TUBEDESK_ACCOUNT_QUOTA') || '300',
+  yt_quota_reserve: () => '0',
+  // programs, ports and Mac-only features: fixed off
+  claude_cli_path: () => '', whisper_path: () => '', whisper_model: () => '', ffmpeg_path: () => '', ffprobe_path: () => '',
+  cloudflared_path: () => '', tailscale_path: () => '', allow_lan: () => '0', port: () => '', remote_port: () => '',
+  ai_autoconnect: () => '0', remote_auto: () => '0', notify_imessage_to: () => '', auto_update: () => '0',
+};
+const PLATFORM_SECRETS = new Set(['yt_api_key', 'google_client_secret', 'anthropic_api_key']);
+export const isPlatformSetting = key => !!PLATFORM && Object.hasOwn(PLATFORM, key);
+
 export function getSetting(key, fallback = null) {
+  if (PLATFORM && Object.hasOwn(PLATFORM, key)) { const v = PLATFORM[key](); return v !== '' ? v : fallback; }
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
   return row && row.value !== '' ? row.value : fallback; // empty string = unset
 }
 export function setSetting(key, value) {
+  if (PLATFORM && Object.hasOwn(PLATFORM, key)) throw Object.assign(new Error(`"${key}" is managed by TubeDesk and cannot be changed from an account.`), { status: 403 });
   db.prepare('INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .run(key, String(value ?? ''));
 }
 export function allSettings() {
   const out = {};
   for (const r of db.prepare('SELECT key, value FROM settings').all()) out[r.key] = r.value;
+  if (PLATFORM) for (const k of Object.keys(PLATFORM)) { if (PLATFORM_SECRETS.has(k)) delete out[k]; else out[k] = PLATFORM[k](); }
   return out;
 }
 

@@ -26,17 +26,17 @@ test('no account, no data: database and folder access are refused', () => {
 
 test('each account sees only its own rows', () => {
   runAs(A, () => {
-    setSetting('ai_provider', 'alpha-choice');
+    setSetting('default_country', 'alpha-choice');
     db.prepare("INSERT INTO channels(id, title, kind) VALUES ('UC_alpha', 'Alpha Kitchen', 'owned')").run();
   });
   runAs(B, () => {
-    assert.equal(getSetting('ai_provider'), null);
+    assert.equal(getSetting('default_country'), null);
     assert.equal(db.prepare('SELECT COUNT(*) c FROM channels').get().c, 0);
-    setSetting('ai_provider', 'bravo-choice');
+    setSetting('default_country', 'bravo-choice');
     db.prepare("INSERT INTO channels(id, title, kind) VALUES ('UC_bravo', 'Bravo Garage', 'owned')").run();
   });
   runAs(A, () => {
-    assert.equal(getSetting('ai_provider'), 'alpha-choice');
+    assert.equal(getSetting('default_country'), 'alpha-choice');
     assert.deepEqual(db.prepare('SELECT id FROM channels').all().map(r => r.id), ['UC_alpha']);
   });
 });
@@ -88,7 +88,7 @@ test('tables and migrations registered by services exist in every account databa
 
 test('databases closed to save memory reopen with their data', () => {
   for (const id of ['acct_delta004', 'acct_echo0005', 'acct_foxtrot6']) runAs(id, () => setSetting('who', id)); // limit is 2 open
-  runAs(A, () => assert.equal(getSetting('ai_provider'), 'alpha-choice'));
+  runAs(A, () => assert.equal(getSetting('default_country'), 'alpha-choice'));
   runAs('acct_delta004', () => assert.equal(getSetting('who'), 'acct_delta004'));
 });
 
@@ -98,8 +98,8 @@ test('deleting an account removes its database and files, and nothing else', () 
   deleteAccountData(B);
   assert.equal(fs.existsSync(path.join(ACCOUNTS_DIR, B)), false);
   assert.ok(!listAccountIds().includes(B));
-  runAs(A, () => assert.equal(getSetting('ai_provider'), 'alpha-choice'));
-  runAs(B, () => assert.equal(getSetting('ai_provider'), null)); // a fresh, empty account
+  runAs(A, () => assert.equal(getSetting('default_country'), 'alpha-choice'));
+  runAs(B, () => assert.equal(getSetting('default_country'), null)); // a fresh, empty account
 });
 
 test('self-hosted mode is unchanged: one database, no account needed', () => {

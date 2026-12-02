@@ -2,9 +2,10 @@ import { Router } from 'express';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { db, getSetting, setSetting, allSettings, DATA_DIR, dataDir } from '../db.js';
+import { db, getSetting, setSetting, allSettings, DATA_DIR, dataDir, CLOUD } from '../db.js';
 import { quotaToday, quotaHistory, cacheClear, YouTubeError } from '../youtube/client.js';
 import { authUrl, consumeState, exchangeCode, fetchEmail, saveTokens, clearTokens, isAuthorized } from '../youtube/oauth.js';
+import { connectGoogleChannels } from '../youtube/connect.js';
 import { ytGet } from '../youtube/client.js';
 import * as ch from '../services/channels.js';
 import * as an from '../services/analytics.js';
@@ -51,9 +52,9 @@ const SECRET_KEYS = ['yt_api_key', 'google_client_secret', 'anthropic_api_key', 
 api.get('/status', w(async (req, res) => {
   const s = allSettings();
   res.json({
-    configured: { apiKey: !!s.yt_api_key, oauth: !!(s.google_client_id && s.google_client_secret) },
+    configured: { apiKey: !!getSetting('yt_api_key'), oauth: !!(getSetting('google_client_id') && getSetting('google_client_secret')) },
     ai: await ai.status(), quota: quotaToday(), channels: ch.listChannels().length,
-    lastSnapshot: s.last_snapshot ? JSON.parse(s.last_snapshot) : null, version: PKG_VERSION, dataDir: DATA_DIR,
+    lastSnapshot: s.last_snapshot ? JSON.parse(s.last_snapshot) : null, version: PKG_VERSION, dataDir: CLOUD ? null : DATA_DIR,
   });
 }));
 api.get('/settings', (req, res) => {
@@ -658,18 +659,8 @@ export function oauthCallback() {
     if (!consumeState(state)) return res.status(400).send('OAuth state mismatch or expired; start again from Channels.');
     const tokens = await exchangeCode(code);
     const email = await fetchEmail(tokens.access_token);
-    // Discover the channel(s) this Google account owns and attach the tokens to each.
-    const res2 = await fetch((process.env.YT_API_BASE || 'https://www.googleapis.com/youtube/v3') + '/channels?part=snippet,statistics,contentDetails,brandingSettings&mine=true&maxResults=50', { headers: { Authorization: `Bearer ${tokens.access_token}` } });
-    const j = await res2.json();
-    if (!res2.ok) return res.status(500).send(`Could not list channels: ${j?.error?.message}`);
-    const ids = [];
-    for (const item of j.items || []) {
-      ch.upsertChannel(ch.channelFromResource(item), 'owned');
-      saveTokens(item.id, tokens);
-      db.prepare('UPDATE channels SET oauth_email = ? WHERE id = ?').run(email, item.id);
-      ids.push(item.id);
-      ch.syncVideos(item.id, { maxVideos: 500 }).catch(e => console.error('[sync]', e.message));
-    }
+    let ids;
+    try { ids = await connectGoogleChannels(tokens, email); } catch (e) { return res.status(500).send(e.message); }
     res.redirect(`/#/channels?connected=${ids.join(',')}`);
   }));
   return r;
