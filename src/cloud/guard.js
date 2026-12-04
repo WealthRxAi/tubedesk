@@ -6,6 +6,7 @@ import { allowed, carriesPath } from './policy.js';
 import path from 'node:path';
 import { routeNeeds, assertPlan, limitsOf, PLANS, hostedPublishOn } from './plans.js';
 import * as control from './control.js';
+import { assertOn, featureOf, hit } from './limits.js';
 
 export class ApiError extends Error { constructor(message, status, extra = {}) { super(message); this.status = status; Object.assign(this, extra); } }
 export const upgradeUrl = () => `${(getSetting('public_base_url', '') || '').replace(/\/$/, '')}/?upgrade=1`;
@@ -16,6 +17,8 @@ const countCompetitors = accountId => runAs(accountId, async () => (await import
 export async function hostedRules(account, method, pathname, body) {
   const p = String(pathname).replace(/\/+$/, '') || '/';
   if (!allowed(method, p)) throw new ApiError('Not available in hosted TubeDesk.', 404);
+  const feature = featureOf(method, p);
+  if (feature) assertOn(feature); // the kill switch (TUBEDESK_OFF): 503 with a plain message
   const field = carriesPath(body);
   if (field) throw new ApiError(`"${field}" names a file on the server, which hosted TubeDesk does not accept.`, 400);
   const needs = routeNeeds(method, p);
@@ -39,6 +42,7 @@ async function mediaRules(account, p, body) {
   if (/^\/shorts\/make\//.test(p)) {
     const used = control.usageGet(account.id, 'shorts');
     if (used >= limits.shortsPerMonth) throw new ApiError(`You have cut Shorts from ${used} video${used === 1 ? '' : 's'} this month, which is what the ${limits.planName} plan includes. The count starts again on the 1st.`, 402, { upgrade: upgradeUrl() });
+    hit(account.id, 'shorts_jobs'); // a daily ceiling on top of the plan's monthly count: 429 with Retry-After
     const { autoPublish: _a, ...rest } = body; // nothing is posted without the customer choosing to
     return rest;
   }

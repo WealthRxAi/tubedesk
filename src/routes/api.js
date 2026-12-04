@@ -378,6 +378,9 @@ api.get('/comments', w(async (req, res) => {
 api.post('/comments/ai-clusters', w(async (req, res) => res.json(await com.aiClusterQuestions(req.body.threads || [], req.body.channelContext || ''))));
 api.post('/comments/reply-drafts', w(async (req, res) => res.json(await com.replyDrafts(req.body.thread, { channelContext: req.body.channelContext || '' }))));
 api.post('/comments/reply', w(async (req, res) => res.json(await com.postReply(req.body.channelId, req.body.parentId, req.body.text))));
+
+// ---------- change log: every change TubeDesk made on YouTube, newest first ----------
+api.get('/changes', w(async (req, res) => res.json({ changes: (await import('../services/changelog.js')).listChanges({ limit: req.query.limit, channelId: req.query.channelId || null }) })));
 api.post('/comments/giveaway', (req, res) => res.json(com.pickWinner(req.body.threads || [], req.body)));
 api.get('/comments/templates', (req, res) => res.json(com.templates.list()));
 api.post('/comments/templates', (req, res) => res.json({ id: com.templates.create(req.body.name, req.body.body) }));

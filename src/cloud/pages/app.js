@@ -401,20 +401,33 @@ async function showApps() {
 }
 
 // ---------- More: recent changes ----------
+const stamp = iso => { try { return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
+function whoDid(actor) {
+  const owner = state.me.role === 'owner';
+  if (actor === 'you') return owner ? 'You' : 'The account owner';
+  if (actor === 'autopilot') return 'Autopilot';
+  if (actor.startsWith('teammate:')) { const e = actor.slice(9); return e && e === state.me.user.email ? 'You' : e || 'A teammate'; }
+  if (actor.startsWith('ai:')) return `${actor.slice(3) || 'Your AI app'} (your AI app)`;
+  return actor;
+}
 async function showChanges() {
   setTitle('Recent changes');
   fill(view, loading());
-  const { batches } = await api(`/api/bulk?channelId=${enc(state.channelId)}`);
-  const applied = batches.filter(b => b.status !== 'preview');
+  const { changes } = await api(`/api/changes?channelId=${enc(state.channelId)}&limit=200`);
   const out = h('div', {});
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Recent changes'),
-    h('p', { class: 'sub' }, 'Every change TubeDesk made to your videos. Undo puts back what was there before.'), out,
-    applied.length ? h('ul', { class: 'rows' }, applied.map(b => {
-      const what = (b.ops || []).map(o => o.field).join(', ') || 'edit';
+    h('p', { class: 'sub' }, 'Every change TubeDesk made on YouTube for you, newest first: who made it, what changed and when. Undo puts back what was there before.'), out,
+    changes.length ? h('ul', { class: 'rows changes' }, changes.map(c => {
       const undo = h('button', { class: 'button small quiet', type: 'button' }, 'Undo');
-      undo.addEventListener('click', busy(undo, async () => { try { await api(`/api/bulk/${enc(b.id)}/undo`, { method: 'POST', body: {} }); state.home = null; showChanges(); } catch (e) { fill(out, problem(e)); } }));
-      return h('li', {}, h('div', { class: 'head' }, h('div', {}, `Changed ${what} on ${b.n} video${b.n === 1 ? '' : 's'}`, h('div', { class: 'meta' }, `${when(String(b.applied_at || b.created_at).replace(' ', 'T') + 'Z')} · ${b.status === 'applied' ? 'on YouTube now' : b.status}`)), b.status === 'applied' ? undo : null));
+      undo.addEventListener('click', busy(undo, async () => {
+        try { await api(c.undo.path, { method: c.undo.method, body: {} }); state.home = null; showChanges(); } catch (e) { fill(out, problem(e)); out.scrollIntoView?.({ block: 'nearest' }); }
+      }));
+      return h('li', {}, h('div', { class: 'head' },
+        h('div', {}, c.summary,
+          h('div', { class: 'meta' }, `${stamp(c.at)} · ${whoDid(c.actor)}`, c.videoId ? [' · ', h('a', { href: `https://www.youtube.com/watch?v=${enc(c.videoId)}`, target: '_blank', rel: 'noopener' }, `Video ${c.videoId}`)] : null),
+          c.undoneAt ? h('div', { class: 'meta' }, `Put back on ${stamp(c.undoneAt)}`) : c.undo.available || /_undo$/.test(c.kind) ? null : h('div', { class: 'meta' }, `Cannot be undone here. ${c.undo.reason}`)),
+        c.undoneAt ? h('span', { class: 'pill' }, 'Put back') : c.undo.available ? undo : null));
     })) : h('p', { class: 'sub' }, 'TubeDesk has not changed anything on your channel.'),
   ));
 }
@@ -446,22 +459,40 @@ async function showPlan() {
   const units = b.limits.dailyYouTubeUnits;
   let quota = null; try { quota = (await api('/api/quota')).today; } catch { /* shown without it */ }
   const used = quota ? Math.min(100, Math.round(100 * quota.units / Math.max(1, quota.limit))) : null;
+  const usage = h('dl', { class: 'kv' },
+    h('dt', {}, 'Channels'), h('dd', {}, `${b.usage.channels} of ${b.limits.channels}`),
+    h('dt', {}, 'Competitors tracked'), h('dd', {}, `${b.usage.competitors} of ${b.limits.competitors}`),
+    b.limits.seats > 1 ? [h('dt', {}, 'Team seats'), h('dd', {}, `${b.usage.seats} of ${b.limits.seats}`)] : null,
+    b.launchFree && b.includes ? [h('dt', {}, 'Videos cut into Shorts this month'), h('dd', {}, `${num(state.me.usage?.shorts)} of ${b.includes.shortsPerMonth}`)] : null,
+    h('dt', {}, 'Fresh YouTube data today'), h('dd', {}, used === null ? `${num(units)} units a day` : `${used}% used${quota.resetsInMinutes ? `, resets in about ${Math.ceil(quota.resetsInMinutes / 60)} h` : ''}`),
+  );
+  const quotaNote = h('p', { class: 'sub', style: 'margin-top:12px' }, 'YouTube limits how much fresh data any tool may fetch each day. When today\'s share is used, everything already loaded keeps working and fresh data returns after midnight Pacific.');
+  // Free launch: nothing is for sale. Say what is included and what happens when paid plans open; no prices, no checkout.
+  if (b.launchFree && b.paidPlan === 'free') {
+    const inc = b.includes || {};
+    fill(view, h('section', { class: 'view' },
+      h('h2', {}, 'Free while we launch'),
+      h('p', { class: 'sub' }, 'Everything below is yours at no cost while TubeDesk launches. No card is needed.'),
+      h('div', { class: 'card included' }, h('h3', {}, 'What is included'), h('ul', {},
+        [`Up to ${b.limits.channels} channels`, `Track up to ${b.limits.competitors} competitors`, 'Apply fixes to your videos on YouTube, with undo', 'Reply to comments', 'Track search rankings',
+          inc.shortsPerMonth ? `Cut Shorts from ${inc.shortsPerMonth} videos a month${inc.uploadGb ? `, from files up to ${inc.uploadGb} GB` : ''}` : null, 'Make thumbnails from your own video', 'Use TubeDesk inside ChatGPT or Claude'].filter(Boolean).map(x => h('li', {}, x)))),
+      notice(b.launchNote || 'When paid plans open, everyone who joined free gets 30 days\' notice and a founding-member discount.'),
+      h('h2', {}, 'What you have used'), usage, quotaNote,
+    ));
+    return;
+  }
   fill(view, h('section', { class: 'view' },
     h('h2', {}, `You are on the ${b.planName} plan`),
     b.status === 'past_due' && b.plan !== 'free' ? notice(`Your last payment did not go through. Your plan keeps working until ${when(b.graceUntil)}. Update your card to keep it.`, 'warn') : null,
     b.paidPlan !== 'free' && b.plan === 'free' ? notice('Your paid plan is paused because the payment did not go through. Nothing was deleted. Update your card to bring it back.', 'bad') : null,
     b.endsAtPeriodEnd ? notice(`Your plan ends on ${when(b.renewsAt)} and then returns to Free. Nothing will be deleted.`) : null,
-    h('dl', { class: 'kv' },
-      h('dt', {}, 'Channels'), h('dd', {}, `${b.usage.channels} of ${b.limits.channels}`),
-      h('dt', {}, 'Competitors tracked'), h('dd', {}, `${b.usage.competitors} of ${b.limits.competitors}`),
-      h('dt', {}, 'Team seats'), h('dd', {}, `${b.usage.seats} of ${b.limits.seats}`),
-      h('dt', {}, 'Fresh YouTube data today'), h('dd', {}, used === null ? `${num(units)} units a day` : `${used}% used${quota.resetsInMinutes ? `, resets in about ${Math.ceil(quota.resetsInMinutes / 60)} h` : ''}`),
-      b.renewsAt && !b.endsAtPeriodEnd && b.plan !== 'free' ? [h('dt', {}, 'Renews'), h('dd', {}, when(b.renewsAt))] : null,
-    ),
-    h('p', { class: 'sub', style: 'margin-top:12px' }, 'YouTube limits how much fresh data any tool may fetch each day. When today\'s share is used, everything already loaded keeps working and fresh data returns after midnight Pacific.'),
+    usage,
+    b.renewsAt && !b.endsAtPeriodEnd && b.plan !== 'free' ? h('dl', { class: 'kv' }, h('dt', {}, 'Renews'), h('dd', {}, when(b.renewsAt))) : null,
+    quotaNote,
+    b.launchFree ? notice('New paid plans are not on sale while TubeDesk launches. Your plan stays as it is.') : null,
     msg,
     b.canManage && owner ? h('div', { style: 'margin-top:8px' }, manage) : null,
-    b.plan === 'free' || !b.canManage ? h('div', {}, h('h2', {}, 'Paid plans'), cards.length ? h('div', { class: 'plans' }, cards) : notice('Paid plans are not open yet. Everything on the Free plan stays free.'), !owner && cards.length ? h('p', { class: 'sub' }, 'Only the account owner can change the plan.') : null) : null,
+    !b.launchFree && (b.plan === 'free' || !b.canManage) ? h('div', {}, h('h2', {}, 'Paid plans'), cards.length ? h('div', { class: 'plans' }, cards) : notice('Paid plans are not open yet. Everything on the Free plan stays free.'), !owner && cards.length ? h('p', { class: 'sub' }, 'Only the account owner can change the plan.') : null) : null,
   ));
 }
 
@@ -507,9 +538,24 @@ async function showAccount() {
     if (prompt('This deletes your TubeDesk account and everything stored for it, and removes TubeDesk\'s access to your Google account. It cannot be undone.\n\nType DELETE to confirm.') !== 'DELETE') return;
     try { await api('/api/account', { method: 'DELETE', body: { confirm: 'delete my account' } }); store.del('td_channel'); location.href = '/'; } catch (e) { fill(msg, problem(e)); }
   }));
+  const get = h('button', { class: 'button quiet', type: 'button' }, 'Download my data');
+  get.addEventListener('click', busy(get, async () => {
+    try {
+      const res = await fetch('/api/account/export', { headers: { 'x-requested-with': 'tubedesk' } });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); throw Object.assign(new Error(res.status === 429 ? 'You have downloaded your data a few times in the last hour. Try again later.' : j.error || 'The download could not be made. Try again in a moment.'), { status: res.status }); }
+      const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || 'tubedesk-data.tar.gz';
+      const url = URL.createObjectURL(await res.blob());
+      const a = h('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      fill(msg, notice(`Your data was saved to your downloads as ${name}.`, 'good'));
+    } catch (e) { fill(msg, problem(e)); }
+  }));
+  const mail = h('button', { class: 'button small quiet', type: 'button' }, state.me.emails?.product === false ? 'Turn on' : 'Turn off');
+  mail.addEventListener('click', busy(mail, async () => {
+    try { await api('/api/account/emails', { method: 'PUT', body: { product: state.me.emails?.product === false } }); await loadMe(); showAccount(); } catch (e) { fill(msg, problem(e)); }
+  }));
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Account'),
-    h('dl', { class: 'kv' }, h('dt', {}, 'Signed in as'), h('dd', {}, state.me.user.email || state.me.user.name || ''), h('dt', {}, 'Plan'), h('dd', {}, state.me.account.planName)),
+    h('dl', { class: 'kv' }, h('dt', {}, 'Signed in as'), h('dd', {}, state.me.user.email || state.me.user.name || ''), h('dt', {}, 'Plan'), h('dd', {}, state.me.launchFree && state.me.account.planName === 'Creator' ? 'Free while we launch' : state.me.account.planName)),
     msg,
     h('h2', {}, 'Channels'),
     h('ul', { class: 'rows' }, state.me.channels.map(c => {
@@ -522,13 +568,18 @@ async function showAccount() {
     })),
     h('p', { class: 'sub', style: 'margin-top:12px' }, state.me.channels.length < state.me.limits.channels ? 'Sign in with the Google account that manages another channel to add it here.' : `Your plan includes ${state.me.limits.channels} channel${state.me.limits.channels === 1 ? '' : 's'}.`),
     state.me.channels.length < state.me.limits.channels ? h('a', { class: 'button quiet', href: '/auth/google?add=1' }, 'Add another channel') : h('a', { class: 'button quiet', href: '#/plan' }, 'See plans'),
-    owner ? h('div', {}, h('h2', {}, 'Delete everything'), h('p', { class: 'sub' }, 'Removes your account, your stored data and TubeDesk\'s access to your Google account. You can also remove access yourself in your ', h('a', { href: 'https://security.google.com/settings/security/permissions' }, 'Google security settings'), '.'), del) : null,
+    h('h2', { class: 'gap' }, 'Emails'),
+    h('ul', { class: 'rows' }, h('li', {}, h('div', { class: 'head' }, h('div', {}, 'Tips and your weekly summary', h('div', { class: 'meta' }, state.me.emails?.product === false ? 'Off. You only get emails about your account itself.' : `On. Sent to ${state.me.user.email || 'your Google address'}.`)), mail))),
+    owner ? h('div', { class: 'block' }, h('h2', {}, 'Your data'), h('p', { class: 'sub' }, 'Download a copy of everything TubeDesk stores for this account: your channels, reports, changes and settings. Video files are listed by name, not included. Sign-in keys are never included.'), get) : null,
+    owner ? h('div', { class: 'block' }, h('h2', {}, 'Delete everything'), h('p', { class: 'sub' }, 'Removes your account, your stored data and TubeDesk\'s access to your Google account. You can also remove access yourself in your ', h('a', { href: 'https://security.google.com/settings/security/permissions' }, 'Google security settings'), '.'), del) : null,
   ));
 }
 
 // ---------- routing ----------
 const ROUTES = { '': showHome, next: showNext, growth: showGrowth, do: showDo, shorts: showShorts, apps: showApps, changes: showChanges, plan: showPlan, team: showTeam, account: showAccount };
 const TABS = ['next', 'growth', 'do'];
+const OFF_ON = { shorts: [['uploads', 'uploading videos'], ['shorts', 'cutting Shorts'], ['thumbnails', 'making thumbnails']], apps: [['connector', 'the connection to AI apps']] };
+const listAnd = a => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 let routing = 0;
 async function route() {
   const name = location.hash.replace(/^#\/?/, '').split('?')[0];
@@ -546,6 +597,9 @@ async function route() {
   try {
     if (TABS.includes(name) && !$('#hello').textContent) { const hm = await loadHome(); $('#hello').textContent = hm.channel?.title || 'Your channel'; $('#standing').textContent = hm.stillLoading ? '' : standing(hm); }
     await fn();
+    // features switched off for maintenance (the server's kill switch): say so on the screen that uses them
+    const off = (OFF_ON[name] || []).filter(([f]) => state.me.features?.off?.includes(f)).map(([, label]) => label);
+    if (mine === routing && off.length) view.prepend(notice(`${off[0][0].toUpperCase()}${listAnd(off).slice(1)} ${off.length === 1 ? 'is' : 'are'} switched off for maintenance. What you already have is still here.`, 'warn'));
   } catch (e) { if (mine === routing && e.status !== 401) fill(view, problem(e)); }
   if (mine === routing && name !== '') view.focus?.();
 }
@@ -557,6 +611,7 @@ function banner() {
     'channels=limit': ['That channel was not connected because your plan\'s channels are all in use.', 'warn', '#/plan', 'See plans'],
     'channels=added': ['Channel connected.', 'good'],
     'channels=none': ['That Google account has no YouTube channel, so nothing was connected.', 'warn'],
+    'channels=taken': [`That YouTube channel is already connected to another TubeDesk account, so it was not connected here. Disconnect it there first (Account, then Disconnect), or write to ${state.me.support || 'support'} and we will help.`, 'warn'],
     'billing=success': ['Thank you. Your plan is being switched on; this can take a few seconds.', 'good'],
     'billing=cancelled': ['Checkout was cancelled. Nothing was charged.', ''],
   };

@@ -20,14 +20,26 @@ const mediaOf = p => ({
 export const hostedPublishOn = () => process.env.TUBEDESK_HOSTED_PUBLISH === '1';
 export const GRACE_DAYS = 7; // after a failed payment the paid plan keeps working this long while the customer fixes the card
 
-/** The plan an account can use right now, given its billing state. */
-export function effectivePlan(account, now = Date.now()) {
+/**
+ * Free launch mode (TUBEDESK_LAUNCH_PLAN=creator): every account gets the Creator plan's features and limits with no
+ * payment. Accounts already paying for Agency or Managed keep their higher plan. Every cost and quota limit of the
+ * plan still applies.
+ */
+export const launchFree = () => (process.env.TUBEDESK_LAUNCH_PLAN || '').trim().toLowerCase() === 'creator';
+export const LAUNCH_NOTE = 'When paid plans open, everyone who joined free gets 30 days\' notice and a founding-member discount.';
+
+function paidPlan(account, now) {
   const p = PLANS[account?.plan] || PLANS.free;
   if (p.id === 'free') return PLANS.free;
   const status = account.plan_status || 'active';
   if (status === 'active' || status === 'trialing') return p;
   if (status === 'past_due' && account.grace_until && now < account.grace_until) return p;
   return PLANS.free;
+}
+/** The plan an account can use right now, given its billing state (and free launch mode). */
+export function effectivePlan(account, now = Date.now()) {
+  const p = paidPlan(account, now);
+  return launchFree() && p.rank < PLANS.creator.rank ? PLANS.creator : p;
 }
 export function limitsOf(account, now = Date.now()) {
   const p = effectivePlan(account, now);

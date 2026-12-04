@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { db, getSetting, setSetting, CLOUD } from '../db.js';
 import { getAccessToken } from './oauth.js';
 import { fetchRetry } from '../lib/http.js';
+import { noteWrite } from '../services/changelog.js';
 
 // YouTube's daily quota resets at midnight Pacific, so the ledger counts Pacific days (not UTC, not local).
 const PT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -190,6 +191,7 @@ export async function ytWrite(endpoint, { method = 'POST', params = {}, json = n
     throw new YouTubeError(out?.error?.message || `YouTube API error ${res.status}`, { status: res.status, reason, endpoint });
   }
   logApi({ api: 'data', endpoint, units, cached: 0, ms });
+  noteWrite(endpoint, { json, params, channelId }); // every change made on YouTube is shown to the creator (services/changelog.js)
   return out;
 }
 

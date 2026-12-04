@@ -13,7 +13,7 @@ import { connectGoogleChannels } from '../youtube/connect.js';
 import { listChannels, getChannel } from '../services/channels.js';
 import * as control from './control.js';
 import { hostedRules } from './guard.js';
-import { limitsOf } from './plans.js';
+import { limitsOf, launchFree, LAUNCH_NOTE } from './plans.js';
 import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady } from './billing.js';
 import { purgeChannel } from './retention.js';
 import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
@@ -21,12 +21,21 @@ import { installQuotaLedger, platformQuota } from './quota.js';
 import { runHostedTool } from './tools.js';
 import { uploadRoutes, installUploads } from './uploads.js';
 import { hostedPublishOn } from './plans.js';
+import { track, trackOnce, touch, forgetAccount } from './events.js';
+import { featuresOff, isOff, OFF_MESSAGE, hit } from './limits.js';
+import { sendWelcome, sendTeamInvite, readUnsubscribeToken, setOptOut, optedOut } from './email.js';
+import { buildExport } from './export.js';
+import { withActor, changeHooks } from '../services/changelog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
 const SESSION_COOKIE = 'td_session', STATE_COOKIE = 'td_oauth', NEXT_COOKIE = 'td_next', ADD_COOKIE = 'td_add';
 const REQUIRED_SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl', 'https://www.googleapis.com/auth/yt-analytics.readonly'];
 const FILE_KINDS = new Set(['thumbs', 'clips', 'voiceovers', 'renders', 'made']);
+const SUPPORT_EMAIL = () => (process.env.TUBEDESK_SUPPORT_EMAIL || 'hello@gettubedesk.com').trim();
+// A product API call that has not answered in this long gets a plain "took too long" instead of a hanging screen.
+const API_TIMEOUT_MS = () => { const v = Number(process.env.TUBEDESK_API_TIMEOUT_MS); return Number.isFinite(v) && v > 0 ? v : 120_000; };
+const page = (title, text) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | TubeDesk</title><link rel="stylesheet" href="/app.css"></head><body><main class="signin"><div class="brand">TubeDesk</div><h1>${title}</h1><p>${text}</p><p><a class="button quiet" href="/">Open TubeDesk</a></p></main></body></html>`;
 
 const publicUrl = () => (getSetting('public_base_url', '') || '').replace(/\/$/, '');
 const isHttps = () => publicUrl().startsWith('https://');
@@ -79,7 +88,9 @@ export function createCloudApp() {
   // each account's daily YouTube budget comes from its plan
   accountHooks.quotaLimit = id => { const a = id && control.getAccount(id); return a ? limitsOf(a).quota : null; };
   // things a plan limits by count each month: videos cut into Shorts, and calls to TubeDesk's own AI when it has one
-  accountHooks.count = (key, n = 1) => { const id = currentAccount(); if (id) control.usageAdd(id, key, n); };
+  accountHooks.count = (key, n = 1) => { const id = currentAccount(); if (id) { control.usageAdd(id, key, n); if (key === 'shorts') track(id, 'shorts_cut', { videos: n }); } };
+  // a fix applied to YouTube (a batch of edits or one video's edit) is a product event; the log entry holds no titles
+  changeHooks.logged = row => { const id = currentAccount(); if (id && (row.kind === 'bulk_edit' || row.kind === 'video_edit')) track(id, 'fix_applied'); };
   accountHooks.aiAllow = () => {
     const a = control.getAccount(currentAccount() || '');
     if (!a) throw Object.assign(new Error('AI is not available outside an account.'), { status: 403 });
@@ -102,7 +113,7 @@ export function createCloudApp() {
   app.get('/healthz', (req, res) => res.json({ ok: true }));
   app.use(webhookRoute()); // before the JSON parser: Stripe signs the exact bytes it sent
 
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: process.env.TUBEDESK_JSON_LIMIT || '200kb' })); // no product request needs more; uploads are streamed, not JSON
   app.use(express.text({ type: 'text/csv', limit: '10mb' }));
 
   // who is asking
@@ -113,11 +124,26 @@ export function createCloudApp() {
     req.user = info?.user || null;       // the person
     req.account = info?.account || null; // the account they are working in (their own, or a team's)
     req.role = info?.role || null;       // owner | member
+    if (req.account) touch(req.account.id); // at most one "active" event a day, for the owner's weekly active count
     next();
   });
 
   // AI apps talk to these directly, with tokens instead of cookies, so the same-origin rule below does not apply to them.
   app.use(connectorPublicRoutes({ limiter }));
+
+  // One-click unsubscribe from product emails. The link in the email is all it takes: no sign-in, and mail apps may
+  // POST to it (List-Unsubscribe-Post), so it sits before the same-origin rule. The token is signed by this server.
+  const unsubscribe = (req, res) => {
+    const id = readUnsubscribeToken(req.query.t);
+    const ok = id ? setOptOut(id, true) : false;
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'POST') return ok ? res.json({ unsubscribed: true }) : res.status(400).json({ error: 'This unsubscribe link is not valid.' });
+    res.status(ok ? 200 : 400).send(ok ? page('You are unsubscribed', 'TubeDesk will not send you product emails any more. Emails about your account itself, such as a team invitation, still arrive. You can turn product emails back on from the Account screen.')
+      : page('This link did not work', 'This unsubscribe link is not valid any more. Sign in and turn product emails off from the Account screen.'));
+  };
+  const unsubLimit = limiter({ windowMs: 60_000, max: 30, keyOf: req => req.ip });
+  app.get('/email/unsubscribe', unsubLimit, unsubscribe);
+  app.post('/email/unsubscribe', unsubLimit, unsubscribe);
 
   // Requests that change something must come from TubeDesk's own pages. Browsers attach Origin to every such request;
   // callers without one (scripts) must send a header that a cross-site page cannot add without permission.
@@ -169,27 +195,51 @@ export function createCloudApp() {
     const who = await r.json().catch(() => ({}));
     if (!r.ok || !who.sub) return res.redirect('/?signin=failed');
     // Connect channels up to the plan's limit; channels beyond it are left unconnected, never half-connected.
-    const connectInto = async acct => {
+    // A YouTube channel belongs to ONE TubeDesk account at a time: a channel another account has connected is left
+    // alone (ids.taken) until it is disconnected there. A teammate of that account is simply not given a second copy.
+    // The plan's channel limit is checked first, so an account with no room is told about the limit.
+    const connectInto = async (acct, personId) => {
       const limit = limitsOf(acct).channels;
       const have = new Set(runAs(acct.id, () => listChannels('owned')).map(c => c.id));
+      const taken = [], elsewhere = new Set();
+      const free = id => {
+        const owner = control.channelOwner(id);
+        if (!owner || owner === acct.id) return true;
+        elsewhere.add(id);
+        if (!control.isMember(owner, personId)) taken.push(id);
+        return false;
+      };
       let ids = [];
       try {
-        ids = await runAs(acct.id, () => connectGoogleChannels(tokens, who.email || null, { allow: id => have.has(id) || (have.size < limit && !!have.add(id)) }));
+        ids = await runAs(acct.id, () => connectGoogleChannels(tokens, who.email || null, { allow: id => (have.has(id) ? free(id) : have.size < limit && free(id) && !!have.add(id)) }));
       } catch (e) { console.error('[signin] channel connect failed for', acct.id, e.message); ids = Object.assign([], { skipped: [] }); }
-      for (const id of ids) control.linkChannel(acct.id, id);
-      return ids;
+      let fresh = 0;
+      const kept = [];
+      for (const id of ids) {
+        const r = control.linkChannel(acct.id, id);
+        if (r === 'taken') { taken.push(id); elsewhere.add(id); runAs(acct.id, () => purgeChannel(id)); continue; } // another sign-in connected it a moment ago
+        if (r === 'linked') fresh++;
+        kept.push(id);
+      }
+      if (fresh) track(acct.id, 'channel_connected', { channels: fresh });
+      return Object.assign(kept, { skipped: (ids.skipped || []).filter(id => !elsewhere.has(id)), taken, viaTeam: elsewhere.size > taken.length });
     };
+    // what to tell the person afterwards; a teammate whose channel lives in the team's account is told nothing
+    const outcome = ids => (ids.taken.length ? 'taken' : ids.skipped.length ? 'limit' : ids.length || ids.viaTeam ? '' : 'none');
     const [addAccount, addMac] = String(cookies(req)[ADD_COOKIE] || '').split('.');
     clearCookie(res, ADD_COOKIE);
     if (addAccount && req.account?.id === addAccount && verify(`add:${addAccount}:${cookieState}`, addMac)) {
       // adding a channel to the account already signed in: the session and the account stay as they are
-      const ids = await connectInto(req.account);
+      const ids = await connectInto(req.account, req.user.id);
       if (!ids.length) await revoke(tokens.refresh_token || tokens.access_token); // nothing was connected, so nothing of this sign-in is kept
-      return res.redirect(`/?channels=${ids.skipped.length ? 'limit' : ids.length ? 'added' : 'none'}`);
+      return res.redirect(`/?channels=${outcome(ids) || 'added'}`);
     }
+    // the kill switch for new sign-ups: people who already have an account still get in
+    if (isOff('signup') && !control.accountBySub(who.sub)) { await revoke(tokens.refresh_token || tokens.access_token); return res.redirect('/?signin=closed'); }
     const { account, created } = control.findOrCreateAccount(who);
+    if (created) { trackOnce(account.id, 'signed_up'); sendWelcome(account).catch(() => {}); }
     if (who.email && who.email_verified !== false) control.acceptInvites(account.id, who.email);
-    const ids = await connectInto(account);
+    const ids = await connectInto(account, account.id);
     const session = control.createSession(account.id, req.headers['user-agent']);
     setCookie(res, SESSION_COOKIE, session.token, { maxAge: control.SESSION_DAYS * 86400 });
     const [nextB64, nextMac] = String(cookies(req)[NEXT_COOKIE] || '').split('.');
@@ -198,7 +248,7 @@ export function createCloudApp() {
       const next = Buffer.from(nextB64, 'base64url').toString('utf8');
       if (next.startsWith('/oauth/authorize?') && verify('next:' + next, nextMac)) return res.redirect(next);
     }
-    res.redirect(`/?welcome=${created ? 'new' : 'back'}${ids.skipped.length ? '&channels=limit' : ids.length ? '' : '&channels=none'}`);
+    res.redirect(`/?welcome=${created ? 'new' : 'back'}${outcome(ids) ? `&channels=${outcome(ids)}` : ''}`);
   }));
 
   app.post('/auth/signout', (req, res) => {
@@ -226,7 +276,8 @@ export function createCloudApp() {
       user: { email: req.user.email, name: req.user.name }, workspaces: control.workspaces(req.user.id),
       limits: { channels: l.channels, seats: l.seats, competitors: l.competitors, uploadMb: l.uploadMb, shortsPerMonth: l.shortsPerMonth },
       usage: { shorts: control.usageGet(req.account.id, 'shorts') },
-      features: { postToYouTube: hostedPublishOn() },
+      features: { postToYouTube: hostedPublishOn(), off: featuresOff() },
+      launchFree: launchFree(), support: SUPPORT_EMAIL(), emails: { product: !optedOut(req.user.id) },
       channels: channels.map(c => ({ id: c.id, title: c.title, handle: c.handle, thumbnail: c.thumbnail, authorized: c.authorized, subscribers: c.subscriber_count })),
     });
   });
@@ -236,13 +287,16 @@ export function createCloudApp() {
     const args = req.query.channel ? { channelId: String(req.query.channel) } : {};
     const home = await runHostedTool(req.account.id, 'start', args, { base: publicUrl() });
     const shared = platformQuota();
+    if (home.connected && !home.stillLoading) trackOnce(req.account.id, 'first_report_seen');
     res.json({ ...home, howToUse: undefined, connector: `${publicUrl()}/mcp`, sharedAllowanceLeft: !shared.exhausted && shared.remaining > 0 });
   }));
 
   // ---------- billing ----------
   app.get('/api/billing', requireAccount, (req, res) => res.json(billingSummary(req.account, usageOf(req.account))));
   const needBilling = (req, res, next) => (billingReady() ? next() : res.status(503).json({ error: 'Paid plans are not open yet.' }));
-  app.post('/api/billing/checkout', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await createCheckout(req.account, req.body || {}))));
+  // Free launch mode: nothing is for sale, so checkout says so plainly instead of opening a payment page.
+  const notInLaunch = (req, res, next) => (launchFree() ? res.status(409).json({ error: `TubeDesk is free while we launch, so there is nothing to pay for yet. ${LAUNCH_NOTE}`, launchFree: true }) : next());
+  app.post('/api/billing/checkout', requireAccount, requireOwner, notInLaunch, needBilling, apiLimit, w(async (req, res) => res.json(await createCheckout(req.account, req.body || {}))));
   app.post('/api/billing/portal', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await createPortal(req.account))));
 
   // ---------- team seats ----------
@@ -255,7 +309,11 @@ export function createCloudApp() {
     if (!members.some(m => m.email === email) && 1 + members.length >= l.seats) {
       return res.status(402).json({ error: l.seats <= 1 ? 'Team seats come with the Agency plan.' : `The ${l.planName} plan includes ${l.seats} seats, and they are all in use.`, upgrade: '/?upgrade=1' });
     }
-    try { res.json({ invited: control.inviteMember(req.account.id, email), members: control.listMembers(req.account.id) }); }
+    try {
+      const invited = control.inviteMember(req.account.id, email);
+      if (!members.some(m => m.email === invited)) sendTeamInvite(req.account, invited).catch(() => {}); // an account email: sent once, when the invitation is new
+      res.json({ invited, members: control.listMembers(req.account.id) });
+    }
     catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   });
   app.delete('/api/team/members/:email', requireAccount, requireOwner, (req, res) => (control.removeMember(req.account.id, req.params.email) ? res.json({ removed: true }) : res.status(404).json({ error: 'not found' })));
@@ -277,6 +335,7 @@ export function createCloudApp() {
     const tokens = runAs(id, () => listChannels('owned').map(c => getTokens(c.id)).filter(Boolean));
     await Promise.all([...new Set(tokens.map(t => t.refresh_token || t.access_token))].map(revoke));
     control.deleteAccount(id);
+    forgetAccount(id); // its events keep only their name and date
     clearCookie(res, SESSION_COOKIE);
     res.json({ deleted: true });
   }));
@@ -294,16 +353,51 @@ export function createCloudApp() {
   app.post('/api/channels/:id/disconnect', requireAccount, requireOwner, apiLimit, dropChannel);
   app.delete('/api/channels/:id', requireAccount, requireOwner, apiLimit, dropChannel);
 
+  // Download my data: everything stored for the account, without secrets (export.js). Owner only, a few times an hour.
+  const exportLimit = limiter({ windowMs: 3600_000, max: Number(process.env.TUBEDESK_EXPORTS_PER_HOUR || 4), keyOf: req => req.account.id });
+  app.get('/api/account/export', requireAccount, requireOwner, exportLimit, w(async (req, res) => {
+    const out = await buildExport(req.account);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', out.type);
+    res.setHeader('Content-Disposition', `attachment; filename="${out.name}"`);
+    res.on('close', out.cleanup);
+    fs.createReadStream(out.file).on('error', () => { out.cleanup(); res.destroy(); }).pipe(res);
+  }));
+  // Product emails on or off for the signed-in person (the same switch the unsubscribe link flips).
+  app.put('/api/account/emails', requireAccount, apiLimit, (req, res) => {
+    if (typeof req.body?.product !== 'boolean') return res.status(400).json({ error: 'Send {"product": true} or {"product": false}.' });
+    setOptOut(req.user.id, !req.body.product);
+    res.json({ emails: { product: !optedOut(req.user.id) } });
+  });
+
+  // Uploads cost disk and server time: the kill switch and a per-account hourly ceiling come before any byte is read.
+  app.put('/api/uploads', requireAccount, (req, res, next) => {
+    if (isOff('uploads')) { res.setHeader('Connection', 'close'); return res.status(503).json({ error: OFF_MESSAGE, feature: 'uploads' }); }
+    try { hit(req.account.id, 'uploads'); } catch (e) { res.setHeader('Retry-After', e.retryAfter); res.setHeader('Connection', 'close'); return res.status(429).json({ error: e.message }); }
+    next();
+  });
   app.use(uploadRoutes({ requireAccount, limit: apiLimit }));
 
   // ---------- the product API, inside the account ----------
   app.use('/api', requireAccount, apiLimit, w(async (req, res, next) => {
     try { req.body = await hostedRules(req.account, req.method, req.path, req.body); }
-    catch (e) { return res.status(e.status || 500).json({ error: e.message, ...(e.upgrade ? { upgrade: e.upgrade, needs: e.needs } : {}) }); }
+    catch (e) {
+      if (e.retryAfter) res.setHeader('Retry-After', e.retryAfter);
+      return res.status(e.status || 500).json({ error: e.message, ...(e.upgrade ? { upgrade: e.upgrade, needs: e.needs } : {}), ...(e.feature ? { feature: e.feature } : {}) });
+    }
     req.headers['x-tubedesk-origin'] = 'remote'; // also apply the rules TubeDesk already has for callers that are not on the owner's Mac
     const release = holdAccount(req.account.id);
     res.on('close', release);
-    withAccount(req.account.id, () => api(req, res, next));
+    // a call that does not answer in time gets a plain message; whatever the route sends afterwards has nowhere to go
+    const timer = setTimeout(() => {
+      if (res.headersSent) return;
+      res.status(504).json({ error: 'That took too long, so TubeDesk stopped waiting. It may still finish in the background: look again in a minute before trying a second time.' });
+      for (const m of ['json', 'send', 'end', 'status', 'setHeader', 'sendStatus', 'type', 'set']) res[m] = () => res;
+    }, API_TIMEOUT_MS());
+    res.on('close', () => clearTimeout(timer));
+    // who is making any change this request leads to, for the Recent changes screen
+    const actor = req.role === 'owner' ? 'you' : `teammate:${req.user.email || req.user.name || 'member'}`;
+    withAccount(req.account.id, () => withActor(actor, () => api(req, res, next)));
   }));
 
   // Files TubeDesk made for this account (thumbnails, clips…): served only to the account they belong to.
@@ -323,7 +417,9 @@ export function createCloudApp() {
   app.use((err, req, res, _next) => {
     const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
     if (status >= 500) console.error('[cloud]', req.method, req.path, err);
-    res.status(status).json({ error: status >= 500 ? 'Something went wrong on our side.' : err.message });
+    if (res.headersSent) return;
+    const plain = err.type === 'entity.too.large' ? 'That request is larger than TubeDesk accepts.' : err.type === 'entity.parse.failed' ? 'That request could not be read.' : null;
+    res.status(status).json({ error: plain || (status >= 500 ? 'Something went wrong on our side.' : err.message) });
   });
   return app;
 }

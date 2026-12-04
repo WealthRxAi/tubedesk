@@ -133,3 +133,10 @@ progress { width: 100%; height: 10px; margin-top: 10px; accent-color: var(--coba
 .short .acts, .thumb .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin-top: 16px; }
 .thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; display: block; background: var(--mist); }
+.rows.changes .head { flex-wrap: wrap; }
+.rows.changes .head > div { flex: 1 1 260px; overflow-wrap: anywhere; }
+.rows.changes .meta a { color: inherit; }
+.card.included ul { margin: 6px 0 0; padding-left: 20px; }
+.card.included li { margin: 4px 0; }
+.view .block { margin-top: 28px; }
+.view h2.gap { margin-top: 28px; }

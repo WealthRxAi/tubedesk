@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import express, { Router } from 'express';
 import { getSetting } from '../db.js';
 import * as control from './control.js';
-import { PLANS, GRACE_DAYS, limitsOf, effectivePlan } from './plans.js';
+import { PLANS, GRACE_DAYS, limitsOf, effectivePlan, launchFree, LAUNCH_NOTE } from './plans.js';
+import { track } from './events.js';
 
 const env = n => (process.env[n] || '').trim();
 const API = () => (env('STRIPE_API_BASE') || 'https://api.stripe.com').replace(/\/$/, '');
@@ -82,6 +83,12 @@ export function verifySignature(rawBody, header, secret = env('TUBEDESK_STRIPE_W
 }
 
 const ms = s => (Number.isFinite(Number(s)) ? Number(s) * 1000 : null);
+/** The paid plan is over: back to Free. Counted as a cancellation unless the customer had already said they would cancel. */
+function endPlan(account, at) {
+  const applied = control.applyBilling(account.id, at, { plan: 'free', plan_status: 'active', plan_interval: null, plan_quantity: 1, plan_renews_at: null, cancel_at_period_end: 0, grace_until: null, stripe_subscription_id: null });
+  if (applied && account.plan !== 'free' && !account.cancel_at_period_end) track(account.id, 'cancelled', { plan: account.plan });
+  return applied ? 'plan ended' : 'stale event ignored';
+}
 function fromSubscription(sub) {
   const item = sub.items?.data?.[0];
   const mapped = planOfPrice(item?.price?.id);
@@ -105,15 +112,17 @@ export function applyEvent(event) {
     if (!s.mapped) return 'unknown price: no plan granted';
     if (['incomplete', 'incomplete_expired'].includes(s.status)) return 'payment not completed: no plan granted';
     if (['canceled', 'unpaid'].includes(s.status)) {
-      return control.applyBilling(account.id, at, { plan: 'free', plan_status: 'active', plan_interval: null, plan_quantity: 1, plan_renews_at: null, cancel_at_period_end: 0, grace_until: null, stripe_subscription_id: null }) ? 'plan ended' : 'stale event ignored';
+      return endPlan(account, at);
     }
     const grace = s.status === 'past_due' ? (account.grace_until && account.plan_status === 'past_due' ? account.grace_until : at + GRACE_DAYS * 86400_000) : null;
-    return control.applyBilling(account.id, at, { plan: s.mapped.plan, plan_status: s.status, plan_interval: s.mapped.interval, plan_quantity: s.quantity, plan_renews_at: s.renews, cancel_at_period_end: s.cancelAtEnd, grace_until: grace, stripe_subscription_id: o.id })
-      ? `plan ${s.mapped.plan} ${s.status}` : 'stale event ignored';
+    const applied = control.applyBilling(account.id, at, { plan: s.mapped.plan, plan_status: s.status, plan_interval: s.mapped.interval, plan_quantity: s.quantity, plan_renews_at: s.renews, cancel_at_period_end: s.cancelAtEnd, grace_until: grace, stripe_subscription_id: o.id });
+    if (applied && account.plan !== s.mapped.plan && (PLANS[s.mapped.plan]?.rank || 0) > (PLANS[account.plan]?.rank || 0)) track(account.id, 'upgraded', { plan: s.mapped.plan, interval: s.mapped.interval });
+    if (applied && s.cancelAtEnd && !account.cancel_at_period_end) track(account.id, 'cancelled', { plan: s.mapped.plan });
+    return applied ? `plan ${s.mapped.plan} ${s.status}` : 'stale event ignored';
   }
   if (event.type === 'customer.subscription.deleted') {
     if (account.stripe_subscription_id && o.id && account.stripe_subscription_id !== o.id) return 'a different subscription: ignored';
-    return control.applyBilling(account.id, at, { plan: 'free', plan_status: 'active', plan_interval: null, plan_quantity: 1, plan_renews_at: null, cancel_at_period_end: 0, grace_until: null, stripe_subscription_id: null }) ? 'plan ended' : 'stale event ignored';
+    return endPlan(account, at);
   }
   if (event.type === 'invoice.payment_failed') {
     if (account.plan === 'free') return 'no plan';
@@ -150,6 +159,7 @@ export function billingSummary(account, usage = {}) {
     interval: account.plan_interval, renewsAt: account.plan_renews_at ? new Date(account.plan_renews_at).toISOString() : null,
     endsAtPeriodEnd: !!account.cancel_at_period_end, graceUntil: account.grace_until ? new Date(account.grace_until).toISOString() : null,
     limits: { channels: l.channels, seats: l.seats, competitors: l.competitors, dailyYouTubeUnits: l.quota }, usage,
-    canManage: !!account.stripe_customer_id, available: billingReady() ? offers() : [],
+    canManage: !!account.stripe_customer_id, available: billingReady() && !launchFree() ? offers() : [],
+    launchFree: launchFree(), ...(launchFree() ? { launchNote: LAUNCH_NOTE, includes: { shortsPerMonth: l.shortsPerMonth, uploadGb: Math.round(l.uploadMb / 1024), aiPerMonth: l.aiPerMonth } } : {}),
   };
 }

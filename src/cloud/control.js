@@ -133,6 +133,7 @@ export function findOrCreateAccount({ sub, email, name, picture }) {
     .run(id, String(sub), email || null, name || null, picture || null, now(), now());
   return { account: getAccount(id), created: true };
 }
+export function accountBySub(sub) { return sub ? control.prepare('SELECT * FROM accounts WHERE google_sub = ?').get(String(sub)) || null : null; }
 export function getAccount(id) { return control.prepare('SELECT * FROM accounts WHERE id = ?').get(id) || null; }
 export function listAccounts() { return control.prepare('SELECT * FROM accounts ORDER BY created_at').all(); }
 export function publicAccount(a) { return a && { id: a.id, email: a.email, name: a.name, picture: a.picture, plan: a.plan, createdAt: a.created_at }; }
@@ -233,8 +234,19 @@ export function forgetEvent(eventId) { control.prepare('DELETE FROM stripe_event
 export function destroySession(token) { if (token) control.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha(token)); }
 export function pruneSessions() { return control.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now()).changes; }
 
+/** The account a YouTube channel is connected to, or null. A channel belongs to one account at a time. */
+export function channelOwner(channelId) {
+  return control.prepare('SELECT account_id FROM account_channels WHERE channel_id = ? ORDER BY connected_at LIMIT 1').get(String(channelId))?.account_id || null;
+}
+/**
+ * Connect a channel to an account. Returns 'linked' (new), 'already' (it was this account's) or 'taken' (another
+ * account has it: nothing is written). Checked and written in one statement, so two sign-ins cannot both win.
+ */
 export function linkChannel(accountId, channelId) {
-  control.prepare('INSERT OR IGNORE INTO account_channels (account_id, channel_id, connected_at) VALUES (?, ?, ?)').run(accountId, channelId, now());
+  const added = control.prepare(`INSERT INTO account_channels (account_id, channel_id, connected_at)
+    SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM account_channels WHERE channel_id = ?)`).run(accountId, channelId, now(), channelId).changes;
+  if (added) return 'linked';
+  return channelOwner(channelId) === accountId ? 'already' : 'taken';
 }
 export function unlinkChannel(accountId, channelId) {
   control.prepare('DELETE FROM account_channels WHERE account_id = ? AND channel_id = ?').run(accountId, channelId);
@@ -248,6 +260,7 @@ export function deleteAccount(accountId) {
   if (!isAccountId(accountId)) throw new Error('Invalid account id.');
   control.prepare('DELETE FROM accounts WHERE id = ?').run(accountId); // sessions and channel links go with it
   control.prepare('DELETE FROM usage WHERE account_id = ?').run(accountId);
+  try { control.prepare('DELETE FROM rate_counters WHERE account_id = ?').run(accountId); } catch { /* limits.js not loaded in this process */ }
   deleteAccountData(accountId);
 }
 
@@ -276,7 +289,7 @@ function issue(clientId, accountId, { id = 'g_' + rand(12), prevRefreshHash = nu
   control.prepare(`INSERT INTO oauth_grants (id, client_id, account_id, access_hash, access_expires, refresh_hash, refresh_expires, prev_refresh_hash, created_at, granted_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET access_hash = excluded.access_hash, access_expires = excluded.access_expires, refresh_hash = excluded.refresh_hash, refresh_expires = excluded.refresh_expires, prev_refresh_hash = excluded.prev_refresh_hash`)
     .run(id, clientId, accountId, sha(access), t + ACCESS_TTL, sha(refresh), t + REFRESH_TTL, prevRefreshHash, now(), grantedBy || accountId);
-  return { grantId: id, access_token: access, refresh_token: refresh, expires_in: ACCESS_TTL / 1000 };
+  return { grantId: id, accountId, clientId, access_token: access, refresh_token: refresh, expires_in: ACCESS_TTL / 1000 };
 }
 /** Exchange an authorization code once. Returns tokens, or { error }. */
 export const exchangeAuthCode = control.transaction(({ code, clientId, redirectUri, verifier }) => {

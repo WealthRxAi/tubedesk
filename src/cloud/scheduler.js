@@ -50,13 +50,32 @@ export const JOBS = {
     return forEachAccount('publish', a => (effectivePlan(a).rank > 0 ? processQueue() : null), { quiet: true });
   },
   // the privacy policy's retention rules
-  retention: async () => { const r = await forEachAccount('retention', () => enforce()); control.pruneSessions(); control.pruneOauth(); return r; },
+  retention: async () => {
+    const [{ pruneEvents }, { pruneLimits }, { sweepExports }] = await Promise.all([import('./events.js'), import('./limits.js'), import('./export.js')]);
+    const r = await forEachAccount('retention', () => { sweepExports(); return enforce(); });
+    control.pruneSessions(); control.pruneOauth();
+    pruneEvents(); pruneLimits(); // product events are kept 13 months
+    return r;
+  },
+  // Product emails: the day-1 and day-3 nudges and the weekly summary (email.js decides who is due; at most one each run).
+  emails: async ({ now = Date.now() } = {}) => {
+    const { lifecycleFor } = await import('./email.js');
+    const out = { accounts: 0, failed: 0, errors: [], sent: 0 };
+    const finish = control.recordRun('emails');
+    for (const a of control.listAccounts()) {
+      out.accounts++;
+      try { const r = await lifecycleFor(a, { now }); if (r?.sent) out.sent++; }
+      catch (e) { out.failed++; out.errors.push(`${a.id}: ${e.message}`); console.error('[emails]', a.id, e.message); }
+    }
+    finish({ accounts: out.accounts, failed: out.failed, note: `${out.sent} sent` });
+    return out;
+  },
 };
 
 const tasks = [];
 export function startCloudScheduler() {
   const plan = [['snapshot', process.env.TUBEDESK_SNAPSHOT_CRON || '15 9 * * *'], ['retention', process.env.TUBEDESK_RETENTION_CRON || '45 8 * * *'],
-    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
+    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['emails', process.env.TUBEDESK_EMAILS_CRON || '5 15 * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
     ...(hostedPublishOn() ? [['publish', '*/5 * * * *']] : [])];
   for (const [name, expr] of plan) {
     let running = false;

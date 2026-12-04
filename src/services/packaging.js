@@ -310,5 +310,6 @@ export async function setThumbnail(channelId, videoId, imagePath) {
   logApi({ api: 'data', endpoint: 'thumbnails.set', units: 50, cached: 0, ok: res.ok ? 1 : 0 });
   if (!res.ok) throw new Error(j?.error?.message || `thumbnails.set failed ${res.status}`);
   db.prepare('INSERT INTO metadata_history (video_id, field, old_value, new_value) VALUES (?, ?, ?, ?)').run(videoId, 'thumbnail', null, 'uploaded ' + path.basename(imagePath));
+  (await import('./changelog.js')).noteWrite('thumbnails.set', { params: { videoId }, channelId });
   return j;
 }
