@@ -37,11 +37,11 @@ export function allowed(method, pathname) {
   return !DENY.some(([m, re]) => (m === '*' || m === method || (m === 'GET' && READ.has(method))) && re.test(p));
 }
 // Request fields that name a file on the server. Hosted requests may not carry them at all.
-const PATH_FIELDS = new Set(['file', 'path', 'output', 'thumbnailPath', 'imagePath', 'imagePaths', 'cover', 'source', 'dir', 'folder', 'background', 'localPath', 'localpath', 'filePath', 'filepath', 'outputPath', 'input']);
+const PATH_FIELDS = new Set(['file', 'path', 'output', 'thumbnailPath', 'imagePath', 'imagePaths', 'cover', 'source', 'dir', 'folder', 'background', 'localPath', 'localpath', 'filePath', 'filepath', 'outputPath', 'inputPath', 'inputFile'].map(k => k.toLowerCase()));
 export function carriesPath(body, depth = 0) {
   if (!body || typeof body !== 'object' || depth > 4) return false;
   for (const [k, v] of Object.entries(body)) {
-    if ((PATH_FIELDS.has(k) || PATH_FIELDS.has(k.toLowerCase())) && v !== undefined && v !== null && v !== '') return k;
+    if (PATH_FIELDS.has(k.toLowerCase()) && v !== undefined && v !== null && v !== '') return k;
     if (v && typeof v === 'object') { const inner = carriesPath(v, depth + 1); if (inner) return inner; }
   }
   return false;

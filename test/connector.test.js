@@ -189,9 +189,9 @@ test('requests that are not valid never redirect to an unregistered address', as
   assert.equal(wrong.location, null);
   assert.equal((await alice.call(authorizeUrl('c_unknown', challenge))).status, 400);
   const noPkce = await alice.call(authorizeUrl(clientId, challenge, { code_challenge_method: 'plain' }));
-  assert.match(noPkce.location, /error=invalid_request/);
+  assert.equal(noPkce.status, 400); assert.equal(noPkce.location, null);
   const implicit = await alice.call(authorizeUrl(clientId, challenge, { response_type: 'token' }));
-  assert.match(implicit.location, /error=unsupported_response_type/);
+  assert.equal(implicit.status, 400); assert.equal(implicit.location, null);
 });
 
 test('cancelling tells the app the customer said no', async () => {

@@ -32,7 +32,7 @@ test('SEC-1: changing the letter case or adding a slash does not get around the 
 });
 
 test('SEC-1/12: more spellings of a server path are refused, and machine details are not served', async () => {
-  for (const body of [{ background: '/etc/passwd' }, { localPath: '/x' }, { nested: [{ filePath: '/x' }] }, { Input: '/x' }]) {
+  for (const body of [{ background: '/etc/passwd' }, { localPath: '/x' }, { nested: [{ filePath: '/x' }] }, { InputPath: '/x' }]) {
     const r = await raw('/api/radar/score', { method: 'POST', body: JSON.stringify({ title: 't', ...body }) });
     assert.equal(r.status, 400, JSON.stringify(body)); assert.match((await r.json()).error, /names a file on the server/);
   }
