@@ -346,7 +346,15 @@ async function showShorts() {
           const use = h('button', { class: 'button small quiet', type: 'button' }, 'Use on YouTube');
           use.addEventListener('click', busy(use, async () => {
             if (!confirm(`Replace the thumbnail of "${v.title}" on YouTube with this one?`)) return;
-            try { await api('/api/packaging/thumbnail/set', { method: 'POST', body: { channelId: state.channelId, videoId: v.id, setId: set.id, n } }); fill(msg, notice('This is now the thumbnail on YouTube.', 'good')); }
+            try {
+              await api('/api/packaging/thumbnail/set', { method: 'POST', body: { channelId: state.channelId, videoId: v.id, setId: set.id, n } });
+              const undo = h('button', { class: 'button small quiet', type: 'button' }, 'Undo');
+              undo.addEventListener('click', busy(undo, async () => {
+                try { await api('/api/packaging/thumbnail/restore', { method: 'POST', body: { channelId: state.channelId, videoId: v.id } }); fill(msg, notice('The earlier thumbnail is back on YouTube.', 'good')); }
+                catch (e) { fill(msg, problem(e)); }
+              }));
+              fill(msg, notice('This is now the thumbnail on YouTube. It can take a few minutes to show everywhere.', 'good', undo));
+            }
             catch (e) { fill(msg, problem(e)); }
           }));
           return h('div', { class: 'thumb' }, h('img', { src, alt: `Thumbnail option ${n + 1}: ${c.headline}`, loading: 'lazy' }), h('div', { class: 'acts' }, h('a', { class: 'button small', href: src, download: `thumbnail-${n + 1}.jpg` }, 'Download'), use), msg);

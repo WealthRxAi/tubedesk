@@ -62,6 +62,7 @@ const PAID_ROUTES = [
   ['POST', /^\/transcripts\//, 'creator', 'Transcribing a video'],
   ['POST', /^\/media\/thumbnails$/, 'creator', 'Making thumbnails'],
   ['POST', /^\/packaging\/thumbnail\/set$/, 'creator', 'Changing a thumbnail on YouTube'],
+  // putting the earlier thumbnail back is an undo: never blocked by plan
 ];
 /** The plan a route needs, or null when every plan may use it. */
 export function routeNeeds(method, pathname) {

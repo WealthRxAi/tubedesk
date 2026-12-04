@@ -355,6 +355,14 @@ api.get('/packaging/staged/:channel', (req, res) => res.json(pack.listStaged(req
 api.post('/packaging/staged', (req, res) => res.json(pack.stageEdit(req.body)));
 api.delete('/packaging/staged/:id', (req, res) => res.json({ discarded: pack.discardStaged(req.params.id) }));
 api.post('/packaging/apply/:channel/:video', w(async (req, res) => res.json(await pack.applyStaged(req.params.channel, req.params.video))));
+// hosted: put back the thumbnail that was live before TubeDesk's last change (the guard fills in the saved image)
+api.post('/packaging/thumbnail/restore', w(async (req, res) => {
+  if (!CLOUD || !req.body.restore) return res.status(404).json({ error: 'Not available.' });
+  const prev = req.body.imagePath;
+  const out = await pack.setThumbnail(req.body.channelId, req.body.videoId, prev);
+  try { fs.rmSync(prev, { force: true }); } catch { /* */ }
+  res.json({ restored: true, ...out });
+}));
 api.post('/packaging/thumbnail/set', w(async (req, res) => {
   const { channelId, videoId, imagePath, imageUrl } = req.body;
   const file = imagePath || await pack.downloadImage(imageUrl);

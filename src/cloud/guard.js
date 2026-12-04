@@ -57,6 +57,11 @@ async function mediaRules(account, p, body) {
     const styles = (Array.isArray(body.styles) ? body.styles : []).map(String).slice(0, 3);
     return { file, title: String(body.title || '').slice(0, 200), headlines, ...(styles.length ? { styles } : {}), frames: Math.max(1, Math.min(4, Number(body.frames) || 3)), max: 12 };
   }
+  if (p === '/packaging/thumbnail/restore') {
+    const imagePath = await runAs(account.id, async () => (await import('../services/packaging.js')).previousThumbnail(String(body.videoId || '')));
+    if (!imagePath) throw new ApiError('TubeDesk has no copy of the earlier thumbnail for this video. You can upload the old image again in YouTube Studio.', 404);
+    return { channelId: body.channelId, videoId: body.videoId, imagePath, restore: true };
+  }
   if (p === '/packaging/thumbnail/set') {
     const imagePath = await runAs(account.id, async () => {
       const { getSet } = await import('../services/thumbs.js'); const { dataDir } = await import('../db.js');

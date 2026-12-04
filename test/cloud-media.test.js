@@ -92,6 +92,16 @@ test('thumbnails are made from frames of the upload and served only to the accou
   const img = await fetch(`${s.base}/api/media/thumbnails/${set.id}/file/0`, { headers: { cookie: s.cookie } });
   assert.equal(img.status, 200); assert.match(img.headers.get('content-type'), /image\//);
   assert.equal((await fetch(`${s.base}/api/media/thumbnails/${set.id}/file/0`)).status, 401);
+  // using one on YouTube keeps the image that was there, so the change can be put back once
+  const none = await s.call('/api/packaging/thumbnail/restore', { method: 'POST', body: { channelId: CH, videoId: VIDEO } });
+  assert.match(none.error, /no copy of the earlier thumbnail/);
+  const used = await s.call('/api/packaging/thumbnail/set', { method: 'POST', body: { channelId: CH, videoId: VIDEO, setId: set.id, n: 0 } });
+  assert.ok(!used.error, JSON.stringify(used));
+  assert.equal(fs.readdirSync(path.join(accountDir, 'thumbs', 'previous')).length, 1);
+  const back = await s.call('/api/packaging/thumbnail/restore', { method: 'POST', body: { channelId: CH, videoId: VIDEO } });
+  assert.equal(back.restored, true, JSON.stringify(back));
+  const changes = await s.call('/api/changes');
+  assert.ok(JSON.stringify(changes).toLowerCase().includes('thumbnail'), 'thumbnail changes are in the change log');
 });
 
 test('a connected AI app can read the transcript and choose the moments', { skip: !FFMPEG }, async () => {
