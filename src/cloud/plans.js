@@ -53,7 +53,7 @@ const PAID_ROUTES = [
 ];
 /** The plan a route needs, or null when every plan may use it. */
 export function routeNeeds(method, pathname) {
-  const p = String(pathname).replace(/\/+$/, '') || '/';
+  const p = (String(pathname).replace(/\/+$/, '') || '/').toLowerCase();
   for (const [m, re, plan, what] of PAID_ROUTES) if (m === method && re.test(p)) return { plan, what };
   return null;
 }

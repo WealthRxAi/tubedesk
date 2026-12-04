@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, dataDir, CLOUD } from '../db.js';
-import { assertPublicUrl } from '../lib/net-guard.js';
+import { assertPublicUrl, fetchPublic } from '../lib/net-guard.js';
 import { ytGet, ytWrite, suggest } from '../youtube/client.js';
 import { getVideo } from './channels.js';
 import * as ai from './ai.js';
@@ -206,7 +206,11 @@ export async function downloadImage(url) {
   const name = Buffer.from(url).toString('base64url').slice(0, 80) + (url.includes('.png') ? '.png' : '.jpg');
   const file = path.join(dir, name);
   if (fs.existsSync(file)) return file;
-  if (CLOUD) await assertPublicUrl(url); // the hosted service only fetches public https addresses
+  if (CLOUD) { // public https addresses only, images only, 8 MB at most
+    const { body } = await fetchPublic(url, { type: 'image' });
+    fs.writeFileSync(file, body);
+    return file;
+  }
   const res = await fetch(url, { signal: AbortSignal.timeout(20_000), redirect: CLOUD ? 'error' : 'follow' });
   if (!res.ok) throw new Error(`Could not fetch image (${res.status})`);
   fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));

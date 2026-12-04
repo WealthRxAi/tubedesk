@@ -5,7 +5,7 @@
 
 // Path prefixes that only read or compute from the account's own data and public YouTube data.
 const ALLOW = [
-  '/status', '/quota', '/cache/clear', '/snapshot/run', '/agent', '/tools', '/openapi.json', '/config', '/health', '/setup', '/brands',
+  '/status', '/quota', '/cache/clear', '/snapshot/run', '/config', '/brands',
   '/channels', '/playlists', '/videos', '/analytics', '/keywords', '/outliers', '/trending', '/categories', '/niche', '/niches',
   '/titles', '/formulas', '/competitors', '/competitor-audience', '/alerts', '/packaging', '/comments', '/coach', '/transcript',
   '/production', '/safety-checklist', '/boards', '/blueprints', '/saved', '/calc', '/scores', '/radar', '/reach', '/autopilot',
@@ -20,25 +20,26 @@ const DENY = [
   ['POST', /^\/thumbnails\/similar$/],                      // reads an image by file path
   ['POST', /^\/publish-queue\/run$/],
   ['POST', /^\/index\/(crawl|queries)$/],                   // the research index is filled by the platform, on its own budget
-  ['POST', /^\/health\/doctor$/],
-  ['POST', /^\/tools\//],                                 // tools reach accounts through the hosted connector, not this loopback runner
-  ['GET', /^\/setup\/connect\//],                           // self-hosted setup wizard
+  ['*', /^\/shorts\/status$/],                              // describes the machine
   ['GET', /^\/channels\/[^/]+\/backup$/],
   ['POST', /^\/channels\/[^/]+\/kind$/],                    // owned channels come only from Google sign-in
 ];
 const READ = new Set(['GET', 'HEAD']);
+/** One spelling of a path for every rule. Express matches routes without regard to letter case or a trailing slash, so
+ *  the rules must too: /Comments/Reply/ is the same route as /comments/reply. */
+export const canon = pathname => (String(pathname).replace(/\/+$/, '') || '/').toLowerCase();
 
 export function allowed(method, pathname) {
-  const p = String(pathname).replace(/\/+$/, '') || '/';
+  const p = canon(pathname);
   if (!ALLOW.some(a => p === a || p.startsWith(a + '/'))) return false;
   return !DENY.some(([m, re]) => (m === '*' || m === method || (m === 'GET' && READ.has(method))) && re.test(p));
 }
 // Request fields that name a file on the server. Hosted requests may not carry them at all.
-const PATH_FIELDS = new Set(['file', 'path', 'output', 'thumbnailPath', 'imagePath', 'imagePaths', 'cover', 'source', 'dir', 'folder']);
+const PATH_FIELDS = new Set(['file', 'path', 'output', 'thumbnailPath', 'imagePath', 'imagePaths', 'cover', 'source', 'dir', 'folder', 'background', 'localPath', 'localpath', 'filePath', 'filepath', 'outputPath', 'input']);
 export function carriesPath(body, depth = 0) {
   if (!body || typeof body !== 'object' || depth > 4) return false;
   for (const [k, v] of Object.entries(body)) {
-    if (PATH_FIELDS.has(k) && v !== undefined && v !== null && v !== '') return k;
+    if ((PATH_FIELDS.has(k) || PATH_FIELDS.has(k.toLowerCase())) && v !== undefined && v !== null && v !== '') return k;
     if (v && typeof v === 'object') { const inner = carriesPath(v, depth + 1); if (inner) return inner; }
   }
   return false;

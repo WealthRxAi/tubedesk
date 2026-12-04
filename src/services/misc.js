@@ -119,7 +119,7 @@ export function valuationScenario({ monthlyRevenue, growthPct = 0, multipleLow =
 export function toCsv(rows, columns = null) {
   if (!rows.length) return '';
   const cols = columns || Object.keys(rows[0]);
-  const esc = v => { const s = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const esc = v => { const s = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; /* a cell must never start a spreadsheet formula */ return /[",\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe; };
   return [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n');
 }
 

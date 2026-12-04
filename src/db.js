@@ -272,6 +272,7 @@ function accountDir(id) {
 function accountEntry(id) {
   let e = open.get(id);
   if (!e || !e.handle.open) {
+    if (deleted.has(id)) throw Object.assign(new Error('This account was deleted.'), { status: 410 });
     const dir = accountDir(id);
     fs.mkdirSync(dir, { recursive: true });
     e = { handle: prepare(new Database(path.join(dir, 'tubedesk.sqlite'))), users: e?.users || 0, last: Date.now() };
@@ -354,7 +355,9 @@ export function listAccountIds() {
   try { return fs.readdirSync(ACCOUNTS_DIR, { withFileTypes: true }).filter(d => d.isDirectory() && isAccountId(d.name)).map(d => d.name); } catch { return []; }
 }
 /** Permanently remove an account's database and files. */
+const deleted = new Set(); // accounts removed while this process runs: a job still finishing for one must not recreate its folder
 export function deleteAccountData(accountId) {
+  deleted.add(accountId);
   const dir = accountDir(accountId);
   const e = open.get(accountId);
   if (e) { try { e.handle.close(); } catch { /* */ } open.delete(accountId); }
@@ -396,6 +399,9 @@ const PLATFORM = !CLOUD ? null : {
   whisper_path: () => env('TUBEDESK_WHISPER_PATH'), whisper_model: () => env('TUBEDESK_WHISPER_MODEL'),
   // hosted Shorts are always reviewed before anything is posted, and only YouTube is offered
   clips_publish: () => 'review', clips_platforms: () => 'youtube',
+  // the hosted autopilot only ever suggests: nothing changes on YouTube without the creator's own click
+  autopilot_mode: () => 'suggest',
+  whisper_model_name: () => env('TUBEDESK_WHISPER_MODEL_NAME') || 'base.en', whisper_threads: () => env('TUBEDESK_WHISPER_THREADS') || '2', whisper_language: () => env('TUBEDESK_WHISPER_LANGUAGE') || 'en',
   cloudflared_path: () => '', tailscale_path: () => '', allow_lan: () => '0', port: () => '', remote_port: () => '',
   ai_autoconnect: () => '0', remote_auto: () => '0', notify_imessage_to: () => '', auto_update: () => '0',
 };

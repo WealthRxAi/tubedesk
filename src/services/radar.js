@@ -6,6 +6,7 @@
 //     and raise breakout / lagging alerts while there is still time to act.
 // Every number exposes its inputs. Nothing here claims to know YouTube's algorithm; the prediction is a
 // calibrated range from your own history, and the app says how good that calibration is.
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { db, getSetting, registerSchema, dataDir, scopeKey } from '../db.js';
 import { ytGet } from '../youtube/client.js';
@@ -997,18 +998,19 @@ export function linkScore(scoreId, videoId) {
 // ---------- calibration jobs (in-memory; results persist in radar_models) ----------
 const jobs = new Map();
 export function startCalibration(channelId, opts = {}) {
-  for (const j of jobs.values()) if (j.channelId === channelId && j.status === 'running') return j;
-  const id = 'cal_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const job = { id, channelId, status: 'running', startedAt: new Date().toISOString(), progress: { stage: 'starting' }, result: null, error: null };
+  const scope = scopeKey('');
+  for (const j of jobs.values()) if (j.scope === scope && j.channelId === channelId && j.status === 'running') return j;
+  const id = 'cal_' + crypto.randomBytes(9).toString('hex');
+  const job = { id, scope, channelId, status: 'running', startedAt: new Date().toISOString(), progress: { stage: 'starting' }, result: null, error: null };
   jobs.set(id, job);
   job.promise = calibrate(channelId, { ...opts, onProgress: p => { job.progress = p; } })
     .then(r => { job.status = 'done'; job.result = r; job.finishedAt = new Date().toISOString(); })
     .catch(e => { job.status = 'failed'; job.error = e.message; job.finishedAt = new Date().toISOString(); });
   return job;
 }
-export function getJob(id) { const j = jobs.get(id); if (!j) return null; const { promise, ...rest } = j; return rest; }
+export function getJob(id) { const j = jobs.get(id); if (!j || j.scope !== scopeKey('')) return null; const { promise, scope, ...rest } = j; return rest; }
 export async function waitJob(id, timeoutMs = 1800_000) {
-  const j = jobs.get(id); if (!j) return null;
+  const j = jobs.get(id); if (!j || j.scope !== scopeKey('')) return null;
   await Promise.race([j.promise, new Promise(r => setTimeout(r, timeoutMs))]);
   return getJob(id);
 }

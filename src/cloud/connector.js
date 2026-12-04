@@ -165,8 +165,8 @@ export function connectorAccountRoutes({ requireAccount, listOwned }) {
     const client = control.getClient(q.client_id);
     if (!client || !client.redirectUris.includes(String(q.redirect_uri || ''))) return res.status(400).send('This connection request is not valid: the app or its return address is not registered with TubeDesk.');
     const request = Object.fromEntries(fields.map(f => [f, String(q[f] || '')]));
-    if (q.response_type !== 'code') return bounce(res, request, { error: 'unsupported_response_type', state: request.state });
-    if (q.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(request.code_challenge)) return bounce(res, request, { error: 'invalid_request', error_description: 'PKCE with S256 is required.', state: request.state });
+    // a malformed request is answered here, not by sending the browser to the app's address: nobody has signed in or agreed to anything yet
+    if (q.response_type !== 'code' || q.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(request.code_challenge)) return res.status(400).send('This connection request is not valid. The app must ask for a code with PKCE (S256).');
     if (!req.account) {
       // sign in first, then come straight back to this request
       const next = req.originalUrl;

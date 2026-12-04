@@ -649,6 +649,8 @@ api.post('/ext/save', w(async (req, res) => {
 api.use((err, req, res, next) => {
   const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
   if (status >= 500) console.error('[api]', req.method, req.path, err);
+  // the hosted service never sends internal error text (it can carry paths and program output) to a customer
+  if (CLOUD && status >= 500) return res.status(status).json({ error: 'Something went wrong on our side. Try again in a moment.' });
   res.status(status).json({ error: err.message, reason: err.reason || err.name, endpoint: err.endpoint });
 });
 

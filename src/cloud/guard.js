@@ -2,7 +2,7 @@
 // is the route offered at all (policy.js), does the account's plan include it (plans.js), is it within the plan's
 // limits, and does it try to name a file on the server.
 import { runAs, getSetting } from '../db.js';
-import { allowed, carriesPath } from './policy.js';
+import { allowed, carriesPath, canon } from './policy.js';
 import path from 'node:path';
 import { routeNeeds, assertPlan, limitsOf, PLANS, hostedPublishOn } from './plans.js';
 import * as control from './control.js';
@@ -14,13 +14,13 @@ const countCompetitors = accountId => runAs(accountId, async () => (await import
 
 /** Returns the body to pass on (possibly adjusted). Throws ApiError / PlanError when the request is refused. */
 export async function hostedRules(account, method, pathname, body) {
-  const p = String(pathname).replace(/\/+$/, '') || '/';
+  const p = canon(pathname); // lower case: ids inside it are only compared, never passed on
   if (!allowed(method, p)) throw new ApiError('Not available in hosted TubeDesk.', 404);
   const field = carriesPath(body);
   if (field) throw new ApiError(`"${field}" names a file on the server, which hosted TubeDesk does not accept.`, 400);
   const needs = routeNeeds(method, p);
   if (needs) assertPlan(account, needs.plan, needs.what, upgradeUrl());
-  if (method === 'POST' && (p === '/channels' || /^\/competitors\/[^/]+$/.test(p))) {
+  if (method === 'POST' && (p === '/channels' || p === '/ext/track' || /^\/competitors\/[^/]+$/.test(p))) {
     const limits = limitsOf(account);
     if (await countCompetitors(account.id) >= limits.competitors) {
       const next = Object.values(PLANS).find(x => x.competitors > limits.competitors);

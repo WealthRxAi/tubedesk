@@ -2,6 +2,7 @@
 // the bytes; the server chooses the file name and the folder (always inside the account's own folder), checks that it
 // really is a video, and remembers which of the customer's uploads it belongs to. No request ever names a server file:
 // routes that need the file ask sourceFor(videoId).
+import { looksLikeVideo } from '../lib/safe-media.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -86,8 +87,11 @@ async function receive(req, account) {
   try {
     await pipeline(req, cap, fs.createWriteStream(part, { flags: 'wx', mode: 0o600 }));
     if (seen !== length) throw new ApiError('The upload was cut off. Try again.', 400);
+    // the first bytes must be a real video container, and only then is a media program allowed to open the file
+    const head = Buffer.alloc(16); const fd = fs.openSync(part, 'r'); try { fs.readSync(fd, head, 0, 16, 0); } finally { fs.closeSync(fd); }
+    if (!looksLikeVideo(head)) throw new ApiError('That file does not play as a video. Upload the original video file you published.', 415);
     const { probe } = await import('../services/render.js');
-    let info; try { info = await probe(part); } catch { info = null; }
+    let info; try { info = await probe(part, { strict: true }); } catch { info = null; }
     const v = info?.video || info?.streams?.find?.(s => s.codec_type === 'video');
     const duration = Number(info?.duration ?? info?.format?.duration);
     if (!v || !(duration >= 5)) throw new ApiError('That file does not play as a video. Upload the original video file you published.', 415);

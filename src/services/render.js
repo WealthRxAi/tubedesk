@@ -1,5 +1,6 @@
 // Media pipeline: ffmpeg-backed rendering from a JSON timeline, plus probe / transcode / speech segments / caption timing.
 // Built for AI agents: describe the video as data, get an MP4 back. No GUI, no project files — the timeline IS the project.
+import { mediaArgs, mediaLimits, UPLOAD_FORMATS } from '../lib/safe-media.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -46,20 +47,20 @@ export function fonts() {
 
 function run(bin, args, { log, cwd } = {}) {
   return new Promise((resolve, reject) => {
-    const p = spawn(bin, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(bin, mediaArgs(bin, args), { cwd, stdio: ['ignore', 'pipe', 'pipe'], ...mediaLimits() });
     let out = '', err = '';
     p.stdout.on('data', d => { out += d; });
     p.stderr.on('data', d => { err += d; if (log && /error|Error|Invalid/.test(String(d))) log(String(d).trim().slice(0, 300)); });
     p.on('error', reject);
-    p.on('exit', code => code === 0 ? resolve({ out, err }) : reject(new Error(`${path.basename(bin)} exited ${code}: ${err.trim().split('\n').slice(-6).join(' | ').slice(0, 900)}`)));
+    p.on('exit', (code, signal) => signal === 'SIGKILL' && code === null ? reject(new Error('That took too long and was stopped.')) : code === 0 ? resolve({ out, err }) : reject(new Error(`${path.basename(bin)} exited ${code}: ${err.trim().split('\n').slice(-6).join(' | ').slice(0, 900)}`)));
   });
 }
 
 // ---------- probe ----------
-export async function probe(file) {
+export async function probe(file, { strict = false } = {}) {
   const abs = resolvePath(file);
   const ffprobe = findBin('ffprobe'); if (!ffprobe) throw new Error(toolStatus().hint);
-  const { out } = await run(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', abs]);
+  const { out } = await run(ffprobe, [...(strict ? UPLOAD_FORMATS : []), '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', abs]);
   const j = JSON.parse(out);
   const v = j.streams.find(s => s.codec_type === 'video'), a = j.streams.find(s => s.codec_type === 'audio');
   const [num, den] = (v?.r_frame_rate || '0/1').split('/').map(Number);

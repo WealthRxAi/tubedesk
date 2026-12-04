@@ -276,8 +276,8 @@ async function runForVideoInner(videoId, { force = false, trigger = 'manual', pa
     return a;
   }
   const a = record({ ...common, after_title: newTitle, after_thumb_path: newThumb, after_score: afterScore, changed, status: 'applying', message: 'Applying…' });
-  claimedNow.add(a.id);
-  try { return await finishApply(a.id, { video, diag, curScore: cur.score, afterScore }); } finally { claimedNow.delete(a.id); }
+  claimedNow.add(scopeKey(a.id));
+  try { return await finishApply(a.id, { video, diag, curScore: cur.score, afterScore }); } finally { claimedNow.delete(scopeKey(a.id)); }
 }
 
 /** Push an action's title/thumbnail to YouTube and record exactly what went live (a partial success is still undoable). */
@@ -302,7 +302,7 @@ async function finishApply(id, { video = null, diag = null, curScore = null, aft
 export async function approve(id) {
   const claimed = db.prepare("UPDATE autopilot_actions SET status = 'applying' WHERE id = ? AND status = 'suggested'").run(id).changes;
   if (!claimed) throw Object.assign(new Error('Only open suggestions can be approved'), { status: 409 });
-  claimedNow.add(id);
+  claimedNow.add(scopeKey(id));
   const back = (status, msg) => db.prepare('UPDATE autopilot_actions SET status = ?, message = COALESCE(?, message) WHERE id = ?').run(status, msg, id);
   try {
     const a = getAction(id);
@@ -323,7 +323,7 @@ export async function approve(id) {
       db.prepare('UPDATE autopilot_actions SET before_thumb_path = ?, before_thumb_url = ? WHERE id = ?').run(snap, live.thumbnailUrl, id);
     }
     return await finishApply(id);
-  } finally { claimedNow.delete(id); }
+  } finally { claimedNow.delete(scopeKey(id)); }
 }
 
 /**
@@ -333,7 +333,7 @@ export async function approve(id) {
 export async function revert(id, { reason = 'Reverted by you.' } = {}) {
   const claimed = db.prepare("UPDATE autopilot_actions SET status = 'reverting' WHERE id = ? AND status IN ('applied', 'kept')").run(id).changes;
   if (!claimed) throw Object.assign(new Error('Only applied changes can be reverted'), { status: 409 });
-  claimedNow.add(id);
+  claimedNow.add(scopeKey(id));
   const a = getAction(id);
   const done = [], skipped = [];
   try {
@@ -352,7 +352,7 @@ export async function revert(id, { reason = 'Reverted by you.' } = {}) {
     if (done.length) db.prepare("UPDATE autopilot_actions SET status = 'reverted', outcome = TRIM(COALESCE(outcome, '') || ' ' || ?) WHERE id = ?").run(`Partly undone: restored ${done.join(' and ')}; ${e.message}.`, id);
     else db.prepare("UPDATE autopilot_actions SET status = 'applied', message = ? WHERE id = ?").run(`Undo failed: ${e.message}`, id);
     throw Object.assign(new Error('Undo failed: ' + e.message), { status: 502 });
-  } finally { claimedNow.delete(id); }
+  } finally { claimedNow.delete(scopeKey(id)); }
   const note = `${reason}${done.length ? ` Restored ${done.join(' and ')}.` : ''}${skipped.length ? ` Left ${skipped.join('; ')}.` : ''}`;
   // Nothing restored (the owner already replaced it) → the change stays on record as kept, not reverted.
   db.prepare("UPDATE autopilot_actions SET status = ?, outcome = TRIM(COALESCE(outcome, '') || ' ' || ?) WHERE id = ?").run(done.length ? 'reverted' : 'kept', note, id);
@@ -370,15 +370,16 @@ function ctrSplit(videoId, appliedAt) {
 }
 
 /** Grade applied changes on real CTR once enough post-change impressions exist; revert losers when enabled. */
-let evaluating = null;
+const evaluating = new Map(); // one evaluation at a time per account
 export function evaluatePending() {
-  if (!evaluating) evaluating = evaluateInner().finally(() => { evaluating = null; });
-  return evaluating;
+  const key = scopeKey('evaluate');
+  if (!evaluating.has(key)) evaluating.set(key, evaluateInner().finally(() => evaluating.delete(key)));
+  return evaluating.get(key);
 }
 /** Settle actions a restart left half-written: compare with what YouTube shows now. */
 async function settleInterrupted() {
   for (const a of db.prepare("SELECT * FROM autopilot_actions WHERE status IN ('applying', 'reverting')").all()) {
-    if (claimedNow.has(a.id)) continue;
+    if (claimedNow.has(scopeKey(a.id))) continue;
     let liveTitle = null;
     try { liveTitle = (await liveSnippet({ id: a.video_id, channel_id: a.channel_id, thumbnail: null })).title; } catch { continue; }
     if (a.status === 'applying') {

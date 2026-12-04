@@ -36,7 +36,7 @@ function cookies(req) {
   const out = {};
   for (const part of String(req.headers.cookie || '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) { try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* a damaged cookie is ignored */ } }
   }
   return out;
 }
@@ -89,7 +89,9 @@ export function createCloudApp() {
   installUploads();
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  // How many proxies sit in front (Railway: 1). With none, a caller could fake its address and dodge the per-address limits.
+  const hops = process.env.TUBEDESK_TRUST_PROXY;
+  app.set('trust proxy', hops === undefined || hops === '' || hops === '0' || hops === 'false' ? false : /^\d+$/.test(hops) ? Number(hops) : hops);
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -122,9 +124,13 @@ export function createCloudApp() {
   // Requests that change something must come from TubeDesk's own pages. Browsers attach Origin to every such request;
   // callers without one (scripts) must send a header that a cross-site page cannot add without permission.
   app.use((req, res, next) => {
-    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-    const origin = req.headers.origin;
     const site = req.headers['sec-fetch-site'];
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      // another site may not make the browser call the API for a signed-in creator, even to read (it would spend their YouTube allowance)
+      if (site === 'cross-site' && req.path.startsWith('/api/')) return res.status(403).json({ error: 'Cross-site request refused.' });
+      return next();
+    }
+    const origin = req.headers.origin;
     const sameOrigin = origin ? origin === new URL(publicUrl()).origin : req.headers['x-requested-with'] === 'tubedesk';
     if (!sameOrigin || (site && !['same-origin', 'none'].includes(site))) return res.status(403).json({ error: 'Cross-site request refused.' });
     next();
@@ -188,7 +194,7 @@ export function createCloudApp() {
       return res.redirect(`/?channels=${ids.skipped.length ? 'limit' : ids.length ? 'added' : 'none'}`);
     }
     const { account, created } = control.findOrCreateAccount(who);
-    if (who.email && who.email_verified !== false) control.acceptInvites(account.id, who.email);
+    if (who.email && who.email_verified === true) control.acceptInvites(account.id, who.email);
     const ids = await connectInto(account);
     const session = control.createSession(account.id, req.headers['user-agent']);
     setCookie(res, SESSION_COOKIE, session.token, { maxAge: control.SESSION_DAYS * 86400 });

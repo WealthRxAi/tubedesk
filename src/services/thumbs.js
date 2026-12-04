@@ -1,5 +1,6 @@
 // Thumbnail maker: frame × headline × style variants from a local video (free, ffmpeg), optional AI-generated backgrounds
 // through Higgsfield's API when a key is set, and a 0–100 score per candidate from the thumbnail critic.
+import { mediaArgs, mediaLimits } from '../lib/safe-media.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -23,8 +24,8 @@ export const STYLES = {
   contrast: { desc: 'Yellow box, black text — highest contrast at small sizes', accent: 'black', gradient: false, box: '0xFFD60A', textColor: 'black' },
 };
 
-function esc(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\\\\\'").replace(/:/g, '\\:').replace(/%/g, '\\%').replace(/,/g, '\\,'); }
-function run(bin, args) { return new Promise((res, rej) => { const p = spawn(bin, args); let err = ''; p.stderr.on('data', d => err += d); p.on('error', rej); p.on('close', c => c === 0 ? res() : rej(new Error(err.trim().split('\n').pop() || `${bin} exited ${c}`))); }); }
+function esc(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, '\u2019').replace(/:/g, '\\:').replace(/%/g, '\\%').replace(/,/g, '\\,').replace(/\[/g, '\\[').replace(/\]/g, '\\]').replace(/;/g, '\\;'); }
+function run(bin, args) { return new Promise((res, rej) => { const p = spawn(bin, mediaArgs(bin, args), mediaLimits(5 * 60 * 1000)); let err = ''; p.stderr.on('data', d => err += d); p.on('error', rej); p.on('close', c => c === 0 ? res() : rej(new Error(err.trim().split('\n').pop() || `${bin} exited ${c}`))); }); }
 function ffmpeg() { const s = toolStatus(); if (!s.ffmpeg) throw new Error(s.hint); return s.ffmpeg; }
 
 export function status() {
