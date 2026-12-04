@@ -65,7 +65,7 @@ async function start(ctx, wanted) {
     report: { score, card: report, health: healthBrief },
     fixes,
     ideaMaterial: { signals, recentUploads: Array.isArray(videos?.videos) ? videos.videos.map(v => ({ id: v.id, title: v.title, views: v.view_count, publishedAt: v.published_at, short: !!v.is_short })) : videos, bestTimesToPublish: slots?.next || slots },
-    howToUse: 'Tell the user, in plain words: one line on how the channel is doing, the three fixes (offer to apply the ones TubeDesk can change: titles, descriptions and tags, with preview_bulk_edit then apply_bulk_edit after they say yes), and seven video ideas written from ideaMaterial. Use keyword_research to check demand for an idea before recommending it. Never change anything on the channel without the user saying yes to that specific change.',
+    howToUse: 'Tell the user, in plain words: one line on how the channel is doing, the three fixes (offer to apply the ones TubeDesk can change: titles, descriptions and tags, with preview_bulk_edit then apply_bulk_edit after they say yes), and seven video ideas written from ideaMaterial. Use keyword_research to check demand for an idea before recommending it. For a video whose file the user uploaded, you can read what is said with video_transcript, write a better description and tags from it, and apply them with preview_bulk_edit then apply_bulk_edit. Never change anything on the channel without the user saying yes to that specific change.',
   };
 }
 
@@ -165,6 +165,20 @@ export const HOSTED_TOOLS = [
     obj({ batchId: int('The batch id from preview_bulk_edit') }, ['batchId']), (a, ctx) => ctx.call('POST', `/api/bulk/${enc(a.batchId)}/apply`, {}), { destructive: true }),
   write('undo_bulk_edit', 'Undo applied edits', 'Put back the titles, descriptions and tags that an applied batch replaced.',
     obj({ batchId: int('The batch id') }, ['batchId']), (a, ctx) => ctx.call('POST', `/api/bulk/${enc(a.batchId)}/undo`, {}), { idempotent: true }),
+  write('preview_translations', 'Preview a translated title and description', 'Prepare a translated title and description (a YouTube localization) for one or more of the user\'s videos and return a preview with a batch id. You write the translation; TubeDesk does not translate. Nothing changes on YouTube until apply_bulk_edit with that batch id, and undo_bulk_edit takes the translation off again. The same text goes on every video listed, so pass one video unless they share a title.',
+    obj({ channelId: CHANNEL, videoId: str('The video to translate'), videoIds: { type: 'array', items: { type: 'string' }, description: 'Or several videos that get the same translated text' }, lang: str('Language code of the translation, for example es, pt-BR, hi'), title: str('The translated title (up to 100 characters)'), description: str('The translated description'), defaultLanguage: str('Only if the video has no language set: the language the video itself is in (default en)') }, ['lang', 'title']),
+    async (a, ctx) => {
+      const videoIds = [...new Set([a.videoId, ...(a.videoIds || [])].filter(Boolean).map(String))];
+      if (!videoIds.length) throw new Error('preview_translations needs "videoId" or "videoIds".');
+      return ctx.call('POST', '/api/bulk/preview', { channelId: await ownedChannel(ctx, a.channelId), videoIds, ops: [{ field: 'localizations', action: 'set', lang: a.lang, title: a.title, description: a.description || '', defaultLanguage: a.defaultLanguage }] });
+    }),
+  read('list_title_tests', 'A/B tests and their results', 'The title and thumbnail A/B tests on the user\'s channel: which variant is showing now, each variant\'s views per day, and the winner once there is one.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('GET', `/api/tests${q({ channelId: await ownedChannel(ctx, a.channelId) })}`)),
+  write('start_title_test', 'Start a title A/B test', 'Test one or two new titles against a video\'s current title. TubeDesk shows one title a day, reads each day\'s views from YouTube Analytics, then keeps the winner. Call it first without confirm to get the plan, show the plan to the user, and call again with confirm: true only after they say yes. The title on YouTube changes once a day while the test runs; stop_title_test puts the original back.',
+    obj({ videoId: str('YouTube video id'), titles: { type: 'array', items: { type: 'string' }, description: 'One or two new titles (variants B and C). Variant A is the current title.' }, minViews: int('Views each title needs before a winner is named (default 100)', { minimum: 10 }), confirm: { type: 'boolean', description: 'true only after the user agreed to the plan' }, channelId: CHANNEL }, ['videoId', 'titles']),
+    async (a, ctx) => ctx.call('POST', '/api/tests', { channelId: await ownedChannel(ctx, a.channelId), videoId: a.videoId, titles: a.titles, minViews: a.minViews, confirm: a.confirm === true }), { destructive: true }),
+  write('stop_title_test', 'Stop an A/B test and restore the original', 'Stop a test and put the original title (or thumbnail) back on YouTube. Also undoes a finished test whose winner was kept.',
+    obj({ testId: int('The test id from list_title_tests') }, ['testId']), (a, ctx) => ctx.call('POST', `/api/tests/${enc(a.testId)}/stop`, {}), { idempotent: true }),
   write('reply_to_comment', 'Reply to a comment', 'Post a public reply on YouTube as the user\'s channel. Only call this after the user has approved the exact text.',
     obj({ parentId: str('The comment thread id'), text: str('The reply'), channelId: CHANNEL }, ['parentId', 'text']),
     async (a, ctx) => ctx.call('POST', '/api/comments/reply', { channelId: await ownedChannel(ctx, a.channelId), parentId: a.parentId, text: a.text })),

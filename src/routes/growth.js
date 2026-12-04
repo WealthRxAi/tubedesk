@@ -43,7 +43,7 @@ growth.post('/ranks/check', w(async (req, res) => res.json({ results: await rese
 growth.get('/competitor-audience/:channelId', w(async (req, res) => res.json(await research.competitorAudience(req.params.channelId))));
 
 // ---------- bulk edits ----------
-growth.post('/bulk/preview', (req, res) => res.json(wf.bulkPreview(req.body || {})));
+growth.post('/bulk/preview', w(async (req, res) => res.json(await wf.bulkPreview(req.body || {}))));
 growth.post('/bulk/:id/apply', w(async (req, res) => res.json(await wf.bulkApply(Number(req.params.id)))));
 growth.post('/bulk/:id/undo', w(async (req, res) => res.json(await wf.bulkUndo(Number(req.params.id)))));
 growth.get('/bulk', (req, res) => res.json({ batches: wf.bulkBatches(req.query.channelId, num(req.query.limit, 20)) }));

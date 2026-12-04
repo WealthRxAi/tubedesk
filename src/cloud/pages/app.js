@@ -136,7 +136,13 @@ function fixEditor(video, key, onChanged) {
         );
       } catch (e) { fill(out, problem(e)); }
     }));
-    fill(box, h('label', {}, h('div', { class: 'count' }, spec.hint), field), count, h('div', { class: 'acts' }, previewBtn), out);
+    // chapters can be suggested from the transcript of the uploaded video file (no AI); the lines land in the box to edit
+    const suggest = key === 'no chapters' ? h('button', { class: 'button small quiet', type: 'button' }, 'Suggest chapters') : null;
+    suggest?.addEventListener('click', busy(suggest, async () => {
+      try { const c = await api(`/api/videos/${enc(video.id)}/chapters/suggest`, { method: 'POST', body: {} }); field.value = `${field.value.replace(/\s+$/, '')}${field.value.trim() ? '\n\n' : ''}${c.text}\n`; tick(); fill(out, notice(`${c.chapters.length} chapters added at the end of the description. ${c.note}`)); }
+      catch (e) { fill(out, e.status === 404 ? notice(e.message, 'warn', h('a', { class: 'button small quiet', href: `#/shorts?video=${enc(video.id)}` }, 'Upload the video file')) : problem(e)); }
+    }));
+    fill(box, h('label', {}, h('div', { class: 'count' }, spec.hint), field), count, h('div', { class: 'acts' }, previewBtn, suggest), out);
   })();
   return box;
 }
@@ -177,6 +183,7 @@ async function showGrowth() {
     h('h2', {}, 'What to fix first'),
     (home.fixes || []).length ? h('p', { class: 'sub' }, 'These hold back the most videos. Each change is shown to you before it reaches YouTube, and can be undone.') : null,
     (home.fixes || []).length ? fixList : notice('No common problems found in your titles, descriptions or tags.', 'good'),
+    h('p', { class: 'sub', style: 'margin-top:18px' }, h('a', { href: '#/charts' }, 'See your growth as charts')),
     score?.sample ? h('p', { class: 'sub', style: 'margin-top:18px' }, `Based on ${score.sample.videos} of your videos. Scores are TubeDesk's own checklist, not a prediction from YouTube.`) : null,
   ));
 }

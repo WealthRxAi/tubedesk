@@ -18,7 +18,7 @@ function vid(chId, i) {
   return { id, channelId: chId, title: titles[i % titles.length] + (i >= titles.length ? ` (part ${Math.floor(i / titles.length) + 1})` : ''), short, views, likes: Math.round(views * 0.04), comments: Math.round(views * 0.004), pub, duration: short ? 'PT48S' : `PT${8 + (i % 6)}M${12 + i}S` };
 }
 function videoResource(v) {
-  return { id: v.id, snippet: { publishedAt: v.pub, channelId: v.channelId, channelTitle: CH[v.channelId].title, title: TITLE_OVERRIDES[v.id] || v.title, description: SNIPPET_OVERRIDES[v.id]?.description ?? `About ${v.title}.\n\n0:00 Intro\n1:10 The rule\n4:00 Example\n\nhttps://example.org/source`, tags: SNIPPET_OVERRIDES[v.id]?.tags ?? ['medicaid', 'aging parents', 'caregiving'], categoryId: '27', defaultLanguage: 'en', liveBroadcastContent: 'none', thumbnails: { high: { url: `${THUMB_BASE}/vi/${v.id}/hqdefault.jpg` }, maxres: { url: `${THUMB_BASE}/vi/${v.id}/maxresdefault.jpg` } } }, statistics: { viewCount: String(v.views), likeCount: String(v.likes), commentCount: String(v.comments) }, contentDetails: { duration: v.duration }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false } };
+  return { id: v.id, snippet: { publishedAt: v.pub, channelId: v.channelId, channelTitle: CH[v.channelId].title, title: TITLE_OVERRIDES[v.id] || v.title, description: SNIPPET_OVERRIDES[v.id]?.description ?? `About ${v.title}.\n\n0:00 Intro\n1:10 The rule\n4:00 Example\n\nhttps://example.org/source`, tags: SNIPPET_OVERRIDES[v.id]?.tags ?? ['medicaid', 'aging parents', 'caregiving'], categoryId: '27', defaultLanguage: NO_LANGUAGE.has(v.id) ? undefined : (SNIPPET_OVERRIDES[v.id]?.defaultLanguage || 'en'), liveBroadcastContent: 'none', thumbnails: { high: { url: `${THUMB_BASE}/vi/${v.id}/hqdefault.jpg` }, maxres: { url: `${THUMB_BASE}/vi/${v.id}/maxresdefault.jpg` } } }, statistics: { viewCount: String(v.views), likeCount: String(v.likes), commentCount: String(v.comments) }, contentDetails: { duration: v.duration }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false }, ...(LOCALIZATIONS[v.id] ? { localizations: LOCALIZATIONS[v.id] } : {}) };
 }
 function channelResource(c) {
   return { id: c.id, snippet: { title: c.title, customUrl: c.handle, description: `${c.title} — money and legal help for families caring for aging parents.`, country: c.country, publishedAt: '2025-06-01T00:00:00Z', thumbnails: { high: { url: `https://yt3.ggpht.com/${c.id}=s240` } } }, statistics: { subscriberCount: String(c.subs), viewCount: String(c.views), videoCount: String(c.videos) }, contentDetails: { relatedPlaylists: { uploads: 'UU' + c.id.slice(2) } }, brandingSettings: { channel: { country: c.country } } };
@@ -30,6 +30,11 @@ export const UPLOADED = { n: 0 };
 // Title changes made through videos.update persist, like on YouTube (tests can also set them to simulate the owner).
 export const SNIPPET_OVERRIDES = {};
 export const TITLE_OVERRIDES = {};
+// Translations set through videos.update (part=localizations), and videos that have no language set yet.
+export const LOCALIZATIONS = {};
+export const NO_LANGUAGE = new Set();
+// Per-video daily views for Analytics queries filtered to one video: tests set videoDay(videoId, day) → views.
+export const ANALYTICS = { videoDay: null };
 const ptDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 // Instagram reels: older ones form the baseline; tests add a fresh one to trigger a breakout.
 export const IG = { media: [{ id: 'IGR0000', caption: 'Reel 0: the form that saves $40K', ageH: 20, views: 1900 },
@@ -182,6 +187,7 @@ export function startMock(port = 0) {
       const start = new Date(q.startDate), end = new Date(q.endDate);
       const mk = (vals) => metrics.map((m, i) => vals[m] ?? (100 + i * 10));
       if (!dims.length) rows.push(mk({ views: 52000, estimatedMinutesWatched: 210000, averageViewDuration: 242, averageViewPercentage: 41.2, subscribersGained: 410, subscribersLost: 35, likes: 2100, comments: 240, shares: 90 }));
+      else if (dims[0] === 'day' && ANALYTICS.videoDay && /^video==/.test(q.filters || '')) for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) { const day = d.toISOString().slice(0, 10); rows.push([day, ...mk({ views: ANALYTICS.videoDay(q.filters.slice(7), day) })]); }
       else if (dims[0] === 'day') for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) rows.push([d.toISOString().slice(0, 10), ...mk({ views: 1500 + (d.getUTCDate() * 37) % 900, estimatedMinutesWatched: 6000, subscribersGained: 14, subscribersLost: 1, estimatedRevenue: 4.2, estimatedAdRevenue: 4, cpm: 12, playbackBasedCpm: 8, monetizedPlaybacks: 900 })]);
       else if (dims[0] === 'video') for (let i = 0; i < 10; i++) { const v = vid('UCowner00000000000000001', i); rows.push([v.id, ...mk({ views: v.views, estimatedMinutesWatched: v.views * 4, averageViewDuration: 240, averageViewPercentage: 40, likes: v.likes, comments: v.comments, subscribersGained: 20 - i, subscribersLost: 2 })]); }
       else if (dims[0] === 'elapsedVideoTimeRatio') for (let i = 0; i <= 100; i += 2) rows.push([i / 100, ...mk({ audienceWatchRatio: Math.max(0.05, 1 - i / 130 - (i === 10 ? 0.08 : 0)), relativeRetentionPerformance: 0.5 })]);
@@ -207,7 +213,11 @@ export function startMock(port = 0) {
       return json({ items, nextPageToken: (page + 1) * 50 < n ? String(page + 1) : undefined });
     }
     if (u.pathname.endsWith('/videos')) {
-      if (req.method === 'PUT') { let b = ''; req.on('data', d => b += d); return req.on('end', () => { const j = JSON.parse(b); calls.at(-1).body = j; if (j.snippet?.title) TITLE_OVERRIDES[j.id] = j.snippet.title; if (j.snippet) SNIPPET_OVERRIDES[j.id] = { description: j.snippet.description, tags: j.snippet.tags }; if (j.status && UPLOADED[j.id]) UPLOADED[j.id] = { ...j.status, uploadStatus: 'processed' }; json(j); }); }
+      if (req.method === 'PUT') { let b = ''; req.on('data', d => b += d); return req.on('end', () => { const j = JSON.parse(b); calls.at(-1).body = j;
+        if (j.localizations && NO_LANGUAGE.has(j.id) && !j.snippet?.defaultLanguage) return json({ error: { message: 'The request is trying to add localized video metadata without specifying the default language of the video metadata.', errors: [{ reason: 'defaultLanguageNotSet' }] } }, 400);
+        if (j.snippet?.defaultLanguage) NO_LANGUAGE.delete(j.id);
+        if (j.localizations) LOCALIZATIONS[j.id] = j.localizations;
+        if (j.snippet?.title) TITLE_OVERRIDES[j.id] = j.snippet.title; if (j.snippet) SNIPPET_OVERRIDES[j.id] = { description: j.snippet.description, tags: j.snippet.tags, defaultLanguage: j.snippet.defaultLanguage }; if (j.status && UPLOADED[j.id]) UPLOADED[j.id] = { ...j.status, uploadStatus: 'processed' }; json(j); }); }
       if (q.id && UPLOADED[q.id]) return json({ items: [{ id: q.id, status: UPLOADED[q.id] }] });
       if (q.chart) { const items = []; for (let i = 0; i < 20; i++) items.push(videoResource(vid('UCcomp000000000000000002', i))); return json({ items }); }
       const ids = q.id.split(','); const items = [];

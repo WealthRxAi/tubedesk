@@ -40,10 +40,12 @@ import { setup } from './setup.js';
 import { readFileSync } from 'node:fs';
 const PKG_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 import { growth } from './growth.js';
+import { featuresB } from './features-b.js';
 import * as accounts from '../services/accounts.js';
 
 export const api = Router();
 api.use(setup); // setup checklist, validated settings, tools/OpenAPI, remote access — and the guard for remote callers
+api.use(featuresB); // A/B tests, chapter suggestions
 api.use(growth); // outlier index, formulas, thumbnails, ranks, bulk edits, make-a-video, more platforms, phone
 const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const SECRET_KEYS = ['yt_api_key', 'google_client_secret', 'anthropic_api_key', 'ig_access_token', 'notify_webhook_url', 'notify_ntfy_topic', 'tt_client_secret', 'tt_access_token', 'tt_refresh_token', 'elevenlabs_api_key', 'heygen_api_key', 'higgsfield_api_key', 'higgsfield_api_secret'];

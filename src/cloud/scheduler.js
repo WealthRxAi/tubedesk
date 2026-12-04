@@ -49,6 +49,12 @@ export const JOBS = {
     const { processQueue } = await import('../services/clips.js');
     return forEachAccount('publish', a => (effectivePlan(a).rank > 0 ? processQueue() : null), { quiet: true });
   },
+  // A/B tests: each running test moves on by at most one step (one switch a day). Safe to run every hour, and
+  // { now } lets a test drive the clock. An account whose plan ended gets its originals put back.
+  abtests: async ({ now = Date.now() } = {}) => {
+    const { tick } = await import('../services/abtests.js');
+    return forEachAccount('abtests', a => tick({ now, paid: effectivePlan(a).rank > 0 }), { quiet: true });
+  },
   // the privacy policy's retention rules
   retention: async () => { const r = await forEachAccount('retention', () => enforce()); control.pruneSessions(); control.pruneOauth(); return r; },
 };
@@ -56,7 +62,7 @@ export const JOBS = {
 const tasks = [];
 export function startCloudScheduler() {
   const plan = [['snapshot', process.env.TUBEDESK_SNAPSHOT_CRON || '15 9 * * *'], ['retention', process.env.TUBEDESK_RETENTION_CRON || '45 8 * * *'],
-    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
+    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'], ['abtests', process.env.TUBEDESK_ABTESTS_CRON || '7 * * * *'],
     ...(hostedPublishOn() ? [['publish', '*/5 * * * *']] : [])];
   for (const [name, expr] of plan) {
     let running = false;

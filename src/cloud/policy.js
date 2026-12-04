@@ -10,7 +10,7 @@ const ALLOW = [
   '/titles', '/formulas', '/competitors', '/competitor-audience', '/alerts', '/packaging', '/comments', '/coach', '/transcript',
   '/production', '/safety-checklist', '/boards', '/blueprints', '/saved', '/calc', '/scores', '/radar', '/reach', '/autopilot',
   '/ideas', '/slots', '/portfolio', '/index', '/ranks', '/bulk', '/ext', '/export/audit', '/publish-queue', '/shorts', '/notify/config',
-  '/thumbnails/similar', '/media/thumbnails', '/transcripts',
+  '/thumbnails/similar', '/media/thumbnails', '/transcripts', '/tests',
 ];
 // Exceptions inside the allowed prefixes: [method or '*', pattern].
 const DENY = [
