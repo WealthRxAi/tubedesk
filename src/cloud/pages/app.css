@@ -224,3 +224,10 @@ ul.facts { color: var(--muted); padding-left: 20px; margin: 0 0 14px; max-width:
 .thumb.pickable { display: grid; gap: 6px; font-weight: 500; cursor: pointer; }
 .tests .rows .acts { display: flex; margin-top: 10px; } .tests .rows .meta { margin-top: 8px; }
 .diff .pre { white-space: pre-wrap; font-weight: 400; margin-top: 4px; overflow-wrap: anywhere; } .diff ins strong, .diff del strong { display: block; }
+/* service status (the owner's screen) */
+.admin .card .figure { font: 800 30px/1.1 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.admin .gap { margin-top: 28px; }
+.runs { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1.5px solid var(--line); }
+.runs li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 11px 0; border-bottom: 1.5px solid var(--line); }
+.runs .what { font-weight: 600; flex: 1 1 180px; }
+.runs .when { color: var(--muted); font-size: 16px; flex: 0 1 auto; }

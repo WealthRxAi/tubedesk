@@ -662,6 +662,7 @@ api.post('/ext/save', w(async (req, res) => {
 
 // ---------- error handler ----------
 api.use((err, req, res, next) => {
+  if (req.onApiError?.(err, res)) return; // hosted: a route may answer from stored data when YouTube is unavailable
   const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
   if (status >= 500) console.error('[api]', req.method, req.path, err);
   // the hosted service never sends internal error text (it can carry paths and program output) to a customer

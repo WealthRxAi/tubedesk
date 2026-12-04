@@ -29,6 +29,9 @@ function channelResource(c) {
 export const calls = [];
 // Video ids YouTube no longer returns (deleted or made private), for tests of data that must be removed.
 export const GONE = new Set();
+// Outage switch: tests set FAULT.when = (pathname, query) => true to make matching requests fail with FAULT.status.
+export const FAULT = { when: null, status: 503, hits: 0, slow: null, delayMs: 0 };
+// FAULT.slow = (pathname, query) => true with FAULT.delayMs makes matching requests answer late (still correctly).
 // Videos uploaded through the mock (resumable upload) and their current status, so tests can check unscheduling.
 export const UPLOADED = { n: 0 };
 // Reporting API state: tests can change how many daily reports exist and the CTR each video gets.
@@ -56,8 +59,10 @@ export function startMock(port = 0) {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     const q = Object.fromEntries(u.searchParams);
+    if (FAULT.delayMs && !req.delayed && FAULT.slow?.(u.pathname, q)) { req.delayed = true; return void setTimeout(() => server.emit('request', req, res), FAULT.delayMs); }
     calls.push({ path: u.pathname, q, method: req.method, auth: req.headers.authorization || null });
     const json = (o, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (FAULT.when?.(u.pathname, q)) { FAULT.hits++; return json({ error: { code: FAULT.status, message: 'Backend Error', errors: [{ reason: 'backendError' }] } }, FAULT.status); }
     // --- ElevenLabs (voiceover) ---
     if (u.pathname.startsWith('/el/')) {
       const p = u.pathname.slice(4);

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'; import http from 'node:http'; import
 import { startMock } from './mock-youtube.js';
 const YT='https://www.googleapis.com/auth/youtube.force-ssl', YTA='https://www.googleapis.com/auth/yt-analytics.readonly';
 // bob manages the same YouTube channel as alice (two Google accounts, one channel), for tests of who may connect it
-const USERS={ alice:{sub:'g-alice',email:'alice@example.com',name:'Alice Baker',channel:'UCowner00000000000000001'}, bob:{sub:'g-bob',email:'bob@example.com',name:'Bob Carter',channel:'UCowner00000000000000001'} };
+const USERS={ alice:{sub:'g-alice',email:'alice@example.com',name:'Alice Baker',channel:'UCowner00000000000000001'}, bob:{sub:'g-bob',email:'bob@example.com',name:'Bob Carter',channel:'UCowner00000000000000001'}, carol:{sub:'g-carol',email:'carol@example.com',name:'Carol Stone',channel:'UCboo0000000000000000004'} };
 /** Sign a test user in through the mock Google. Returns { cookie, location (where the app sent them), call }. */
 export async function signIn(base, name, cookie='') {
   const take=r=>{for(const c of r.headers.getSetCookie()){const kv=c.split('; ')[0]; const n=kv.split('=')[0]; cookie=cookie.split('; ').filter(x=>x&&!x.startsWith(n+'=')).concat(c.includes('Max-Age=0')?[]:[kv]).join('; ');}};

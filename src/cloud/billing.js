@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import express, { Router } from 'express';
 import { getSetting } from '../db.js';
+import { fetchRetry } from '../lib/http.js';
 import * as control from './control.js';
 import { PLANS, GRACE_DAYS, limitsOf, effectivePlan, launchFree, LAUNCH_NOTE } from './plans.js';
 import { track } from './events.js';
@@ -34,11 +35,13 @@ function encode(obj, prefix = '', out = new URLSearchParams()) {
   return out;
 }
 async function stripe(path, body, { idempotencyKey } = {}) {
-  const res = await fetch(`${API()}/v1/${path}`, {
+  // Repeated (up to 3 more times, backing off) on network failures and 5xx answers, and only when the call carries an
+  // Idempotency-Key: Stripe then guarantees the repeat cannot create a second session or charge. Never on a 4xx.
+  const res = await fetchRetry(`${API()}/v1/${path}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env('TUBEDESK_STRIPE_SECRET_KEY')}`, 'Content-Type': 'application/x-www-form-urlencoded', ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
-    body: encode(body), signal: AbortSignal.timeout(20_000),
-  });
+    body: encode(body).toString(),
+  }, { retries: 3, timeoutMs: 20_000, idempotent: !!idempotencyKey, serverErrorsOnly: true }).catch(e => { console.error('[stripe]', path, 'unreachable:', e?.cause?.code || e?.name); throw Object.assign(new Error('The payment service could not be reached. Try again in a moment.'), { status: 502 }); });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) { console.error('[stripe]', path, res.status, json?.error?.message); throw Object.assign(new Error('The payment service could not be reached. Try again in a moment.'), { status: 502 }); }
   return json;
@@ -65,7 +68,7 @@ export async function createCheckout(account, { plan, interval = 'month', quanti
 /** Stripe's own page for changing card, plan or cancelling. */
 export async function createPortal(account) {
   if (!account.stripe_customer_id) throw Object.assign(new Error('This account has no paid plan to manage.'), { status: 400 });
-  const s = await stripe('billing_portal/sessions', { customer: account.stripe_customer_id, return_url: `${publicUrl()}/` });
+  const s = await stripe('billing_portal/sessions', { customer: account.stripe_customer_id, return_url: `${publicUrl()}/` }, { idempotencyKey: `portal_${account.id}_${Math.floor(Date.now() / 60_000)}` });
   return { url: s.url };
 }
 

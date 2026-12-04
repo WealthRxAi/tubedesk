@@ -1,7 +1,7 @@
 // Scheduled work in the hosted service. Each job walks the accounts one at a time and runs inside that account, so
 // a failure in one account never stops the others and no job can touch two accounts at once.
 import cron from 'node-cron';
-import { runAs } from '../db.js';
+import { runAs, db } from '../db.js';
 import * as control from './control.js';
 import { enforce } from './retention.js';
 import { limitsOf, effectivePlan, hostedPublishOn } from './plans.js';
@@ -28,7 +28,35 @@ export const JOBS = {
   // readable until the 30-day rule removes their stored data.
   snapshot: async () => {
     const { runDailySnapshot } = await import('../jobs/scheduler.js');
-    return forEachAccount('snapshot', a => runDailySnapshot({ log: () => {}, only: new Set(includedChannels(a)) }));
+    const { noteRefresh } = await import('./ops.js');
+    return forEachAccount('snapshot', async a => {
+      const started = Date.now(), only = new Set(includedChannels(a));
+      let failure = null;
+      const summary = await runDailySnapshot({ log: () => {}, only }).catch(e => { failure = e; return null; });
+      // a channel the run could not refresh keeps answering from stored data, marked with the date it is from
+      for (const id of only) {
+        const at = db.prepare('SELECT MAX(fetched_at) AS at FROM videos WHERE channel_id = ?').get(id)?.at;
+        const fresh = at && Date.parse(at.replace(' ', 'T') + 'Z') >= started - 1000;
+        if (fresh) noteRefresh(id, null);
+        else if (failure || summary?.errors?.length) noteRefresh(id, failure || { name: 'YouTubeError', status: 503, reason: /allowance|quota/i.test(summary.errors.join(' ')) ? 'quotaGuard' : 'unavailable' });
+      }
+      if (failure) throw failure;
+      return summary;
+    });
+  },
+  // Every night: an encrypted copy of the control database and every account's database (backup.js).
+  backup: async () => {
+    const { backupsOff } = await import('./config.js');
+    const out = { accounts: 0, failed: 0, errors: [] };
+    if (backupsOff()) return out;
+    const finish = control.recordRun('backup');
+    try {
+      const r = await (await import('./backup.js')).runBackup();
+      out.accounts = r.accounts; out.file = r.file; out.uploaded = r.uploaded;
+      if (r.remoteError) { out.failed = 1; out.errors.push(`off-site copy: ${r.remoteError}`); }
+    } catch (e) { out.failed = 1; out.errors.push(e.message); console.error('[backup]', e.message); }
+    finish({ accounts: out.accounts, failed: out.failed, note: out.errors.join(' | ') });
+    return out;
   },
   // New uploads on paid plans are watched through their first days (a few YouTube units each pass, from the account's own budget).
   watch: async () => {
@@ -89,6 +117,7 @@ export const JOBS = {
 const tasks = [];
 export function startCloudScheduler() {
   const plan = [['snapshot', process.env.TUBEDESK_SNAPSHOT_CRON || '15 9 * * *'], ['retention', process.env.TUBEDESK_RETENTION_CRON || '45 8 * * *'],
+    ['backup', process.env.TUBEDESK_BACKUP_CRON || '20 7 * * *'],
     ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['research', process.env.TUBEDESK_RESEARCH_CRON || '20 11 * * *'], ['emails', process.env.TUBEDESK_EMAILS_CRON || '5 15 * * *'], ['abtests', process.env.TUBEDESK_ABTESTS_CRON || '7 * * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
     ...(hostedPublishOn() ? [['publish', '*/5 * * * *']] : [])];
   for (const [name, expr] of plan) {
