@@ -79,6 +79,7 @@ async function showNext() {
     signals.length
       ? h('ul', { class: 'rows' }, signals.slice(0, 12).map(s => h('li', {}, h('div', { class: 'meta' }, s.type || 'Signal'), String(s.text))))
       : h('p', { class: 'sub' }, 'Nothing yet. Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
+    h('p', {}, h('a', { href: '#/changes-seen' }, 'See what your competitors changed on their videos')),
     slots.length ? h('div', {}, h('h2', {}, 'Good times to publish'), h('ul', { class: 'rows' }, slots.map(s => h('li', {}, s.local)))) : null,
     h('div', { class: 'notice' }, 'Want finished video ideas, not just material? Connect TubeDesk to ChatGPT or Claude and ask "what should I make next?".', h('div', { class: 'acts' }, h('a', { class: 'button small quiet', href: '#/apps' }, 'Connect your AI'))),
   ));
