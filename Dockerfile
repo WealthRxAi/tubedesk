@@ -73,6 +73,7 @@ ENV NODE_ENV=production \
     TUBEDESK_CLOUD=1 \
     TUBEDESK_DATA_DIR=/data \
     TUBEDESK_MEDIA=1 \
+    TUBEDESK_TRUST_PROXY=1 \
     TUBEDESK_WHISPER_PATH=/usr/local/bin/whisper-cli \
     TUBEDESK_WHISPER_MODEL=/opt/whisper/models/ggml-${WHISPER_MODEL}.bin \
     PORT=8080

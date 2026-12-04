@@ -1,5 +1,6 @@
 // Is the service well, and what is it doing: the checks behind GET /healthz and the numbers on the owner's status
 // screen. /healthz says only which checks fail, by name: no paths, no settings, no messages from the system.
+import { funnel } from './events.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, ACCOUNTS_DIR, getSetting, setSetting, db as accountDb } from '../db.js';
@@ -100,6 +101,7 @@ export function adminStatus() {
     disk: { ...disk, freePercent: Math.round(disk.freeShare * 1000) / 10, ...dataSizes(), backupsBytes: backups.reduce((n, b) => n + b.bytes, 0) },
     backups: { on: !backupsOff() && !!(process.env.TUBEDESK_BACKUP_KEY || '').trim(), offsite: !!s3Config(), kept: backups.length, lastAt: backups[0]?.at || null, lastBytes: backups[0]?.bytes || null },
     jobs: runs,
+    funnel: funnel({}), // sign-up to first report to paid, last 30 days, from TubeDesk's own event counts
   };
 }
 
