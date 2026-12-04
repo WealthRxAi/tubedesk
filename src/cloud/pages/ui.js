@@ -43,7 +43,10 @@ export function notice(text, kind = '', ...acts) {
 /** Show an error where the person is looking. A plan limit becomes an invitation, not a dead end. */
 export function problem(e) {
   if (e.status === 402) return notice(e.message.replace(/\s*Upgrade at https?:\S+/, '').replace(/:\s*https?:\S+$/, '.'), 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans'));
-  return notice(e.message, e.status === 429 ? 'warn' : 'bad');
+  const again = h('button', { class: 'button small quiet', type: 'button' }, 'Try again');
+  again.addEventListener('click', () => window.dispatchEvent(new HashChangeEvent('hashchange')));
+  const report = h('a', { class: 'link', href: `mailto:support@gettubedesk.com?subject=${encodeURIComponent('Problem in TubeDesk')}&body=${encodeURIComponent(`What happened: ${e.message}\nScreen: ${location.hash || '#/'}\nTime: ${new Date().toISOString()}\n\nWhat I was doing:\n`)}` }, 'Report this problem');
+  return e.status === 0 || e.status >= 500 ? notice(e.message, 'bad', again, report) : notice(e.message, e.status === 429 ? 'warn' : 'bad');
 }
 export function busy(button, fn) {
   return async ev => {

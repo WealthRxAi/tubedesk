@@ -22,6 +22,17 @@ Tools that read never change anything. Tools that change something on YouTube (a
 Speak plainly to the user: say what you found and what you suggest, not which tools you called. Search volumes are estimates; say so. If a tool says the daily YouTube allowance is used up, tell the user fresh data returns after midnight Pacific and carry on with what is already loaded.`;
 
 /** One JSON-RPC message → its response (null for notifications). */
+/** An error an AI app can act on: what happened and what the user can do, never internal text. */
+function plainError(e) {
+  const m = String(e?.message || '');
+  if (/fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|timed out|aborted/i.test(m)) return 'YouTube did not answer. Nothing was changed. Do not retry more than once; tell the user to try again in a few minutes.';
+  if (e?.status === 402) return m.replace(/\s*Upgrade at https?:\S+/, '').replace(/:\s*https?:\S+$/, '.') + ' Tell the user; do not retry.';
+  if (/No source file|captions not allowed|Upload the original video file/i.test(m)) return `This video has no source file in TubeDesk. Ask the user to upload the original video file on the Shorts page of the TubeDesk website, then try again.`;
+  if (/^not found$/i.test(m) || /No such batch/i.test(m)) return 'TubeDesk has no such item in this account. Check the id: list the videos or make a new preview first.';
+  if (e?.status >= 500 || !e?.status && !(e instanceof Error && e.constructor === Error)) return 'TubeDesk could not complete that because of a fault on its side. Do not retry more than once; tell the user to try again later.';
+  return m;
+}
+
 export async function handleMessage(msg, { accountId, base }) {
   const { id, method, params } = msg || {};
   const note = id === undefined || id === null;
@@ -31,7 +42,7 @@ export async function handleMessage(msg, { accountId, base }) {
   try {
     if (method === 'initialize') {
       const protocolVersion = PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0];
-      return ok({ protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'tubedesk', title: 'TubeDesk', version: VERSION }, instructions: INSTRUCTIONS(base) });
+      return ok({ protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'tubedesk', title: 'TubeDesk', version: VERSION, websiteUrl: 'https://gettubedesk.com', icons: [{ src: `${base}/icon.png`, mimeType: 'image/png' }] }, instructions: INSTRUCTIONS(base) });
     }
     if (method.startsWith('notifications/') || method === 'initialized') return null;
     if (method === 'ping') return ok({});
@@ -42,7 +53,7 @@ export async function handleMessage(msg, { accountId, base }) {
         return ok({ content: [{ type: 'text', text: JSON.stringify(out ?? null, null, 2) }], isError: false });
       } catch (e) {
         // tool errors go back as results the AI can read and act on, never as stack traces
-        return ok({ content: [{ type: 'text', text: `Error: ${e?.status >= 500 ? 'TubeDesk could not complete that. Try again shortly.' : e.message}` }], isError: true });
+        return ok({ content: [{ type: 'text', text: `Error: ${plainError(e)}` }], isError: true });
       }
     }
     if (method === 'resources/list') return ok({ resources: [] });
@@ -63,12 +74,13 @@ function consentPage({ client, account, channels, request, token }) {
   const host = new URL(request.redirect_uri).host;
   const list = channels.length ? channels.map(c => `<li>${esc(c.title || c.id)}</li>`).join('') : '<li>No channel connected yet</li>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connect ${esc(client.name)} to TubeDesk</title><link rel="stylesheet" href="/app.css"></head><body><main>
+<title>Connect ${esc(client.name)} to TubeDesk</title><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/app.css"></head><body><main class="signin">
 <div class="brand">TubeDesk</div>
-<h1>Connect ${esc(client.name)} to your TubeDesk account?</h1>
-<p>Signed in as <strong>${esc(account.email || account.name || 'your account')}</strong>. You will be sent back to <strong>${esc(host)}</strong>.</p>
+<h1>Let the app at ${esc(host)} use your TubeDesk account?</h1>
+<p>It calls itself <strong>${esc(client.name)}</strong>. Only continue if you started this from that app yourself. Signed in as <strong>${esc(account.email || account.name || 'your account')}</strong>.</p>
 <p>It will be able to:</p>
-<ul><li>Read your channel's videos, analytics, comments and competitors</li><li>Research keywords and video ideas</li><li>Change titles, descriptions and tags, and reply to comments, when you ask it to</li></ul>
+<ul><li>Read your channel's videos, analytics, comments and the competitors you track</li><li>Research keywords, channels and video ideas</li><li>Change titles, descriptions, tags and thumbnails, run title tests and reply to comments, when you ask it to</li><li>Cut Shorts from videos you uploaded, and change what TubeDesk tracks for you</li></ul>
+<p class="note">What the app reads from TubeDesk is then handled under that app's own terms and privacy policy. TubeDesk's are here: <a href="https://gettubedesk.com/privacy.html">Privacy Policy</a>, <a href="https://gettubedesk.com/terms.html">Terms</a>. You can disconnect the app at any time in TubeDesk under More, Use it in ChatGPT or Claude.</p>
 <p>Channels in this account:</p><ul>${list}</ul>
 <p>It cannot see your Google password or your YouTube earnings, and you can disconnect it at any time from TubeDesk.</p>
 <form method="post" action="/oauth/authorize" class="row">
@@ -98,7 +110,7 @@ export function connectorPublicRoutes({ limiter }) {
   r.use(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server', '/oauth/register', '/oauth/token', '/oauth/revoke', '/mcp'], cors);
   r.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'], resourceMeta);
   r.get('/.well-known/oauth-authorization-server', (req, res) => res.json({
-    issuer: base(), authorization_endpoint: `${base()}/oauth/authorize`, token_endpoint: `${base()}/oauth/token`, registration_endpoint: `${base()}/oauth/register`,
+    issuer: base(), service_documentation: 'https://gettubedesk.com/help.html', op_policy_uri: 'https://gettubedesk.com/privacy.html', op_tos_uri: 'https://gettubedesk.com/terms.html', authorization_endpoint: `${base()}/oauth/authorize`, token_endpoint: `${base()}/oauth/token`, registration_endpoint: `${base()}/oauth/register`,
     revocation_endpoint: `${base()}/oauth/revoke`, response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none'], scopes_supported: ['tubedesk'],
   }));

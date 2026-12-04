@@ -10,15 +10,18 @@ function standing(home) {
   const weakest = { packaging: 'titles, descriptions and tags', consistency: 'how often you upload', hitRate: 'how many videos take off', engagement: 'likes and comments' }[s.weakest];
   return `Your channel scores ${s.score} out of 100: ${word}.${weakest ? ` The weakest part is ${weakest}.` : ''}`;
 }
+const signalsOf = home => { const x = home.ideaMaterial?.signals; return Array.isArray(x) ? x : Array.isArray(x?.signals) ? x.signals : []; };
+/** A publish time in the creator's own time zone, with the zone named. */
+const slotWhen = sl => { try { return new Date(sl.at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }); } catch { return sl.local || ''; } };
 function todayCards(home) {
   const cards = [];
   const fix = home.fixes?.[0];
   if (fix) cards.push(h('div', { class: 'card' }, h('span', { class: 'kind' }, 'Fix'), h('h3', {}, fix.problem), h('p', {}, `${fix.videosAffected} of ${fix.of} videos.`), h('a', { class: 'button small go', href: '#/growth' }, 'Fix it')));
-  const signals = Array.isArray(home.ideaMaterial?.signals) ? home.ideaMaterial.signals : [];
+  const signals = signalsOf(home);
   const q = signals.find(s => /question|ask/i.test(s.type || '')) || signals.find(s => /breakout/i.test(s.type || '')) || signals[0];
   if (q) cards.push(h('div', { class: 'card' }, h('span', { class: 'kind' }, /question|ask/i.test(q.type) ? 'Your viewers are asking' : 'Worth a look'), h('h3', {}, String(q.text).slice(0, 140)), h('a', { class: 'button small quiet go', href: '#/next' }, 'See idea material')));
   const slot = home.ideaMaterial?.bestTimesToPublish?.[0];
-  if (slot?.local) cards.push(h('div', { class: 'card' }, h('span', { class: 'kind' }, 'Your next good time to publish'), h('h3', {}, slot.local), h('p', {}, 'Based on when your own uploads did best.'), h('a', { class: 'button small quiet go', href: '#/next' }, 'More times')));
+  if (slot?.at) cards.push(h('div', { class: 'card' }, h('span', { class: 'kind' }, 'Your next good time to publish'), h('h3', {}, slotWhen(slot)), h('p', {}, 'Based on when your own uploads did best.'), h('a', { class: 'button small quiet go', href: '#/next' }, 'More times')));
   return cards.slice(0, 3);
 }
 async function showHome() {
@@ -36,6 +39,11 @@ async function showHome() {
     $('#standing').textContent = 'TubeDesk is reading your channel for the first time.';
     fill(view, notice('This takes about a minute. The page updates by itself.'));
     setTimeout(() => { if (location.hash.replace(/^#\/?/, '') === '') { state.home = null; route(); } }, 5000);
+    return;
+  }
+  if (home.noVideos) {
+    $('#standing').textContent = 'This channel has no public videos yet.';
+    fill(view, notice('There is nothing to grade until the first video is public. You can still research topics, look up other channels and connect your AI app.', '', h('a', { class: 'button small', href: '#/next' }, 'Research a topic')));
     return;
   }
   $('#standing').textContent = standing(home);
@@ -68,7 +76,7 @@ async function showNext() {
       );
     } catch (e) { fill(results, problem(e)); }
   }
-  const signals = Array.isArray(home.ideaMaterial?.signals) ? home.ideaMaterial.signals : [];
+  const signals = signalsOf(home);
   const slots = Array.isArray(home.ideaMaterial?.bestTimesToPublish) ? home.ideaMaterial.bestTimesToPublish : [];
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Research a topic'),
@@ -81,7 +89,7 @@ async function showNext() {
       ? h('ul', { class: 'rows' }, signals.slice(0, 12).map(s => h('li', {}, h('div', { class: 'meta' }, s.type || 'Signal'), String(s.text))))
       : h('p', { class: 'sub' }, 'Nothing yet. Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
     h('p', {}, h('a', { href: '#/changes-seen' }, 'See what your competitors changed on their videos')),
-    slots.length ? h('div', {}, h('h2', {}, 'Good times to publish'), h('ul', { class: 'rows' }, slots.map(s => h('li', {}, s.local)))) : null,
+    slots.length ? h('div', {}, h('h2', {}, 'Good times to publish'), h('ul', { class: 'rows' }, slots.map(s => h('li', {}, slotWhen(s))))) : null,
     h('div', { class: 'notice' }, 'Want finished video ideas, not just material? Connect TubeDesk to ChatGPT or Claude and ask "what should I make next?".', h('div', { class: 'acts' }, h('a', { class: 'button small quiet', href: '#/apps' }, 'Connect your AI'))),
   ));
 }
@@ -121,10 +129,11 @@ function fixEditor(video, key, onChanged) {
         const applyBtn = h('button', { class: 'button small', type: 'button' }, 'Change it on YouTube');
         applyBtn.addEventListener('click', busy(applyBtn, async () => {
           try {
-            await api(`/api/bulk/${enc(p.batchId)}/apply`, { method: 'POST', body: {} });
+            const done = await api(`/api/bulk/${enc(p.batchId)}/apply`, { method: 'POST', body: {} });
+            if (!done.applied) { out.querySelector('.notice.warn, .notice.bad')?.remove(); out.append(notice(done.summary || 'Nothing was changed on YouTube. Try again in a few minutes.', 'bad')); return; }
             const undo = h('button', { class: 'button small quiet', type: 'button' }, 'Undo');
             undo.addEventListener('click', busy(undo, async () => {
-              try { await api(`/api/bulk/${enc(p.batchId)}/undo`, { method: 'POST', body: {} }); fill(out, notice('Put back the way it was.', 'good')); onChanged?.(); }
+              try { const r = await api(`/api/bulk/${enc(p.batchId)}/undo`, { method: 'POST', body: {} }); fill(out, r.applied ? notice('Put back the way it was.', 'good') : notice(r.summary || 'YouTube did not answer, so the change is still there. Try Undo again in a few minutes.', 'bad', undo)); onChanged?.(); }
               catch (e) { fill(out, problem(e)); }
             }));
             fill(out, notice('Changed on YouTube.', 'good', undo));
@@ -132,7 +141,7 @@ function fixEditor(video, key, onChanged) {
           } catch (e) { out.querySelector('.notice.warn, .notice.bad')?.remove(); out.append(problem(e)); }
         }));
         fill(out, 
-          h('div', { class: 'diff' }, h('del', {}, show(item.before?.[spec.field]).slice(0, 600) || '(empty)'), h('ins', {}, show(item.after?.[spec.field]).slice(0, 600))),
+          h('div', { class: 'diff' }, h('span', { class: 'lab' }, 'On YouTube now'), h('del', {}, show(item.before?.[spec.field]).slice(0, 600) || '(empty)'), h('span', { class: 'lab' }, `After the change${show(item.after?.[spec.field]).length > 600 ? ' (shortened here)' : ''}`), h('ins', {}, show(item.after?.[spec.field]).slice(0, 600))),
           item.problems?.length ? notice(item.problems.join(' '), 'warn') : null,
           h('div', { class: 'acts' }, applyBtn, h('span', { class: 'count' }, 'Nothing changes until you press this. You can undo it afterwards.')),
         );
@@ -539,17 +548,18 @@ async function route() {
     // a screen kept in its own file: screens/<route>.js, default export draws it; `needsChannel = false` lets it open with no channel
     try { const mod = await import(`./screens/${name}.js`); fn = mod.default; open = mod.needsChannel === false; } catch { fn = null; }
   }
+  if (!fn && name !== '') fn = async () => { setTitle('Page not found'); $('#home').hidden = true; fill(view, notice('That page does not exist.', 'warn', h('a', { class: 'button small', href: '#/' }, 'Go to the start'))); };
   fn = fn || showHome;
   const mine = ++routing;
   $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false');
   $('#home').hidden = !(name === '' || TABS.includes(name)) || !state.me.channels.length && name !== '';
-  for (const b of document.querySelectorAll('.ask')) b.setAttribute('aria-selected', String(b.dataset.go === `#/${name}`));
+  for (const b of document.querySelectorAll('.ask')) { if (b.dataset.go === `#/${name}`) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   if (name !== '' && !state.me.channels.length && !open && !['plan', 'team', 'account', 'apps'].includes(name)) { location.hash = '#/'; return; }
   try {
     if (TABS.includes(name) && !$('#hello').textContent) { const hm = await loadHome(); $('#hello').textContent = hm.channel?.title || 'Your channel'; $('#standing').textContent = hm.stillLoading ? '' : standing(hm); }
     await fn();
   } catch (e) { if (mine === routing && e.status !== 401) fill(view, problem(e)); }
-  if (mine === routing && name !== '') view.focus?.();
+  if (mine === routing) { $('#announce').textContent = document.title.replace(/ \| TubeDesk$/, '') + ' loaded'; if (name !== '') { $('#banner').querySelector('.welcome')?.remove(); view.focus?.(); } }
 }
 
 function banner() {
@@ -558,6 +568,7 @@ function banner() {
     'welcome=new': ['You are in. TubeDesk is reading your channel now.', 'good'],
     'channels=limit': ['That channel was not connected because your plan\'s channels are all in use.', 'warn', '#/plan', 'See plans'],
     'channels=added': ['Channel connected.', 'good'],
+    'channels=failed': ['TubeDesk could not reach YouTube just now, so your channel is not connected yet. Sign in again in a few minutes.', 'warn', '/auth/google?add=1', 'Try again'],
     'channels=none': ['That Google account has no YouTube channel, so nothing was connected.', 'warn'],
     'billing=success': ['Thank you. Your plan is being switched on; this can take a few seconds.', 'good'],
     'billing=cancelled': ['Checkout was cancelled. Nothing was charged.', ''],
@@ -565,7 +576,7 @@ function banner() {
   const box = $('#banner');
   for (const [k, [text, kind, href, label]] of Object.entries(texts)) {
     const [name, val] = k.split('=');
-    if (q.get(name) === val) box.append(notice(text, kind, href ? h('a', { class: 'button small', href }, label) : null));
+    if (q.get(name) === val) { const n = notice(text, kind, href ? h('a', { class: 'button small', href }, label) : null); if (name === 'welcome') n.classList.add('welcome'); box.append(n); }
   }
   if (q.get('upgrade')) location.hash = '#/plan';
   if ([...q.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
@@ -575,7 +586,7 @@ function banner() {
 async function boot() {
   $('#more').addEventListener('click', () => { const s = $('#sheet'); s.hidden = !s.hidden; $('#more').setAttribute('aria-expanded', String(!s.hidden)); });
   document.addEventListener('click', e => { if (!e.target.closest('.menu')) { $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); } });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) { $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); $('#more').focus(); } });
   $('#signout').addEventListener('click', async () => { try { await api('/auth/signout', { method: 'POST', body: {} }); } finally { location.href = '/'; } });
   for (const b of document.querySelectorAll('.ask')) b.addEventListener('click', () => { location.hash = b.dataset.go; });
   $('#channel').addEventListener('change', e => { state.channelId = e.target.value; store.set('td_channel', state.channelId); state.home = null; $('#hello').textContent = ''; route(); });

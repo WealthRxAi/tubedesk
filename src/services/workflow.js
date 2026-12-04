@@ -117,7 +117,7 @@ export const bulkBusy = () => activeBulk > 0;
 export async function bulkApply(batchId) {
   const b = db.prepare('SELECT * FROM bulk_batches WHERE id = ?').get(batchId);
   if (!b) throw err('No such batch', 404);
-  if (!['preview', 'partial', 'applying'].includes(b.status)) throw err(`Batch ${batchId} was already ${b.status}.`);
+  if (!['preview', 'partial', 'applying', 'failed'].includes(b.status)) throw err(`Batch ${batchId} was already ${b.status}.`);
   if (!isAuthorized(b.channel_id)) throw err('Connect this channel with Google first (Channels → Connect with Google).');
   const undoOf = b.undo_of;
   const results = Object.fromEntries((b.results_json ? JSON.parse(b.results_json) : []).map(r => [r.videoId, r]));
@@ -136,8 +136,14 @@ export async function bulkApply(batchId) {
   } finally { activeBulk--; }
   const list = Object.values(results);
   const leftover = list.some(r => /^quota/.test(r.skipped || ''));
-  save(leftover ? 'partial' : 'applied');
-  return { batchId, applied: list.filter(r => r.applied).length, skipped: list.filter(r => r.skipped).length, failed: list.filter(r => r.error).length, results: list, ...(leftover ? { next: 'Quota ran low: run apply again after midnight Pacific to finish.' } : {}), undo: `bulk_undo {batchId: ${batchId}} puts the old values back.` };
+  const done = list.filter(r => r.applied).length, failed = list.filter(r => r.error).length, skipped = list.filter(r => r.skipped).length;
+  // nothing reached YouTube: the batch is not "applied", and it can be tried again
+  save(done === 0 && (failed || leftover) ? 'failed' : leftover ? 'partial' : 'applied');
+  const why = failed ? (list.find(r => r.error).error.match(/fetch failed|timed? ?out|ECONN|ENOTFOUND|5\d\d/i) ? 'YouTube did not answer' : list.find(r => r.error).error) : leftover ? "today's YouTube allowance is used up" : skipped ? list.find(r => r.skipped).skipped : '';
+  const summary = done === list.length ? `Changed ${done} video${done === 1 ? '' : 's'} on YouTube.`
+    : done === 0 ? `Nothing was changed on YouTube: ${why}.${failed || leftover ? ' Try again later; the preview is kept.' : ''}`
+      : `${done} of ${list.length} changed on YouTube. ${list.length - done} did not: ${why}.`;
+  return { batchId, summary, applied: done, skipped, failed, results: list, ...(leftover ? { next: 'Quota ran low: run apply again after midnight Pacific to finish.' } : {}), undo: `bulk_undo {batchId: ${batchId}} puts the old values back.` };
 }
 
 /** Undo an applied (or partly applied) batch: every video it changed gets its old values back. */

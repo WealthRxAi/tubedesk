@@ -16,8 +16,10 @@ const obj = (properties = {}, required = []) => ({ type: 'object', properties, .
 const q = o => { const u = new URLSearchParams(); for (const [k, v] of Object.entries(o || {})) if (v !== undefined && v !== null && v !== '') u.set(k, String(v)); const s = u.toString(); return s ? '?' + s : ''; };
 const enc = encodeURIComponent;
 
-const read = (name, title, description, inputSchema, run) => ({ name, title, description, inputSchema, run, annotations: { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } });
+const read = (name, title, description, inputSchema, run, { local = false } = {}) => ({ name, title, description, inputSchema, run, annotations: { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: !local } });
 const write = (name, title, description, inputSchema, run, { destructive = false, idempotent = false } = {}) => ({ name, title, description, inputSchema, run, annotations: { title, readOnlyHint: false, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: true } });
+
+const HOSTED_SETTINGS = new Set(['default_country', 'timezone', 'default_publish_hour', 'ideas_count', 'clips_count', 'clips_min_seconds', 'clips_max_seconds', 'radar_breakout_x', 'radar_watch_days', 'radar_watch_competitor_days', 'rank_max_keywords']);
 
 async function ownedChannel(ctx, given) {
   if (given) return given;
@@ -62,7 +64,8 @@ async function start(ctx, wanted) {
     connected: true,
     channel: { id, title: ch.title, handle: ch.handle, subscribers: ch.subscriber_count, videos: ch.video_count, analyticsConnected: ch.authorized },
     otherChannels: owned.filter(c => c.id !== id).map(c => ({ id: c.id, title: c.title })),
-    stillLoading: videos?.total === 0 ? 'TubeDesk is still reading this channel for the first time. Call start again in about a minute for the full report.' : null,
+    stillLoading: videos?.total === 0 && !ch.last_synced ? 'TubeDesk is still reading this channel for the first time. Call start again in about a minute for the full report.' : null,
+    noVideos: videos?.total === 0 && !!ch.last_synced ? 'This channel has no public videos yet, so there is nothing to grade. Research and channel lookup still work.' : null,
     report: { score, card: report, health: healthBrief },
     fixes,
     ideaMaterial: { signals, recentUploads: Array.isArray(videos?.videos) ? videos.videos.map(v => ({ id: v.id, title: v.title, views: v.view_count, publishedAt: v.published_at, short: !!v.is_short })) : videos, bestTimesToPublish: slots?.next || slots },
@@ -86,7 +89,9 @@ export const HOSTED_TOOLS = [
     obj({ channelId: CHANNEL, limit: int('How many (default 50, max 200)', { minimum: 1, maximum: 200 }), sort: { type: 'string', enum: ['newest', 'oldest', 'most_viewed'] }, format: { type: 'string', enum: ['all', 'long', 'shorts'] }, q: str('Title or description contains') }),
     async (a, ctx) => {
       const sort = a.sort === 'most_viewed' ? { sort: 'view_count', dir: 'desc' } : { sort: 'published_at', dir: a.sort === 'oldest' ? 'asc' : 'desc' };
-      return ctx.call('GET', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/videos${q({ limit: Math.min(200, a.limit || 50), format: a.format, q: a.q, ...sort })}`);
+      const r = await ctx.call('GET', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/videos${q({ limit: Math.min(200, a.limit || 50), format: a.format, q: a.q, ...sort })}`);
+      // a short row per video: an AI app reads the full text of one video with video_details
+      return { total: r.total, videos: (r.videos || []).map(v => ({ id: v.id, title: v.title, publishedAt: v.published_at, views: v.view_count, likes: v.like_count, comments: v.comment_count, seconds: v.duration_seconds ?? v.duration, short: !!v.is_short, tags: (v.tags || []).length, descriptionWords: String(v.description || '').trim().split(/\s+/).filter(Boolean).length })) };
     }),
   read('video_details', 'Video details, checklist and earnings estimate', 'One video\'s title, description, tags and numbers, a checklist of what could be improved, and an earnings estimate range. Works for any public video. The estimate is from views and niche, not YouTube data: always say so and give the range, never one number.',
     obj({ videoId: str('YouTube video id') }, ['videoId']), async (a, ctx) => {
@@ -142,17 +147,23 @@ export const HOSTED_TOOLS = [
     async (a, ctx) => ctx.runner('best_publish_time', { ...a, channelId: await ownedChannel(ctx, a.channelId) })),
   read('list_comments', 'Read comments', 'Recent comments on the user\'s channel or one video, with common questions grouped. filter: all, questions or unanswered.',
     obj({ channelId: CHANNEL, videoId: str('Only this video'), filter: { type: 'string', enum: ['all', 'questions', 'unanswered'] }, q: str('Contains this text') }),
-    async (a, ctx) => { const id = await ownedChannel(ctx, a.channelId); return ctx.call('GET', `/api/comments${q({ video: a.videoId, channel: a.videoId ? undefined : id, owner: id, filter: a.filter, q: a.q, pages: 2 })}`); }),
+    async (a, ctx) => { const id = await ownedChannel(ctx, a.channelId); const r = await ctx.call('GET', `/api/comments${q({ video: a.videoId, channel: a.videoId ? undefined : id, owner: id, filter: a.filter, q: a.q, pages: 2 })}`);
+      return { ...r, threads: (r.threads || []).map(({ authorChannelId: _a, authorAvatar: _b, authorImage: _c, authorChannelUrl: _d, ...t }) => t) }; }),
   read('score_title', 'Score a title', 'Checks a video title (length, clarity, how it reads on a phone) and returns a score with what to change.',
-    obj({ title: str('The title to check') }, ['title']), (a, ctx) => ctx.call('POST', '/api/packaging/title/analyze', { title: a.title })),
+    obj({ title: str('The title to check') }, ['title']), (a, ctx) => ctx.call('POST', '/api/packaging/title/analyze', { title: a.title }), { local: true }),
   read('score_description', 'Score a description', 'Checks a video description (opening lines, links, chapters, length) and returns what to change.',
-    obj({ description: str('The description'), title: str('The video title') }, ['description']), (a, ctx) => ctx.call('POST', '/api/packaging/description/analyze', { description: a.description, title: a.title || '' })),
+    obj({ description: str('The description'), title: str('The video title') }, ['description']), (a, ctx) => ctx.call('POST', '/api/packaging/description/analyze', { description: a.description, title: a.title || '' }), { local: true }),
   read('list_bulk_edits', 'List previewed and applied edits', 'Edits to titles, descriptions and tags that were previewed, applied or undone, with their batch ids.',
     obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('GET', `/api/bulk${q({ channelId: await ownedChannel(ctx, a.channelId) })}`)),
   read('list_tracked_keywords', 'Tracked search rankings', 'Keywords the user tracks and where their videos rank for each.',
     obj({ channelId: CHANNEL }), (a, ctx) => ctx.call('GET', `/api/ranks${q({ channelId: a.channelId })}`)),
   read('get_settings', 'Read settings', 'The account\'s TubeDesk settings and what each one means.',
-    obj({ group: str('Only this group, for example youtube, ideas, schedule') }), (a, ctx) => ctx.call('GET', `/api/config${q({ group: a.group })}`)),
+    obj({ group: str('Only this group, for example youtube, ideas, schedule') }), async (a, ctx) => {
+      const r = await ctx.call('GET', `/api/config${q({ group: a.group })}`);
+      // only the settings that mean something in the hosted service and that the account may change
+      const keep = x => HOSTED_SETTINGS.has(x.key);
+      return Array.isArray(r) ? r.filter(keep) : { ...r, settings: (r.settings || []).filter(keep) };
+    }),
   read('usage_today', 'Today\'s YouTube data allowance', 'How much of today\'s YouTube data allowance this account has used, and when it resets.',
     obj(), async (a, ctx) => { const p = platformQuota(); return { account: (await ctx.call('GET', '/api/quota')).today, sharedAllowanceLeft: p.remaining > 0 && !p.exhausted }; }),
 
@@ -163,7 +174,7 @@ export const HOSTED_TOOLS = [
       return { shorts: clips.map(c => shortOut(c, ctx.base)), videosReadyToCut: up.map(u => ({ videoId: u.videoId, file: u.name, minutes: u.duration ? +(u.duration / 60).toFixed(1) : null })), howToAddAVideo: `The user uploads the original video file at ${ctx.base}/#/shorts (files cannot be sent through this connection).` };
     }),
 
-  write('video_transcript', 'Transcribe an uploaded video', 'The spoken words of one of the user\'s videos with timestamps in seconds, from the source file they uploaded in the TubeDesk web app. Use it to choose moments for cut_shorts. Changes nothing on YouTube.',
+  read('video_transcript', 'Transcribe an uploaded video', 'The spoken words of one of the user\'s videos with timestamps in seconds, from the source file they uploaded in the TubeDesk web app. Use it to choose moments for cut_shorts. Changes nothing on YouTube.',
     obj({ videoId: str('YouTube video id') }, ['videoId']), async (a, ctx) => {
       const t = await ctx.call('POST', `/api/transcripts/${enc(a.videoId)}`, {});
       const lines = []; let cur = [];
@@ -186,12 +197,17 @@ export const HOSTED_TOOLS = [
     obj({ channelId: CHANNEL, videoIds: { type: 'array', items: { type: 'string' }, description: 'The videos to edit' }, q: str('Or: every video whose title contains this'), format: { type: 'string', enum: ['all', 'long', 'shorts'] }, since: str('Published on or after (YYYY-MM-DD)'), until: str('Published on or before'), ops: { type: 'array', items: { type: 'object' }, description: 'The edits' } }, ['ops']),
     async (a, ctx) => ctx.call('POST', '/api/bulk/preview', { channelId: await ownedChannel(ctx, a.channelId), videoIds: a.videoIds, q: a.q, format: a.format, since: a.since, until: a.until, ops: a.ops })),
   write('apply_bulk_edit', 'Apply previewed edits to YouTube', 'Change the videos on YouTube as shown in a preview. Only call this after the user has seen the preview and said yes. The old values are kept so undo_bulk_edit can put them back.',
-    obj({ batchId: int('The batch id from preview_bulk_edit') }, ['batchId']), (a, ctx) => ctx.call('POST', `/api/bulk/${enc(a.batchId)}/apply`, {}), { destructive: true }),
+    obj({ batchId: int('The batch id from preview_bulk_edit') }, ['batchId']), async (a, ctx) => {
+      const r = await ctx.call('POST', `/api/bulk/${enc(a.batchId)}/apply`, {});
+      if (!r.applied) throw new Error(r.summary || 'Nothing was changed on YouTube.'); // never let a failed change read as done
+      const { next: _n, ...rest } = r;
+      return { ...rest, undo: `undo_bulk_edit with batchId ${a.batchId} puts the old values back.` };
+    }, { destructive: true }),
   write('undo_bulk_edit', 'Undo applied edits', 'Put back the titles, descriptions and tags that an applied batch replaced.',
-    obj({ batchId: int('The batch id') }, ['batchId']), (a, ctx) => ctx.call('POST', `/api/bulk/${enc(a.batchId)}/undo`, {}), { idempotent: true }),
-  write('reply_to_comment', 'Reply to a comment', 'Post a public reply on YouTube as the user\'s channel. Only call this after the user has approved the exact text.',
+    obj({ batchId: int('The batch id') }, ['batchId']), async (a, ctx) => { const r = await ctx.call('POST', `/api/bulk/${enc(a.batchId)}/undo`, {}); if (!r.applied) throw new Error(r.summary || 'Nothing was put back.'); const { next: _n, ...rest } = r; return rest; }, { idempotent: true }),
+  write('reply_to_comment', 'Reply to a comment', 'Post a public reply on YouTube as the user\'s channel. It is public at once and TubeDesk cannot take it back (the user can delete it on YouTube). Only call this after the user has approved the exact text.',
     obj({ parentId: str('The comment thread id'), text: str('The reply'), channelId: CHANNEL }, ['parentId', 'text']),
-    async (a, ctx) => ctx.call('POST', '/api/comments/reply', { channelId: await ownedChannel(ctx, a.channelId), parentId: a.parentId, text: a.text })),
+    async (a, ctx) => ctx.call('POST', '/api/comments/reply', { channelId: await ownedChannel(ctx, a.channelId), parentId: a.parentId, text: a.text }), { destructive: true }),
   write('track_keyword', 'Track a search ranking', 'Start tracking where the user\'s videos rank for a keyword. Changes nothing on YouTube.',
     obj({ keyword: str('The search phrase'), channelId: CHANNEL }, ['keyword']), async (a, ctx) => ctx.call('POST', '/api/ranks', { channelId: await ownedChannel(ctx, a.channelId), keyword: a.keyword })),
   write('untrack_keyword', 'Stop tracking a search ranking', 'Stop tracking a keyword and delete its ranking history.',

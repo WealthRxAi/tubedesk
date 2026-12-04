@@ -16,7 +16,7 @@
     <span class="spacer"></span>
     <a class="plan" id="plan" href="#/plan"></a>
     <div class="menu">
-      <button id="more" aria-haspopup="true" aria-expanded="false">More</button>
+      <button id="more" aria-expanded="false" aria-controls="sheet">More</button>
       <div class="sheet" id="sheet" hidden>
         <a href="#/research">Research across YouTube</a>
         <a href="#/shorts">Shorts and thumbnails</a>
@@ -37,15 +37,16 @@
   <div id="banner"></div>
   <div id="home" hidden>
     <div class="hello"><h1 id="hello"></h1><p id="standing"></p></div>
-    <div class="asks" role="tablist" aria-label="What do you want to do?">
-      <button class="ask" role="tab" data-go="#/next" aria-selected="false">What should I make next?<small>Keywords and idea material</small></button>
-      <button class="ask" role="tab" data-go="#/growth" aria-selected="false">Why isn't my channel growing?<small>Your report, with fixes</small></button>
-      <button class="ask" role="tab" data-go="#/do" aria-selected="false">Do it for me<small>Replies, rankings and Shorts</small></button>
-    </div>
+    <nav class="asks" aria-label="What do you want to do?">
+      <button class="ask" data-go="#/next">What should I make next?<small>Keywords and idea material</small></button>
+      <button class="ask" data-go="#/growth">Why isn't my channel growing?<small>Your report, with fixes</small></button>
+      <button class="ask" data-go="#/do">Do it for me<small>Replies, rankings and Shorts</small></button>
+    </nav>
   </div>
-  <main id="view" aria-live="polite"></main>
+  <p id="announce" class="sr" role="status" aria-live="polite"></p>
+  <main id="view"></main>
   <footer>
-    <a href="https://gettubedesk.com/privacy.html">Privacy</a><a href="https://gettubedesk.com/terms.html">Terms</a><a href="mailto:salman@llcreativityllc.com">Help</a>
+    <a href="https://gettubedesk.com/privacy.html">Privacy</a><a href="https://gettubedesk.com/terms.html">Terms</a><a href="https://gettubedesk.com/help.html">Help</a><a href="mailto:support@gettubedesk.com?subject=Problem%20in%20TubeDesk">Report a problem</a>
     TubeDesk uses YouTube API Services.
   </footer>
 </div>

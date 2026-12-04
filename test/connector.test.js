@@ -172,7 +172,7 @@ test('a signed-out customer is sent to sign in, then lands on the approval scree
   assert.match(back.location, /^\/oauth\/authorize\?/);
   const page = await j.call(back.location);
   assert.equal(page.status, 200);
-  assert.match(page.text, /Connect bChat\/b Example to your TubeDesk account\?/);
+  assert.match(page.text, /Let the app at chat.example.com use your TubeDesk account\?/); assert.match(page.text, /calls itself <strong>bChat\/b Example<\/strong>/);
   assert.match(page.text, /alice@example\.com/);
   assert.match(page.text, /chat\.example\.com/);
   assert.match(page.res.headers.get('content-security-policy'), /form-action 'self' https:\/\/chat\.example\.com/);
@@ -322,7 +322,7 @@ test('edits are previewed first, change YouTube only when applied, and can be un
   assert.equal(freePreview.isError, false, freePreview.text);
   const refused = await tool(t, 'apply_bulk_edit', { batchId: freePreview.data.id ?? freePreview.data.batchId ?? freePreview.data.batch?.id });
   assert.equal(refused.isError, true);
-  assert.match(refused.text, /needs the Creator plan\. Upgrade at http/);
+  assert.match(refused.text, /needs the Creator plan\./);
   const c = new Database(path.join(dataDir, 'control.sqlite')); c.prepare("UPDATE accounts SET plan = 'creator' WHERE email = 'alice@example.com'").run(); c.close();
   const id = vids[0].id;
   const putsBefore = calls.filter(c => c.method === 'PUT' && c.path.endsWith('/videos')).length;

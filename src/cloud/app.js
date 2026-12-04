@@ -187,7 +187,7 @@ export function createCloudApp() {
       let ids = [];
       try {
         ids = await runAs(acct.id, () => connectGoogleChannels(tokens, who.email || null, { allow: id => have.has(id) || (have.size < limit && !!have.add(id)) }));
-      } catch (e) { console.error('[signin] channel connect failed for', acct.id, e.message); ids = Object.assign([], { skipped: [] }); }
+      } catch (e) { console.error('[signin] channel connect failed for', acct.id, e.message); ids = Object.assign([], { skipped: [], failed: true }); }
       for (const id of ids) control.linkChannel(acct.id, id);
       return ids;
     };
@@ -197,7 +197,7 @@ export function createCloudApp() {
       // adding a channel to the account already signed in: the session and the account stay as they are
       const ids = await connectInto(req.account);
       if (!ids.length) await revoke(tokens.refresh_token || tokens.access_token); // nothing was connected, so nothing of this sign-in is kept
-      return res.redirect(`/?channels=${ids.skipped.length ? 'limit' : ids.length ? 'added' : 'none'}`);
+      return res.redirect(`/?channels=${ids.failed ? 'failed' : ids.skipped.length ? 'limit' : ids.length ? 'added' : 'none'}`);
     }
     const { account, created } = control.findOrCreateAccount(who);
     if (who.email && who.email_verified === true) control.acceptInvites(account.id, who.email);
@@ -210,7 +210,7 @@ export function createCloudApp() {
       const next = Buffer.from(nextB64, 'base64url').toString('utf8');
       if (next.startsWith('/oauth/authorize?') && verify('next:' + next, nextMac)) return res.redirect(next);
     }
-    res.redirect(`/?welcome=${created ? 'new' : 'back'}${ids.skipped.length ? '&channels=limit' : ids.length ? '' : '&channels=none'}`);
+    res.redirect(`/?welcome=${created && !ids.failed ? 'new' : 'back'}${ids.failed ? '&channels=failed' : ids.skipped.length ? '&channels=limit' : ids.length ? '' : '&channels=none'}`);
   }));
 
   app.post('/auth/signout', (req, res) => {
