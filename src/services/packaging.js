@@ -309,7 +309,7 @@ async function keepCurrentThumbnail(videoId) {
     try {
       const body = CLOUD && !process.env.YT_API_BASE ? (await fetchPublic(u, { type: 'image', maxBytes: 4 * 1024 * 1024 })).body
         : Buffer.from(await (await fetch(u, { signal: AbortSignal.timeout(15_000) })).arrayBuffer());
-      if (body.length < 200) continue;
+      if (body.length < 100 || !(body[0] === 0xff && body[1] === 0xd8 || body.subarray(1, 4).toString('latin1') === 'PNG' || body.subarray(0, 4).toString('latin1') === 'RIFF')) continue; // not an image
       const file = path.join(prevDir(), `${id}-${Date.now()}.jpg`);
       fs.writeFileSync(file, body);
       return file;

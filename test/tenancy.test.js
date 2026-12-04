@@ -99,7 +99,8 @@ test('deleting an account removes its database and files, and nothing else', () 
   assert.equal(fs.existsSync(path.join(ACCOUNTS_DIR, B)), false);
   assert.ok(!listAccountIds().includes(B));
   runAs(A, () => assert.equal(getSetting('default_country'), 'alpha-choice'));
-  runAs(B, () => assert.equal(getSetting('default_country'), null)); // a fresh, empty account
+  assert.throws(() => runAs(B, () => getSetting('default_country')), /This account was deleted/); // a job still running for it cannot bring the folder back
+  assert.equal(fs.existsSync(path.join(ACCOUNTS_DIR, B)), false);
 });
 
 test('self-hosted mode is unchanged: one database, no account needed', () => {

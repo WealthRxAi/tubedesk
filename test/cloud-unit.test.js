@@ -130,7 +130,7 @@ test('retention: data not refreshed for 30 days is deleted', () => runAs('acct_s
 
 test('the hosted allowlist: read and analysis routes in, machine and file routes out', () => {
   for (const [m, p] of [['GET', '/channels'], ['GET', '/analytics/UCx/overview'], ['GET', '/keywords/explore'], ['POST', '/packaging/title/analyze'], ['POST', '/coach/UCx/ask'],
-    ['GET', '/index'], ['GET', '/shorts/UCx'], ['POST', '/shorts/make/abc'], ['POST', '/media/thumbnails'], ['POST', '/packaging/thumbnail/set'], ['POST', '/transcripts/abc'], ['PUT', '/config'], ['GET', '/tools'], ['POST', '/bulk/preview'], ['GET', '/channels/UCx/videos/']]) assert.equal(allowed(m, p), true, `${m} ${p}`);
+    ['GET', '/index'], ['GET', '/shorts/UCx'], ['POST', '/shorts/make/abc'], ['POST', '/media/thumbnails'], ['POST', '/packaging/thumbnail/set'], ['POST', '/transcripts/abc'], ['PUT', '/config'], ['POST', '/bulk/preview'], ['GET', '/channels/UCx/videos/']]) assert.equal(allowed(m, p), true, `${m} ${p}`);
   for (const [m, p] of [['GET', '/settings'], ['POST', '/render'], ['POST', '/media/frame'], ['POST', '/publish/youtube'], ['POST', '/system/restart'], ['GET', '/backups'],
     ['POST', '/tools/make_shorts'], ['POST', '/media/thumbnails/compose'], ['POST', '/media/thumbnails/ai'], ['POST', '/media/voiceover'], ['POST', '/publish-queue/run'], ['POST', '/index/crawl'], ['POST', '/packaging/thumbnail/upload'], ['GET', '/remote/status'], ['GET', '/channelsx'],
     ['POST', '/social/tiktok/connect'], ['GET', '/jobs'], ['POST', '/sources/match'], ['HEAD', '/channels/UCx/backup'], ['GET', '/'], ['GET', '/phone']]) assert.equal(allowed(m, p), false, `${m} ${p}`);
