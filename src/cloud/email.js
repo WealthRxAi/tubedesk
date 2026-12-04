@@ -143,6 +143,16 @@ async function weeklyContent(account, channelId) {
     if (typeof mod.weeklySummary !== 'function') return generic;
     const s = await runAs(account.id, () => mod.weeklySummary(channelId));
     if (!s) return generic;
+    if (s.week && s.nextStep) { // the shape services/weekly.js returns
+      const g = s.growth || {}, n = v => Number(v || 0).toLocaleString('en-US');
+      const lines = [
+        g.available ? `${s.channel?.title || 'Your channel'} gained ${n(g.views)} views and ${g.subscribers >= 0 ? n(g.subscribers) : 'lost ' + n(-g.subscribers)} subscribers in the last ${g.days} days.` : `${s.channel?.title || 'Your channel'} has ${n(g.subscribersNow)} subscribers. The weekly change shows from next week.`,
+        s.uploadsThisWeek ? `You published ${s.uploadsThisWeek} video${s.uploadsThisWeek === 1 ? '' : 's'} this week.` : null,
+        s.videosChanged ? `TubeDesk changed ${s.videosChanged} video${s.videosChanged === 1 ? '' : 's'} for you this week. Each change can be undone under Recent changes.` : null,
+        s.nextStep.text ? `One next step: ${s.nextStep.text}` : null,
+      ].filter(Boolean);
+      return { subject: `${s.channel?.title || 'Your channel'}: your week on TubeDesk`, lines };
+    }
     if (typeof s === 'string') return { subject: generic.subject, lines: s.split(/\n{2,}/).map(x => x.trim()).filter(Boolean).slice(0, 12) };
     const lines = Array.isArray(s.lines) ? s.lines.map(String) : typeof s.text === 'string' ? s.text.split(/\n{2,}/).map(x => x.trim()) : [];
     return lines.filter(Boolean).length ? { subject: typeof s.subject === 'string' && s.subject.trim() ? s.subject.trim() : generic.subject, lines: lines.filter(Boolean).slice(0, 12) } : generic;
