@@ -16,6 +16,7 @@ import { hostedRules } from './guard.js';
 import { limitsOf } from './plans.js';
 import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady } from './billing.js';
 import { purgeChannel } from './retention.js';
+import { weeklySummary } from '../services/weekly.js';
 import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
 import { installQuotaLedger, platformQuota } from './quota.js';
 import { runHostedTool } from './tools.js';
@@ -237,6 +238,14 @@ export function createCloudApp() {
     const home = await runHostedTool(req.account.id, 'start', args, { base: publicUrl() });
     const shared = platformQuota();
     res.json({ ...home, howToUse: undefined, connector: `${publicUrl()}/mcp`, sharedAllowanceLeft: !shared.exhausted && shared.remaining > 0 });
+  }));
+
+  // "This week" for one of the account's own channels (the weekly email is built from the same function).
+  app.get('/api/app/weekly', requireAccount, apiLimit, w(async (req, res) => {
+    const owned = runAs(req.account.id, () => listChannels('owned'));
+    if (!owned.length) return res.status(404).json({ error: 'No YouTube channel is connected to this account yet.' });
+    const id = (owned.find(c => c.id === String(req.query.channel || '')) || owned[0]).id;
+    res.json(await runAs(req.account.id, () => weeklySummary(id)));
   }));
 
   // ---------- billing ----------

@@ -7,6 +7,7 @@ import { withAccount } from '../db.js';
 import { createToolRunner } from '../../mcp/tools.js';
 import { callApi } from './inproc.js';
 import { platformQuota } from './quota.js';
+import { videoEstimate, lookupChannel } from '../services/lookup.js';
 
 const str = description => ({ type: 'string', ...(description ? { description } : {}) });
 const int = (description, extra = {}) => ({ type: 'integer', ...(description ? { description } : {}), ...extra });
@@ -87,11 +88,22 @@ export const HOSTED_TOOLS = [
       const sort = a.sort === 'most_viewed' ? { sort: 'view_count', dir: 'desc' } : { sort: 'published_at', dir: a.sort === 'oldest' ? 'asc' : 'desc' };
       return ctx.call('GET', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/videos${q({ limit: Math.min(200, a.limit || 50), format: a.format, q: a.q, ...sort })}`);
     }),
-  read('video_details', 'Video details and checklist', 'One video\'s title, description, tags and numbers, plus a checklist of what could be improved.',
+  read('video_details', 'Video details, checklist and earnings estimate', 'One video\'s title, description, tags and numbers, a checklist of what could be improved, and an earnings estimate range. Works for any public video. The estimate is from views and niche, not YouTube data: always say so and give the range, never one number.',
     obj({ videoId: str('YouTube video id') }, ['videoId']), async (a, ctx) => {
       const [video, checklist] = await Promise.all([ctx.call('GET', `/api/videos/${enc(a.videoId)}`), soft(() => ctx.call('GET', `/api/videos/${enc(a.videoId)}/checklist`))]);
-      return { video, checklist };
+      return { video, checklist, earningsEstimate: videoEstimate(video) };
     }),
+  read('lookup_channel', 'Look up any channel', 'Public numbers for any YouTube channel from its link, @handle or channel id: title, subscribers, total views, uploads per week, recent uploads and a monthly earnings estimate range. It does not add the channel to the tracked competitors. Earnings are TubeDesk estimates from views and niche, not YouTube data: say so and give the range. Growth history is only there for channels the account already tracks.',
+    obj({ input: str('Channel link, @handle or channel id (UC…)') }, ['input']), (a, ctx) => ctx.inAccount(() => lookupChannel(a.input))), // run in the account directly: a pasted link holds slashes, which the in-process API path refuses
+  read('competitor_changes', 'What competitors changed', 'Title changes (and thumbnail changes TubeDesk could see) on the videos of tracked competitors, newest first, each with the video\'s average daily views before and after the change where TubeDesk has enough saved readings. Uses stored data only.',
+    obj({ channelId: CHANNEL, days: int('Days to look back (default 90)', { minimum: 1, maximum: 365 }) }),
+    async (a, ctx) => ctx.call('GET', `/api/competitors/${enc(await ownedChannel(ctx, a.channelId))}/changes${q({ days: a.days })}`)),
+  read('monetization_forecast', 'YouTube Partner Program forecast', 'A projection of the date the user\'s channel reaches the YouTube Partner Program (1,000 subscribers plus 4,000 watch hours in 12 months, or 10 million Shorts views in 90 days) at its current pace, with the inputs used and what is missing. It is a projection, not a promise: say so.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('GET', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/partner-forecast`)),
+  read('media_kit', 'Media kit numbers', 'The user\'s channel numbers for sponsors: subscribers, average views, audience basics where YouTube Analytics is connected, and a sponsor-rate estimate range. The rate is a TubeDesk estimate, not a quote.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('GET', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/media-kit`)),
+  read('weekly_summary', 'This week on the channel', 'What TubeDesk changed on the user\'s channel this week, how subscribers and views moved, and one suggested next step.',
+    obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('GET', `/api/channels/${enc(await ownedChannel(ctx, a.channelId))}/weekly`)),
   read('channel_analytics', 'Channel analytics', 'Views, watch time, subscribers gained and top videos for the user\'s channel over the last N days (YouTube Analytics).',
     obj({ channelId: CHANNEL, days: int('Days to look back (default 28)', { minimum: 7, maximum: 365 }) }),
     async (a, ctx) => ctx.call('GET', `/api/analytics/${enc(await ownedChannel(ctx, a.channelId))}/overview${q({ days: a.days || 28 })}`)),
