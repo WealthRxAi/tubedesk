@@ -194,3 +194,33 @@ input[type=file] { max-width: 100%; }
 .card.included li { margin: 4px 0; }
 .view .block { margin-top: 28px; }
 .view h2.gap { margin-top: 28px; }
+/* Charts, A/B tests, translations */
+:root { --series-2: #c26a00; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.scroll { overflow-x: auto; max-width: 100%; }
+figure.chart { margin: 22px 0 0; padding: 16px 16px 12px; border: 1.5px solid var(--line); border-radius: 14px; min-width: 0; }
+figure.chart h3 { margin: 0 0 8px; }
+figure.chart .plot { width: 100%; min-width: 0; overflow: hidden; }
+figure.chart svg { display: block; max-width: 100%; touch-action: pan-y; }
+.chart .line { fill: none; stroke: var(--cobalt); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .grid { stroke: var(--line); stroke-width: 1; } .chart .base { stroke: var(--muted); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font: 500 13px/1 var(--body); }
+.chart .readout { fill: var(--ink); font: 600 14px/1 var(--body); }
+.chart .rowname { fill: var(--ink); font: 500 14px/1 var(--body); } .chart .value { fill: var(--ink); font: 600 13px/1 var(--body); }
+.chart .bar { fill: var(--cobalt); } .chart .bar.two { fill: var(--series-2); }
+.chart .marker { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; } .chart .dot { fill: var(--cobalt); stroke: #fff; stroke-width: 2; }
+.chart .legend { display: flex; gap: 16px; list-style: none; margin: 0 0 6px; padding: 0; font-size: 14px; }
+.chart .legend .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--cobalt); margin-right: 6px; vertical-align: -1px; } .chart .legend .key.two { background: var(--series-2); }
+.chart-note { margin: 8px 0 0; font-size: 15px; } .chart-source { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+details.numbers { margin-top: 8px; font-size: 15px; } details.numbers summary { cursor: pointer; color: var(--cobalt); font-weight: 600; }
+details.numbers .scroll { max-height: 280px; overflow: auto; margin-top: 8px; }
+.view table { border-collapse: collapse; width: 100%; font-size: 15px; } .view table caption { text-align: left; color: var(--muted); font-size: 14px; padding-bottom: 6px; }
+.view th, .view td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; } .view thead th { color: var(--muted); font-weight: 600; font-size: 14px; white-space: nowrap; }
+table.variants { min-width: 520px; margin-top: 10px; } table.variants .what { min-width: 180px; overflow-wrap: anywhere; } table.variants img { width: 140px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; display: block; background: var(--mist); }
+table.variants tr.won td, table.variants tr.won th { background: var(--go-soft); } table.variants th .pill { margin-left: 6px; }
+ul.facts { color: var(--muted); padding-left: 20px; margin: 0 0 14px; max-width: 66ch; } ul.facts li { margin-bottom: 5px; }
+.editor .field { margin: 0; } .editor .sub { margin: 0; } .editor ol.steps { margin: 8px 0; }
+.thumb.pickable { display: grid; gap: 6px; font-weight: 500; cursor: pointer; }
+.tests .rows .acts { display: flex; margin-top: 10px; } .tests .rows .meta { margin-top: 8px; }
+.diff .pre { white-space: pre-wrap; font-weight: 400; margin-top: 4px; overflow-wrap: anywhere; } .diff ins strong, .diff del strong { display: block; }
