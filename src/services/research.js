@@ -133,8 +133,12 @@ export function indexStats() {
 }
 
 const ftsQuery = q => String(q || '').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.slice(0, 8).map(w => `"${w}"`).join(' ') || '';
-/** Search the index: outliers for a topic (or overall), with filters. Free — no quota. */
-export function searchIndex({ q = '', minX = 3, format = 'all', days = 365, maxSubs = null, limit = 50, sort = 'x' } = {}) {
+/**
+ * Search the index: outliers for a topic (or overall), with filters. Free — no quota.
+ * `handle` is the database to read: this owner's own (the default), or the hosted service's shared research index,
+ * which has the same index_videos / index_fts shape but no thumbnail hashes (`thumbs: false`).
+ */
+export function searchIndex({ q = '', minX = 3, format = 'all', days = 365, maxSubs = null, limit = 50, sort = 'x' } = {}, handle = db, { thumbs = true } = {}) {
   const where = ['v.published_at >= ?'], args = [new Date(Date.now() - days * 86400000).toISOString()];
   if (minX) { where.push('v.x >= ?'); args.push(Number(minX)); }
   if (format === 'shorts') where.push('v.is_short = 1'); else if (format === 'long') where.push('v.is_short = 0');
@@ -142,14 +146,14 @@ export function searchIndex({ q = '', minX = 3, format = 'all', days = 365, maxS
   const m = ftsQuery(q);
   if (m) { where.push('v.id IN (SELECT id FROM index_fts WHERE index_fts MATCH ?)'); args.push(m); }
   const order = sort === 'views' ? 'v.views DESC' : sort === 'recent' ? 'v.published_at DESC' : sort === 'vpd' ? 'v.vpd DESC' : 'v.x DESC';
-  const rows = db.prepare(`SELECT v.*, t.dhash IS NOT NULL AS hashed FROM index_videos v LEFT JOIN thumb_index t ON t.video_id = v.id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ?`).all(...args, Math.min(500, Number(limit) || 50));
-  return { q, count: rows.length, indexed: indexStats().videos, results: rows.map(r => ({ ...r, is_short: !!r.is_short, thumbnail: `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`, x: r.x && Math.round(r.x * 10) / 10 })), note: 'x = views ÷ that channel\'s lifetime average views per video. Your index grows every day from spare quota.' };
+  const rows = handle.prepare(`SELECT v.*, ${thumbs ? 't.dhash IS NOT NULL' : '0'} AS hashed FROM index_videos v ${thumbs ? 'LEFT JOIN thumb_index t ON t.video_id = v.id' : ''} WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ?`).all(...args, Math.min(500, Number(limit) || 50));
+  return { q, count: rows.length, indexed: handle.prepare('SELECT COUNT(*) n FROM index_videos').get().n, results: rows.map(r => ({ ...r, is_short: !!r.is_short, thumbnail: `https://i.ytimg.com/vi/${r.id}/mqdefault.jpg`, x: r.x && Math.round(r.x * 10) / 10 })), note: 'x = views ÷ that channel\'s lifetime average views per video. Your index grows every day from spare quota.' };
 }
 
 /** Niche finder: small or young channels in your index pulling outsized views — topics with room for a newcomer. */
-export function niches({ q = '', maxSubs = 100000, minVideos = 2, limit = 30 } = {}) {
+export function niches({ q = '', maxSubs = 100000, minVideos = 2, limit = 30 } = {}, handle = db) {
   const m = ftsQuery(q);
-  const rows = db.prepare(`SELECT channel_id, channel_title, MAX(channel_subs) subs, MAX(channel_published) created, COUNT(*) n, MAX(views) top_views, AVG(x) avg_x, MAX(x) max_x,
+  const rows = handle.prepare(`SELECT channel_id, channel_title, MAX(channel_subs) subs, MAX(channel_published) created, COUNT(*) n, MAX(views) top_views, AVG(x) avg_x, MAX(x) max_x,
       GROUP_CONCAT(title, ' ‖ ') titles FROM index_videos v WHERE channel_subs <= ? ${m ? 'AND id IN (SELECT id FROM index_fts WHERE index_fts MATCH ?)' : ''}
       GROUP BY channel_id HAVING n >= ? ORDER BY avg_x DESC LIMIT ?`).all(...[maxSubs, ...(m ? [m] : []), minVideos, limit]);
   return rows.map(r => ({ channelId: r.channel_id, channel: r.channel_title, subscribers: r.subs, channelAgeDays: r.created ? Math.round(ageDays(r.created)) : null, videosSeen: r.n, topViews: r.top_views, avgX: Math.round(r.avg_x * 10) / 10, maxX: Math.round(r.max_x * 10) / 10, sampleTitles: r.titles.split(' ‖ ').slice(0, 3) }));
@@ -191,9 +195,9 @@ const pretty = t => t.split(' ').map(w => w.startsWith('[') ? w : w.charAt(0).to
  * Title formulas from outliers: in the index (and your tracked channels' library outliers), group titles by their
  * structure, keep structures that recur, rank by how many outliers use them and how big those outliers are.
  */
-export function titleFormulas({ q = '', minX = 3, format = 'all', limit = 25 } = {}) {
-  const pool = searchIndex({ q, minX, format, days: 730, limit: 500 }).results.map(r => ({ title: r.title, x: r.x, id: r.id, channel: r.channel_title }));
-  try {
+export function titleFormulas({ q = '', minX = 3, format = 'all', limit = 25 } = {}, handle = db, { thumbs = true, library = true } = {}) {
+  const pool = searchIndex({ q, minX, format, days: 730, limit: 500 }, handle, { thumbs }).results.map(r => ({ title: r.title, x: r.x, id: r.id, channel: r.channel_title }));
+  if (library) try {
     const m = ftsQuery(q);
     const lib = db.prepare(`SELECT v.id, v.title, v.view_count, v.channel_id, c.title channel FROM videos v JOIN channels c ON c.id = v.channel_id WHERE v.is_live = 0 ${format === 'shorts' ? 'AND v.is_short = 1' : format === 'long' ? 'AND v.is_short = 0' : ''}`).all();
     const byCh = {}; for (const v of lib) (byCh[v.channel_id] ||= []).push(v.view_count);

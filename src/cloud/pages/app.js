@@ -75,6 +75,7 @@ async function showNext() {
     h('p', { class: 'sub' }, 'Type what your next video might be about. Research is free and unlimited.'),
     h('form', { class: 'search', onsubmit: ev => { ev.preventDefault(); search(input.value); } }, input, go),
     results,
+    h('p', { class: 'sub' }, h('a', { href: '#/research' }, 'See videos that beat their channel\'s usual views, and the titles they used')),
     h('h2', {}, 'Idea material from your channel'),
     signals.length
       ? h('ul', { class: 'rows' }, signals.slice(0, 12).map(s => h('li', {}, h('div', { class: 'meta' }, s.type || 'Signal'), String(s.text))))

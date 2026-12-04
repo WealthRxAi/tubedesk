@@ -49,6 +49,14 @@ export const JOBS = {
     const { processQueue } = await import('../services/clips.js');
     return forEachAccount('publish', a => (effectivePlan(a).rank > 0 ? processQueue() : null), { quiet: true });
   },
+  // The shared research index: public YouTube data on the platform's own budget, for no account in particular.
+  // Switched off (the default) it only deletes what is older than YouTube's 30-day rule allows.
+  research: async () => {
+    const { crawl } = await import('./research.js');
+    const finish = control.recordRun('research');
+    try { const r = await crawl({ log: console.log }); finish({ accounts: 0, failed: 0, note: JSON.stringify(r).slice(0, 400) }); return { accounts: 0, failed: 0, errors: [], ...r }; }
+    catch (e) { finish({ accounts: 0, failed: 1, note: e.message }); throw e; }
+  },
   // the privacy policy's retention rules
   retention: async () => { const r = await forEachAccount('retention', () => enforce()); control.pruneSessions(); control.pruneOauth(); return r; },
 };
@@ -56,7 +64,7 @@ export const JOBS = {
 const tasks = [];
 export function startCloudScheduler() {
   const plan = [['snapshot', process.env.TUBEDESK_SNAPSHOT_CRON || '15 9 * * *'], ['retention', process.env.TUBEDESK_RETENTION_CRON || '45 8 * * *'],
-    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
+    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['research', process.env.TUBEDESK_RESEARCH_CRON || '20 11 * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
     ...(hostedPublishOn() ? [['publish', '*/5 * * * *']] : [])];
   for (const [name, expr] of plan) {
     let running = false;

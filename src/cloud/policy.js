@@ -11,6 +11,7 @@ const ALLOW = [
   '/production', '/safety-checklist', '/boards', '/blueprints', '/saved', '/calc', '/scores', '/radar', '/reach', '/autopilot',
   '/ideas', '/slots', '/portfolio', '/index', '/ranks', '/bulk', '/ext', '/export/audit', '/publish-queue', '/shorts', '/notify/config',
   '/thumbnails/similar', '/media/thumbnails', '/transcripts',
+  '/research', // the shared research index (research-routes.js): read-only, public YouTube data, every plan
 ];
 // Exceptions inside the allowed prefixes: [method or '*', pattern].
 const DENY = [

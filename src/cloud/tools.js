@@ -100,8 +100,20 @@ export const HOSTED_TOOLS = [
     async (a, ctx) => ctx.call('GET', `/api/reach/${enc(await ownedChannel(ctx, a.channelId))}${q({ days: a.days || 28 })}`)),
   read('keyword_research', 'Keyword research', 'What people search for around a topic on YouTube: related searches, an estimate of demand and how strong the competition is. Search numbers are estimates.',
     obj({ q: str('Topic or keyword'), country: str('Two-letter country (default from settings)') }, ['q']), (a, ctx) => ctx.runner('keyword_research', a)),
-  read('find_outliers', 'Find outlier videos', 'Videos on a topic that did far better than their channel usually does. Uses YouTube search, which is limited each day.',
-    obj({ q: str('Topic'), days: int('Published within N days'), maxSubs: int('Only channels up to this many subscribers'), format: { type: 'string', enum: ['all', 'long', 'shorts'] } }, ['q']), (a, ctx) => ctx.runner('outliers', a)),
+  read('find_outliers', 'Find outlier videos', 'Videos on a topic that did far better than their channel usually does. Answers from TubeDesk\'s shared research index when it has matches (free); otherwise uses YouTube search, which is limited each day. The multiples are TubeDesk calculations, not YouTube data: say so when you quote them.',
+    obj({ q: str('Topic'), days: int('Published within N days'), maxSubs: int('Only channels up to this many subscribers'), format: { type: 'string', enum: ['all', 'long', 'shorts'] }, min: int('Only videos at least this many times their channel\'s usual views (default 3)', { minimum: 1, maximum: 1000 }) }, ['q']),
+    async (a, ctx) => {
+      const shared = await soft(() => ctx.call('GET', `/api/research/outliers${q({ q: a.q, min: a.min, format: a.format })}`));
+      if (shared?.count) return shared;
+      const { min: _min, ...rest } = a;
+      return ctx.runner('outliers', rest);
+    }),
+  read('find_niches', 'Find niches with room', 'Smaller channels whose recent videos do far better than the channel usually does: topics with room for a newcomer. From TubeDesk\'s shared research index of public YouTube data. The multiples are TubeDesk calculations, not YouTube data. Returns on: false or ready: false while the index is not switched on yet.',
+    obj({ q: str('Topic (leave out for all topics)'), maxSubs: int('Only channels up to this many subscribers (default 100000)', { minimum: 100 }), limit: int('How many (default 20)', { minimum: 1, maximum: 50 }) }),
+    (a, ctx) => ctx.call('GET', `/api/research/niches${q({ q: a.q, maxSubs: a.maxSubs, limit: a.limit })}`)),
+  read('title_formulas', 'Title formulas that work', 'Title structures (for example "I Tried [X] for [N] Days") that standout videos share, with how many use each and example titles. From TubeDesk\'s shared research index of public YouTube data; the multiples are TubeDesk calculations, not YouTube data. Returns on: false or ready: false while the index is not switched on yet.',
+    obj({ q: str('Topic (leave out for all topics)'), limit: int('How many (default 15)', { minimum: 1, maximum: 40 }) }),
+    (a, ctx) => ctx.call('GET', `/api/research/formulas${q({ q: a.q, limit: a.limit })}`)),
   read('similar_channels', 'Similar channels', 'Channels that make videos like the given channel.',
     obj({ channelId: CHANNEL, limit: int('How many (default 10)', { minimum: 1, maximum: 25 }) }),
     async (a, ctx) => ctx.runner('similar_channels', { channelId: await ownedChannel(ctx, a.channelId), limit: a.limit })),

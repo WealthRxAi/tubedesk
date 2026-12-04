@@ -7,6 +7,9 @@ const CH = {
   UCcomp000000000000000003: { id: 'UCcomp000000000000000003', title: 'Elder Law Explained', handle: '@ElderLawExplained', subs: 9100, views: 900000, videos: 60, country: 'CA' },
   // A second brand of the owner (multi-brand tests); hidden from search so other fixtures don't change.
   UCboo0000000000000000004: { id: 'UCboo0000000000000000004', title: 'BooCrew', handle: '@BooCrew', subs: 800, views: 40000, videos: 10, country: 'US', hidden: true },
+  // Two channels only the "most popular" charts list (shared research index tests); in no search result, so other fixtures don't change.
+  UCnich000000000000000005: { id: 'UCnich000000000000000005', title: 'Small Town Elder Care', handle: '@SmallTownElderCare', subs: 3000, views: 100000, videos: 50, country: 'US', hidden: true, chartOnly: true },
+  UCrise000000000000000006: { id: 'UCrise000000000000000006', title: 'Retire Ready', handle: '@RetireReady', subs: 20000, views: 1200000, videos: 80, country: 'US', hidden: true, chartOnly: true },
 };
 const titles = ['Medicaid Pays This, Not This', '7 Mistakes Families Make With Assisted Living', 'How to Protect a Parent\'s House From Medicaid', 'What Happens When Savings Run Out', 'Power of Attorney Explained in 6 Minutes', 'Is a Trust Worth It for Aging Parents?', 'VA Aid and Attendance: Who Qualifies', 'The Nursing Home Bill Nobody Warns You About', 'I Read 40 Medicaid Denials — Here Is the Pattern', 'Assisted Living vs Memory Care Costs', 'Stop Paying for These Senior Services', 'Why Estate Recovery Shocks Families', 'Long-Term Care Insurance: Honest Review', 'Caregiver Burnout Costs More Than You Think', 'How to Talk to Parents About Money #shorts', 'The 5-Year Lookback Rule #shorts'];
 function vid(chId, i) {
@@ -24,6 +27,8 @@ function channelResource(c) {
   return { id: c.id, snippet: { title: c.title, customUrl: c.handle, description: `${c.title} — money and legal help for families caring for aging parents.`, country: c.country, publishedAt: '2025-06-01T00:00:00Z', thumbnails: { high: { url: `https://yt3.ggpht.com/${c.id}=s240` } } }, statistics: { subscriberCount: String(c.subs), viewCount: String(c.views), videoCount: String(c.videos) }, contentDetails: { relatedPlaylists: { uploads: 'UU' + c.id.slice(2) } }, brandingSettings: { channel: { country: c.country } } };
 }
 export const calls = [];
+// Video ids YouTube no longer returns (deleted or made private), for tests of data that must be removed.
+export const GONE = new Set();
 // Videos uploaded through the mock (resumable upload) and their current status, so tests can check unscheduling.
 export const UPLOADED = { n: 0 };
 // Reporting API state: tests can change how many daily reports exist and the CTR each video gets.
@@ -209,15 +214,19 @@ export function startMock(port = 0) {
     if (u.pathname.endsWith('/videos')) {
       if (req.method === 'PUT') { let b = ''; req.on('data', d => b += d); return req.on('end', () => { const j = JSON.parse(b); calls.at(-1).body = j; if (j.snippet?.title) TITLE_OVERRIDES[j.id] = j.snippet.title; if (j.snippet) SNIPPET_OVERRIDES[j.id] = { description: j.snippet.description, tags: j.snippet.tags }; if (j.status && UPLOADED[j.id]) UPLOADED[j.id] = { ...j.status, uploadStatus: 'processed' }; json(j); }); }
       if (q.id && UPLOADED[q.id]) return json({ items: [{ id: q.id, status: UPLOADED[q.id] }] });
-      if (q.chart) { const items = []; for (let i = 0; i < 20; i++) items.push(videoResource(vid('UCcomp000000000000000002', i))); return json({ items }); }
-      const ids = q.id.split(','); const items = [];
+      if (q.chart) {
+        // "most popular" charts: one category has no chart (as on YouTube in some countries), Education lists another channel
+        if (q.videoCategoryId === '17') return json({ error: { message: 'The requested video chart is not supported or is not available.', errors: [{ reason: 'videoChartNotFound' }] } }, 400);
+        const items = []; for (let i = 0; i < 20; i++) items.push(videoResource(vid(q.videoCategoryId === '27' ? 'UCnich000000000000000005' : q.videoCategoryId === '28' ? 'UCrise000000000000000006' : 'UCcomp000000000000000002', i))); return json({ items });
+      }
+      const ids = q.id.split(',').filter(id => !GONE.has(id)); const items = [];
       for (const id of ids) { for (const chId of Object.keys(CH)) for (let i = 0; i < 60; i++) { const v = vid(chId, i); if (v.id === id) items.push(videoResource(v)); } }
       return json({ items });
     }
     if (u.pathname.endsWith('/search')) {
       const items = [];
       if (q.type === 'channel') for (const c of Object.values(CH).filter(x => !x.hidden)) items.push({ id: { channelId: c.id }, snippet: { channelId: c.id, title: c.title } });
-      else for (const chId of Object.keys(CH)) for (let i = 0; i < 8; i++) { const v = vid(chId, i); items.push({ id: { videoId: v.id }, snippet: { channelId: chId, title: v.title } }); }
+      else for (const chId of Object.keys(CH).filter(id => !CH[id].chartOnly)) for (let i = 0; i < 8; i++) { const v = vid(chId, i); items.push({ id: { videoId: v.id }, snippet: { channelId: chId, title: v.title } }); }
       return json({ items, pageInfo: { totalResults: 48213 } });
     }
     if (u.pathname.endsWith('/videoCategories')) return json({ items: [{ id: '27', snippet: { title: 'Education', assignable: true } }, { id: '22', snippet: { title: 'People & Blogs', assignable: true } }] });
