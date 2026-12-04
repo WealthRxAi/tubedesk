@@ -12,6 +12,7 @@ const ALLOW = [
   '/ideas', '/slots', '/portfolio', '/index', '/ranks', '/bulk', '/ext', '/export/audit', '/publish-queue', '/shorts', '/notify/config',
   '/thumbnails/similar', '/media/thumbnails', '/transcripts',
   '/lookup', // look up any channel, read-only: nothing is added to the account's tracked channels
+  '/research', // the shared research index (research-routes.js): read-only, public YouTube data, every plan
 ];
 // Exceptions inside the allowed prefixes: [method or '*', pattern].
 const DENY = [

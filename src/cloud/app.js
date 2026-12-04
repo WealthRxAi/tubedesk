@@ -22,6 +22,8 @@ import { installQuotaLedger, platformQuota } from './quota.js';
 import { runHostedTool } from './tools.js';
 import { uploadRoutes, installUploads } from './uploads.js';
 import { hostedPublishOn } from './plans.js';
+import { hostedApi } from './research-routes.js';
+import { publicTools } from './public-tools.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
@@ -118,6 +120,9 @@ export function createCloudApp() {
     req.role = info?.role || null;       // owner | member
     next();
   });
+
+  // Free tools anyone can use without signing in. They run with no account, so no account's data can be reached.
+  app.use(publicTools({ limiter }));
 
   // AI apps talk to these directly, with tokens instead of cookies, so the same-origin rule below does not apply to them.
   app.use(connectorPublicRoutes({ limiter }));
@@ -318,7 +323,7 @@ export function createCloudApp() {
     req.headers['x-tubedesk-origin'] = 'remote'; // also apply the rules TubeDesk already has for callers that are not on the owner's Mac
     const release = holdAccount(req.account.id);
     res.on('close', release);
-    withAccount(req.account.id, () => api(req, res, next));
+    withAccount(req.account.id, () => hostedApi(req, res, next));
   }));
 
   // Files TubeDesk made for this account (thumbnails, clips…): served only to the account they belong to.

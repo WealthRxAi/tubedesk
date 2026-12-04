@@ -107,6 +107,12 @@ CREATE TABLE IF NOT EXISTS quota_ledger (
   units INTEGER NOT NULL DEFAULT 0,
   exhausted INTEGER NOT NULL DEFAULT 0
 );
+-- Units the platform itself spends (the shared research index, the free public channel check), per Pacific day and
+-- purpose. These are also counted in quota_ledger, and never in any account's own ledger.
+CREATE TABLE IF NOT EXISTS platform_budget (
+  day TEXT NOT NULL, bucket TEXT NOT NULL, units INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, bucket)
+);
 CREATE TABLE IF NOT EXISTS platform_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   job TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, accounts INTEGER, failed INTEGER, note TEXT
@@ -342,6 +348,11 @@ export function quotaAdd(day, units) {
 }
 export function quotaMarkExhausted(day) {
   control.prepare('INSERT INTO quota_ledger (day, units, exhausted) VALUES (?, 0, 1) ON CONFLICT(day) DO UPDATE SET exhausted = 1').run(day);
+}
+
+export function budgetUsed(day, bucket) { return control.prepare('SELECT units FROM platform_budget WHERE day = ? AND bucket = ?').get(day, bucket)?.units || 0; }
+export function budgetAdd(day, bucket, units) {
+  control.prepare('INSERT INTO platform_budget (day, bucket, units) VALUES (?, ?, ?) ON CONFLICT(day, bucket) DO UPDATE SET units = units + excluded.units').run(day, bucket, Math.max(0, Math.round(units)));
 }
 
 // What an account has used this calendar month of the things a plan limits by count (Shorts cut, AI calls).

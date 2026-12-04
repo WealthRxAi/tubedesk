@@ -5,7 +5,7 @@ import express from 'express';
 import http from 'node:http';
 import net from 'node:net';
 import { withAccount, holdAccount } from '../db.js';
-import { api } from '../routes/api.js';
+import { hostedApi as api } from './research-routes.js';
 
 const shell = express(); // supplies the settings Express responses look up (etag, json spaces…)
 shell.disable('x-powered-by');
