@@ -1,79 +1,6 @@
 // The TubeDesk web app. No framework and no build step: one module that draws each screen from the hosted API.
 // Everything shown comes from the signed-in account; every piece of text is set as text, never as HTML.
-
-const $ = (sel, root = document) => root.querySelector(sel);
-function h(tag, attrs, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (v === false || v === null || v === undefined) continue;
-    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v);
-  }
-  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-  return e;
-}
-/** Replace an element's contents, skipping empty values (the DOM would print them as the word "null"). */
-function fill(el, ...kids) { el.replaceChildren(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return el; }
-const num = n => Number(n || 0).toLocaleString();
-const when = iso => { try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return ''; } };
-
-class ApiError extends Error { constructor(message, status, extra) { super(message); this.status = status; Object.assign(this, extra); } }
-async function api(path, { method = 'GET', body } = {}) {
-  let res;
-  try {
-    res = await fetch(path, { method, headers: { 'x-requested-with': 'tubedesk', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
-  } catch { throw new ApiError('TubeDesk could not be reached. Check your connection and try again.', 0); }
-  if (res.status === 401) { location.href = '/'; throw new ApiError('Signed out.', 401); }
-  const text = await res.text(); let data; try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-  if (!res.ok) {
-    const msg = res.status === 429 && !data?.error ? 'Too many requests at once. Wait a minute and try again.' : data?.error || 'Something went wrong on our side. Try again in a moment.';
-    throw new ApiError(msg, res.status, { upgrade: data?.upgrade, needs: data?.needs });
-  }
-  return data;
-}
-
-// remembered per browser only; a browser that blocks storage simply starts on the first channel
-const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } }, del: k => { try { localStorage.removeItem(k); } catch { /* */ } } };
-const state = { me: null, home: null, channelId: store.get('td_channel') };
-const view = $('#view');
-const enc = encodeURIComponent;
-
-// ---------- small building blocks ----------
-function notice(text, kind = '', ...acts) {
-  return h('div', { class: `notice ${kind}`, role: kind === 'bad' ? 'alert' : 'status' }, text, acts.length ? h('div', { class: 'acts' }, acts) : null);
-}
-/** Show an error where the person is looking. A plan limit becomes an invitation, not a dead end. */
-function problem(e) {
-  if (e.status === 402) return notice(e.message.replace(/\s*Upgrade at https?:\S+/, '').replace(/:\s*https?:\S+$/, '.'), 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans'));
-  return notice(e.message, e.status === 429 ? 'warn' : 'bad');
-}
-function busy(button, fn) {
-  return async ev => {
-    ev?.preventDefault?.();
-    if (button.disabled) return;
-    const label = button.textContent; button.disabled = true; button.textContent = 'Working…';
-    try { await fn(ev); } finally { button.disabled = false; button.textContent = label; }
-  };
-}
-const loading = text => h('p', { class: 'loading' }, text || 'Loading…');
-function setTitle(t) { document.title = t ? `${t} | TubeDesk` : 'TubeDesk'; }
-
-// ---------- data ----------
-async function loadMe() {
-  state.me = await api('/api/me');
-  const ids = state.me.channels.map(c => c.id);
-  if (!ids.includes(state.channelId)) state.channelId = ids[0] || null;
-  const sel = $('#channel');
-  sel.textContent = '';
-  for (const c of state.me.channels) sel.append(h('option', { value: c.id }, c.title || c.id));
-  sel.value = state.channelId || '';
-  sel.hidden = state.me.channels.length < 2;
-  $('#plan').textContent = `${state.me.account.planName} plan`;
-}
-async function loadHome(force) {
-  if (state.home && !force && state.home.channel?.id === state.channelId) return state.home;
-  state.home = await api('/api/app/home' + (state.channelId ? `?channel=${enc(state.channelId)}` : ''));
-  return state.home;
-}
+import { $, h, fill, num, when, ApiError, api, store, state, view, enc, notice, problem, busy, loading, setTitle, loadMe, loadHome } from './ui.js';
 
 // ---------- the home screen ----------
 function standing(home) {
@@ -605,12 +532,17 @@ const TABS = ['next', 'growth', 'do'];
 let routing = 0;
 async function route() {
   const name = location.hash.replace(/^#\/?/, '').split('?')[0];
-  const fn = ROUTES[name] || showHome;
+  let fn = ROUTES[name], open = false;
+  if (!fn && /^[a-z][a-z-]{1,30}$/.test(name)) {
+    // a screen kept in its own file: screens/<route>.js, default export draws it; `needsChannel = false` lets it open with no channel
+    try { const mod = await import(`./screens/${name}.js`); fn = mod.default; open = mod.needsChannel === false; } catch { fn = null; }
+  }
+  fn = fn || showHome;
   const mine = ++routing;
   $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false');
   $('#home').hidden = !(name === '' || TABS.includes(name)) || !state.me.channels.length && name !== '';
   for (const b of document.querySelectorAll('.ask')) b.setAttribute('aria-selected', String(b.dataset.go === `#/${name}`));
-  if (name !== '' && !state.me.channels.length && !['plan', 'team', 'account', 'apps'].includes(name)) { location.hash = '#/'; return; }
+  if (name !== '' && !state.me.channels.length && !open && !['plan', 'team', 'account', 'apps'].includes(name)) { location.hash = '#/'; return; }
   try {
     if (TABS.includes(name) && !$('#hello').textContent) { const hm = await loadHome(); $('#hello').textContent = hm.channel?.title || 'Your channel'; $('#standing').textContent = hm.stillLoading ? '' : standing(hm); }
     await fn();
