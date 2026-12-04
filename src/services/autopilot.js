@@ -11,6 +11,7 @@ import { isAuthorized } from '../youtube/oauth.js';
 import { getChannel, syncVideos } from './channels.js';
 import { setThumbnail, assertThumbPath } from './packaging.js';
 import { ytGet, ytWrite } from '../youtube/client.js';
+import { changeScope, changedSummary, markUndone } from './changelog.js';
 import { scorePackages, buildCorpus, aiAvailable } from './radar.js';
 import * as reach from './reach.js';
 import * as render from './render.js';
@@ -281,11 +282,14 @@ async function runForVideoInner(videoId, { force = false, trigger = 'manual', pa
 }
 
 /** Push an action's title/thumbnail to YouTube and record exactly what went live (a partial success is still undoable). */
-async function finishApply(id, { video = null, diag = null, curScore = null, afterScore = null } = {}) {
+async function finishApply(id, { video = null, diag = null, curScore = null, afterScore = null, approved = false } = {}) {
   const a = getAction(id);
   const done = [], errors = [];
-  if (a.after_title) { try { await writeTitle(a.channel_id, a.video_id, a.after_title); done.push('title'); } catch (e) { errors.push('title: ' + e.message); } }
-  if (a.after_thumb_path) { try { await setThumbnail(a.channel_id, a.video_id, a.after_thumb_path); done.push('thumbnail'); } catch (e) { errors.push('thumbnail: ' + e.message); } }
+  // one change-log line for the swap; a suggestion the owner approved is theirs, an automatic swap is the autopilot's
+  await changeScope({ kind: 'autopilot', channelId: a.channel_id, videoId: a.video_id, undoRef: `autopilot:${id}`, actor: approved ? null : 'autopilot', summary: () => changedSummary(done, 1) }, async () => {
+    if (a.after_title) { try { await writeTitle(a.channel_id, a.video_id, a.after_title); done.push('title'); } catch (e) { errors.push('title: ' + e.message); } }
+    if (a.after_thumb_path) { try { await setThumbnail(a.channel_id, a.video_id, a.after_thumb_path); done.push('thumbnail'); } catch (e) { errors.push('thumbnail: ' + e.message); } }
+  });
   if (!done.length) {
     db.prepare("UPDATE autopilot_actions SET status = 'failed', message = ? WHERE id = ?").run('YouTube rejected the change: ' + errors.join('; '), id);
     return getAction(id);
@@ -322,7 +326,7 @@ export async function approve(id) {
       if (!snap) { back('suggested', null); throw Object.assign(new Error('Could not save the current thumbnail for undo, so nothing was applied. Try again.'), { status: 502 }); }
       db.prepare('UPDATE autopilot_actions SET before_thumb_path = ?, before_thumb_url = ? WHERE id = ?').run(snap, live.thumbnailUrl, id);
     }
-    return await finishApply(id);
+    return await finishApply(id, { approved: true });
   } finally { claimedNow.delete(scopeKey(id)); }
 }
 
@@ -338,16 +342,20 @@ export async function revert(id, { reason = 'Reverted by you.' } = {}) {
   const done = [], skipped = [];
   try {
     if (a.after_thumb_path && (!a.before_thumb_path || !fs.existsSync(a.before_thumb_path))) throw new Error('the original thumbnail file is missing, so it cannot be restored');
-    if (a.after_title) {
-      let liveTitle = null;
-      try { liveTitle = (await liveSnippet({ id: a.video_id, channel_id: a.channel_id, thumbnail: null })).title; } catch { liveTitle = db.prepare('SELECT title FROM videos WHERE id = ?').get(a.video_id)?.title; }
-      if (liveTitle && liveTitle !== a.after_title) skipped.push(`title (you changed it to "${liveTitle}" since)`);
-      else { await writeTitle(a.channel_id, a.video_id, a.before_title); done.push('title'); }
-    }
-    if (a.after_thumb_path) {
-      await setThumbnail(a.channel_id, a.video_id, a.before_thumb_path); done.push('thumbnail');
-    }
+    await changeScope({ kind: 'autopilot_undo', channelId: a.channel_id, videoId: a.video_id, actor: reason === 'Reverted by you.' ? null : 'autopilot', summary: () => changedSummary(done, 1, { undo: true }) }, async () => {
+      if (a.after_title) {
+        let liveTitle = null;
+        try { liveTitle = (await liveSnippet({ id: a.video_id, channel_id: a.channel_id, thumbnail: null })).title; } catch { liveTitle = db.prepare('SELECT title FROM videos WHERE id = ?').get(a.video_id)?.title; }
+        if (liveTitle && liveTitle !== a.after_title) skipped.push(`title (you changed it to "${liveTitle}" since)`);
+        else { await writeTitle(a.channel_id, a.video_id, a.before_title); done.push('title'); }
+      }
+      if (a.after_thumb_path) {
+        await setThumbnail(a.channel_id, a.video_id, a.before_thumb_path); done.push('thumbnail');
+      }
+    });
+    if (done.length) markUndone(`autopilot:${id}`);
   } catch (e) {
+    if (done.length) markUndone(`autopilot:${id}`);
     // Whatever was already restored stays recorded, so the log matches YouTube.
     if (done.length) db.prepare("UPDATE autopilot_actions SET status = 'reverted', outcome = TRIM(COALESCE(outcome, '') || ' ' || ?) WHERE id = ?").run(`Partly undone: restored ${done.join(' and ')}; ${e.message}.`, id);
     else db.prepare("UPDATE autopilot_actions SET status = 'applied', message = ? WHERE id = ?").run(`Undo failed: ${e.message}`, id);

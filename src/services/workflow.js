@@ -10,6 +10,7 @@ import { isAuthorized } from '../youtube/oauth.js';
 import * as ren from './render.js';
 import * as ai from './ai.js';
 import * as accounts from './accounts.js';
+import { changeScope, changedSummary, markUndone } from './changelog.js';
 
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
 registerSchema(`
@@ -125,14 +126,22 @@ export async function bulkApply(batchId) {
   save('applying');
   activeBulk++;
   try {
-    for (const c of JSON.parse(b.changes_json)) {
-      if (results[c.videoId]?.applied) continue;
-      if (c.problems.length) { results[c.videoId] = { videoId: c.videoId, skipped: c.problems.join('; ') }; continue; }
-      if (quotaToday().remaining < 51 + Number(getSetting('yt_quota_reserve', 500))) { results[c.videoId] = { videoId: c.videoId, skipped: 'quota — run apply again after the reset' }; continue; }
-      try { results[c.videoId] = { videoId: c.videoId, ...(await writeChange(b.channel_id, c, undoOf ? { from: 'before', to: 'after' } : {})) }; }
-      catch (e) { results[c.videoId] = { videoId: c.videoId, error: e.message }; }
-      save('applying');
-    }
+    // one line in the change log for the whole batch (services/changelog.js), with the reference Undo needs
+    await changeScope({ kind: undoOf ? 'bulk_undo' : 'bulk_edit', channelId: b.channel_id, undoRef: undoOf ? null : `bulk:${batchId}` }, async scope => {
+      const fields = new Set(); let done = 0;
+      scope.summary = () => changedSummary(['title', 'description', 'tags'].filter(f => fields.has(f)), done, { undo: !!undoOf });
+      for (const c of JSON.parse(b.changes_json)) {
+        if (results[c.videoId]?.applied) continue;
+        if (c.problems.length) { results[c.videoId] = { videoId: c.videoId, skipped: c.problems.join('; ') }; continue; }
+        if (quotaToday().remaining < 51 + Number(getSetting('yt_quota_reserve', 500))) { results[c.videoId] = { videoId: c.videoId, skipped: 'quota — run apply again after the reset' }; continue; }
+        try {
+          results[c.videoId] = { videoId: c.videoId, ...(await writeChange(b.channel_id, c, undoOf ? { from: 'before', to: 'after' } : {})) };
+          if (results[c.videoId].applied) { done++; for (const f of results[c.videoId].applied) fields.add(f); }
+        }
+        catch (e) { results[c.videoId] = { videoId: c.videoId, error: e.message }; }
+        save('applying');
+      }
+    });
   } finally { activeBulk--; }
   const list = Object.values(results);
   const leftover = list.some(r => /^quota/.test(r.skipped || ''));
@@ -155,7 +164,9 @@ export async function bulkUndo(batchId) {
   if (!back.length) throw err('Nothing to undo.');
   const id = db.prepare('INSERT INTO bulk_batches (channel_id, ops_json, changes_json, undo_of) VALUES (?, ?, ?, ?)').run(b.channel_id, JSON.stringify([{ undo: batchId }]), JSON.stringify(back), batchId).lastInsertRowid;
   db.prepare("UPDATE bulk_batches SET status = 'undone' WHERE id = ? AND status IN ('applied', 'partial')").run(batchId);
-  return { undoBatch: id, ...(await bulkApply(id)) };
+  const out = await bulkApply(id);
+  if (out.applied) markUndone(`bulk:${batchId}`);
+  return { undoBatch: id, ...out };
 }
 export function bulkBatches(channelId, limit = 20) {
   return db.prepare('SELECT id, status, ops_json, created_at, applied_at, undo_of, json_array_length(changes_json) n FROM bulk_batches WHERE channel_id = ? ORDER BY id DESC LIMIT ?').all(channelId, limit).map(r => ({ ...r, ops: JSON.parse(r.ops_json), ops_json: undefined }));

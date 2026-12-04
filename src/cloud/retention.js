@@ -14,6 +14,10 @@ export const REVOKED_DAYS = 6; // purge on day 6 so a daily job never lands afte
 
 const tables = () => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'index_fts%'").all().map(r => r.name);
 const columns = t => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
+// The change log holds no YouTube content (which video, what kind of change, when): it is the creator's record of what
+// TubeDesk did, so it is not swept with a video's rows. It goes when its channel is disconnected, and any entry that
+// does hold YouTube content (yt_data = 1) follows the 30-day rule in enforce().
+const KEPT = new Set(['change_log']);
 const chunks = (list, n = 400) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
 
 /** Delete every stored row that belongs to these videos, in whichever tables hold them. */
@@ -24,7 +28,7 @@ function deleteVideoRows(videoIds) {
     const marks = part.map(() => '?').join(',');
     for (const t of tables()) {
       const cols = columns(t);
-      if (t !== 'videos' && cols.includes('video_id')) n += db.prepare(`DELETE FROM ${t} WHERE video_id IN (${marks})`).run(...part).changes;
+      if (t !== 'videos' && !KEPT.has(t) && cols.includes('video_id')) n += db.prepare(`DELETE FROM ${t} WHERE video_id IN (${marks})`).run(...part).changes;
     }
     n += db.prepare(`DELETE FROM snapshots WHERE entity_type = 'video' AND entity_id IN (${marks})`).run(...part).changes;
     n += db.prepare(`DELETE FROM videos WHERE id IN (${marks})`).run(...part).changes;
@@ -46,7 +50,7 @@ export function purgeChannel(channelId, { keepConnection = false } = {}) {
   return db.transaction(() => {
     let rows = deleteVideoRows(db.prepare('SELECT id FROM videos WHERE channel_id = ?').all(id).map(r => r.id));
     for (const t of tables()) {
-      if (t === 'channels') continue;
+      if (t === 'channels' || KEPT.has(t)) continue;
       const cols = columns(t);
       for (const c of ['channel_id', 'owned_channel_id', 'competitor_channel_id', 'owner_channel_id']) {
         if (cols.includes(c)) rows += db.prepare(`DELETE FROM ${t} WHERE ${c} = ?`).run(id).changes;
@@ -55,7 +59,8 @@ export function purgeChannel(channelId, { keepConnection = false } = {}) {
     rows += db.prepare("DELETE FROM snapshots WHERE entity_type = 'channel' AND entity_id = ?").run(id).changes;
     rows += db.prepare("DELETE FROM settings WHERE key LIKE '%' || ? || '%'").run(id).changes;
     if (keepConnection) db.prepare('UPDATE channels SET last_synced = NULL WHERE id = ?').run(id);
-    else { clearTokens(id); rows += db.prepare('DELETE FROM channels WHERE id = ?').run(id).changes; }
+    else { try { rows += db.prepare('DELETE FROM change_log WHERE channel_id = ?').run(id).changes; } catch { /* no change was ever made here */ }
+      clearTokens(id); rows += db.prepare('DELETE FROM channels WHERE id = ?').run(id).changes; }
     return rows;
   })();
 }
@@ -99,6 +104,7 @@ export function enforce({ now = Date.now() } = {}) {
       out.indexRows += db.prepare(`DELETE FROM ${t} WHERE ${col} < ? AND ${col} < ?`).run(staleBefore, sqlStale).changes;
     } catch { /* table belongs to a feature this database never used */ }
   }
+  try { out.indexRows += db.prepare('DELETE FROM change_log WHERE yt_data = 1 AND at < ?').run(staleBefore).changes; } catch { /* no change log yet */ }
   // downloaded YouTube thumbnails (not the customer's own uploads or made images, which sit in sub-folders)
   try {
     const dir = path.join(dataDir(), 'thumbs');

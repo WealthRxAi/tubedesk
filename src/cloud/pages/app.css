@@ -187,3 +187,10 @@ progress { width: 100%; height: 10px; margin-top: 10px; accent-color: var(--coba
 input[type=file] { max-width: 100%; }
 @media (max-width: 640px) { div.search { flex-direction: column; align-items: stretch; } }
 .diff .lab { display: block; font: 600 13px/1.4 var(--body); color: var(--muted); text-decoration: none; }
+.rows.changes .head { flex-wrap: wrap; }
+.rows.changes .head > div { flex: 1 1 260px; overflow-wrap: anywhere; }
+.rows.changes .meta a { color: inherit; }
+.card.included ul { margin: 6px 0 0; padding-left: 20px; }
+.card.included li { margin: 4px 0; }
+.view .block { margin-top: 28px; }
+.view h2.gap { margin-top: 28px; }

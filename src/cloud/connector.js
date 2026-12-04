@@ -9,6 +9,9 @@ import { getSetting } from '../db.js';
 import { sign, verify } from '../lib/secretbox.js';
 import * as control from './control.js';
 import { toolList, runHostedTool } from './tools.js';
+import { track } from './events.js';
+import { isOff, OFF_MESSAGE, hit } from './limits.js';
+import { withActor } from '../services/changelog.js';
 
 const VERSION = '1.0.0';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -25,6 +28,7 @@ Speak plainly to the user: say what you found and what you suggest, not which to
 /** An error an AI app can act on: what happened and what the user can do, never internal text. */
 function plainError(e) {
   const m = String(e?.message || '');
+  if (e?.feature || e?.status === 429 || e?.status === 503) return m; // switched off for maintenance, or a limit: the message is already plain
   if (/fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|timed out|aborted/i.test(m)) return 'YouTube did not answer. Nothing was changed. Do not retry more than once; tell the user to try again in a few minutes.';
   if (e?.status === 402) return m.replace(/\s*Upgrade at https?:\S+/, '').replace(/:\s*https?:\S+$/, '.') + ' Tell the user; do not retry.';
   if (/No source file|captions not allowed|Upload the original video file/i.test(m)) return `This video has no source file in TubeDesk. Ask the user to upload the original video file on the Shorts page of the TubeDesk website, then try again.`;
@@ -132,9 +136,10 @@ export function connectorPublicRoutes({ limiter }) {
     else if (b.grant_type === 'refresh_token') out = control.refreshGrant({ refreshToken: b.refresh_token, clientId: b.client_id });
     else return res.status(400).json({ error: 'unsupported_grant_type' });
     if (out.error) return res.status(400).json({ error: out.error, error_description: 'The code or token is invalid, expired or already used.' });
+    if (b.grant_type === 'authorization_code') track(out.accountId, 'ai_app_connected'); // the app's name is not recorded
     res.json({ access_token: out.access_token, token_type: 'Bearer', expires_in: out.expires_in, refresh_token: out.refresh_token, scope: 'tubedesk' });
   });
-  r.post('/oauth/revoke', noStore, form, (req, res) => { control.revokeToken(String(req.body?.token || '')); res.json({}); }); // always 200, per RFC 7009
+  r.post('/oauth/revoke', limiter({ windowMs: 60_000, max: 60, keyOf: req => req.ip }), noStore, form, (req, res) => { control.revokeToken(String(req.body?.token || '')); res.json({}); }); // always 200, per RFC 7009
 
   // ---------- MCP ----------
   const challenge = res => res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${base()}/.well-known/oauth-protected-resource"`);
@@ -149,13 +154,23 @@ export function connectorPublicRoutes({ limiter }) {
     if (req.method === 'DELETE') return res.sendStatus(204); // nothing to end: every call stands alone
     if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Send JSON-RPC with POST.' } }); }
     const body = req.body;
+    if (isOff('connector')) return res.status(503).json({ jsonrpc: '2.0', id: body?.id ?? null, error: { code: -32002, message: OFF_MESSAGE } }); // the kill switch
     const ctx = { accountId: req.mcp.account.id, base: base() };
+    if (Array.isArray(body) && (!body.length || body.length > 20)) return res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid batch.' } });
+    // each tool call counts against the account's per-minute ceiling, however the calls are batched
+    const calls = (Array.isArray(body) ? body : [body]).filter(m => m?.method === 'tools/call').length;
+    if (calls) {
+      try { hit(req.mcp.account.id, 'tool_calls', calls); }
+      catch (e) { res.setHeader('Retry-After', e.retryAfter); return res.status(429).json({ jsonrpc: '2.0', id: Array.isArray(body) ? null : body?.id ?? null, error: { code: -32003, message: e.message } }); }
+    }
+    // changes made through this connection are shown on the Recent changes screen as made by this AI app
+    const app = control.getClient(req.mcp.clientId)?.name || 'AI app';
+    const run = m => withActor(`ai:${app}`, () => handleMessage(m, ctx));
     if (Array.isArray(body)) {
-      if (!body.length || body.length > 20) return res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid batch.' } });
-      const out = (await Promise.all(body.map(m => handleMessage(m, ctx)))).filter(Boolean);
+      const out = (await Promise.all(body.map(run))).filter(Boolean);
       return out.length ? res.json(out) : res.sendStatus(202);
     }
-    const out = await handleMessage(body, ctx);
+    const out = await run(body);
     return out ? res.json(out) : res.sendStatus(202);
   }));
   return r;

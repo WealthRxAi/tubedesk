@@ -69,7 +69,7 @@ export async function loadMe() {
   for (const c of state.me.channels) sel.append(h('option', { value: c.id }, c.title || c.id));
   sel.value = state.channelId || '';
   sel.hidden = state.me.channels.length < 2;
-  $('#plan').textContent = `${state.me.account.planName} plan`;
+  $('#plan').textContent = state.me.launchFree && state.me.account.planName === 'Creator' ? 'Free while we launch' : `${state.me.account.planName} plan`;
 }
 export async function loadHome(force) {
   if (state.home && !force && state.home.channel?.id === state.channelId) return state.home;

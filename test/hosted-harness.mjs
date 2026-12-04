@@ -3,7 +3,16 @@
 import { spawn } from 'node:child_process'; import http from 'node:http'; import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { startMock } from './mock-youtube.js';
 const YT='https://www.googleapis.com/auth/youtube.force-ssl', YTA='https://www.googleapis.com/auth/yt-analytics.readonly';
-const USERS={ alice:{sub:'g-alice',email:'alice@example.com',name:'Alice Baker',channel:'UCowner00000000000000001'} };
+// bob manages the same YouTube channel as alice (two Google accounts, one channel), for tests of who may connect it
+const USERS={ alice:{sub:'g-alice',email:'alice@example.com',name:'Alice Baker',channel:'UCowner00000000000000001'}, bob:{sub:'g-bob',email:'bob@example.com',name:'Bob Carter',channel:'UCowner00000000000000001'} };
+/** Sign a test user in through the mock Google. Returns { cookie, location (where the app sent them), call }. */
+export async function signIn(base, name, cookie='') {
+  const take=r=>{for(const c of r.headers.getSetCookie()){const kv=c.split('; ')[0]; const n=kv.split('=')[0]; cookie=cookie.split('; ').filter(x=>x&&!x.startsWith(n+'=')).concat(c.includes('Max-Age=0')?[]:[kv]).join('; ');}};
+  let r=await fetch(base+'/auth/google',{redirect:'manual',headers:{cookie}}); take(r); const state=new URL(r.headers.get('location')).searchParams.get('state');
+  r=await fetch(base+`/oauth/callback?code=CODE_${name}&state=${state}`,{redirect:'manual',headers:{cookie}}); take(r);
+  const call=async(p,{method='GET',body}={})=>{const res=await fetch(base+p,{method,headers:{cookie,origin:base,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined}); const t=await res.text(); try{return JSON.parse(t)}catch{return t}};
+  return {cookie,location:r.headers.get('location'),call};
+}
 export async function boot(port, extraEnv={}) {
   const m=await startMock(0);
   const g=await new Promise(r=>{ const s=http.createServer((req,res)=>{ const u=new URL(req.url,'http://x'); const json=(o,c=200)=>{res.writeHead(c,{'content-type':'application/json'});res.end(JSON.stringify(o));}; const who=(req.headers.authorization||'').replace('Bearer AT_','');
