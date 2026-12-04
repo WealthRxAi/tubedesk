@@ -66,6 +66,13 @@ export async function createCheckout(account, { plan, interval = 'month', quanti
   return { url: session.url };
 }
 /** Stripe's own page for changing card, plan or cancelling. */
+/** End an account's subscription at Stripe now (used when the account is deleted, so nobody is charged for a deleted account). */
+export async function cancelSubscription(account) {
+  if (!account?.stripe_subscription_id || !billingReady()) return { cancelled: false };
+  const res = await fetch(`${API()}/v1/subscriptions/${encodeURIComponent(account.stripe_subscription_id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${env('TUBEDESK_STRIPE_SECRET_KEY')}` }, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok && res.status !== 404) throw Object.assign(new Error('Your subscription could not be cancelled just now, so the account was not deleted. Try again in a minute, or cancel under Plan and billing first.'), { status: 503 });
+  return { cancelled: res.ok };
+}
 export async function createPortal(account) {
   if (!account.stripe_customer_id) throw Object.assign(new Error('This account has no paid plan to manage.'), { status: 400 });
   const s = await stripe('billing_portal/sessions', { customer: account.stripe_customer_id, return_url: `${publicUrl()}/` }, { idempotencyKey: `portal_${account.id}_${Math.floor(Date.now() / 60_000)}` });

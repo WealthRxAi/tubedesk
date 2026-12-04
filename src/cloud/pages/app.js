@@ -556,8 +556,8 @@ async function showTeam() {
   }))) : null;
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Team'),
-    t.seats <= 1 ? h('p', { class: 'sub' }, 'Team seats come with the Agency plan: up to 10 people working in one account.') : h('p', { class: 'sub' }, `${1 + t.members.length} of ${t.seats} seats in use. A teammate joins by signing in to TubeDesk with the email address you invite.`),
-    t.seats <= 1 && owner ? h('a', { class: 'button quiet', href: '#/plan' }, 'See plans') : null,
+    t.seats <= 1 ? h('p', { class: 'sub' }, state.me.launchFree ? 'Team seats are not part of the free launch. They arrive with the Agency plan when paid plans open: up to 10 people working in one account.' : 'Team seats come with the Agency plan: up to 10 people working in one account.') : h('p', { class: 'sub' }, `${1 + t.members.length} of ${t.seats} seats in use. A teammate joins by signing in to TubeDesk with the email address you invite.`),
+    t.seats <= 1 && owner && !state.me.launchFree ? h('a', { class: 'button quiet', href: '#/plan' }, 'See plans') : null,
     msg,
     t.seats > 1 && owner ? h('form', { class: 'search', onsubmit: busy(invite, async () => {
       try { await api('/api/team/invite', { method: 'POST', body: { email: email.value } }); showTeam(); } catch (e) { fill(msg, problem(e)); }

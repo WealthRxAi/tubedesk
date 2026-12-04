@@ -45,6 +45,13 @@ const publicUrl = () => (getSetting('public_base_url', '') || '').replace(/\/$/,
 const isHttps = () => publicUrl().startsWith('https://');
 const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+function stripPaths(v) {
+  if (Array.isArray(v)) return v.map(stripPaths);
+  if (!v || typeof v !== 'object') return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) { if (typeof x === 'string' && x.includes(ACCOUNTS_DIR)) continue; out[k] = stripPaths(x); }
+  return out;
+}
 function cookies(req) {
   const out = {};
   for (const part of String(req.headers.cookie || '').split(';')) {
@@ -384,6 +391,7 @@ export function createCloudApp() {
   app.delete('/api/account', requireAccount, requireOwner, w(async (req, res) => {
     if (req.body?.confirm !== 'delete my account') return res.status(400).json({ error: 'Send {"confirm":"delete my account"} to delete the account and all of its data.' });
     const id = req.account.id;
+    await (await import('./billing.js')).cancelSubscription(req.account); // stops here, with a plain message, if Stripe cannot be reached
     const tokens = runAs(id, () => listChannels('owned').map(c => getTokens(c.id)).filter(Boolean));
     await Promise.all([...new Set(tokens.map(t => t.refresh_token || t.access_token))].map(revoke));
     control.deleteAccount(id);
@@ -464,6 +472,9 @@ export function createCloudApp() {
     res.on('close', () => clearTimeout(timer));
     // who is making any change this request leads to, for the Recent changes screen
     const actor = req.role === 'owner' ? 'you' : `teammate:${req.user.email || req.user.name || 'member'}`;
+    // no answer to a customer carries a path on the server: such fields are dropped on the way out
+    const sendJson = res.json.bind(res);
+    res.json = body => sendJson(body && typeof body === 'object' && JSON.stringify(body).includes(ACCOUNTS_DIR) ? stripPaths(body) : body);
     withAccount(req.account.id, () => withActor(actor, () => hostedApi(req, res, next)));
   }));
 
