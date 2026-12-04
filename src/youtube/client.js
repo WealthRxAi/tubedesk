@@ -180,7 +180,7 @@ export async function ytWrite(endpoint, { method = 'POST', params = {}, json = n
   if (rawBody) { headers['Content-Type'] = contentType || 'application/octet-stream'; body = rawBody; }
   else if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
   const t0 = Date.now();
-  const res = await fetchRetry(url, { method, headers, body }, { timeoutMs: 90_000, idempotent: IDEMPOTENT_WRITES.has(endpoint), retryStatus: retryable403 });
+  const res = await fetchRetry(url, { method, headers, body }, { timeoutMs: 90_000, idempotent: !CLOUD && IDEMPOTENT_WRITES.has(endpoint), retryStatus: retryable403 }); // hosted: a write is repeated only when it never left this server
   const ms = Date.now() - t0;
   const out = await res.json().catch(() => ({}));
   if (!res.ok) {

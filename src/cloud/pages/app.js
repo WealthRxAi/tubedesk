@@ -40,7 +40,9 @@ async function showHome() {
   }
   $('#standing').textContent = standing(home);
   const cards = todayCards(home);
-  fill(view, h('section', { class: 'view' }, h('h2', {}, 'Today'), cards.length ? h('div', { class: 'today' }, cards) : h('p', { class: 'sub' }, 'Nothing needs your attention right now. Pick a question above.')));
+  // the last refresh from YouTube did not work: say which day the numbers are from
+  const dated = home.stale ? notice(`${home.reason === 'allowance' ? 'Today\'s YouTube data allowance is used up' : 'YouTube could not be reached'}, so these numbers are from ${home.asOf ? when(home.asOf) : 'the last update'}. TubeDesk will try again by itself.`, 'warn') : null;
+  fill(view, h('section', { class: 'view' }, dated, h('h2', {}, 'Today'), cards.length ? h('div', { class: 'today' }, cards) : h('p', { class: 'sub' }, 'Nothing needs your attention right now. Pick a question above.')));
 }
 
 // ---------- What should I make next? ----------
@@ -579,6 +581,7 @@ async function boot() {
   $('#channel').addEventListener('change', e => { state.channelId = e.target.value; store.set('td_channel', state.channelId); state.home = null; $('#hello').textContent = ''; route(); });
   view.tabIndex = -1;
   try { await loadMe(); } catch (e) { if (e.status !== 401) fill(view, problem(e)); return; }
+  if (state.me.admin) $('#signout').before(h('a', { href: '#/admin' }, 'Service status')); // only the people who run TubeDesk
   banner();
   window.addEventListener('hashchange', route);
   route();

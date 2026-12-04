@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'; import http from 'node:http'; import crypto from 'node:crypto'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { startMock } from './mock-youtube.js';
 const YT='https://www.googleapis.com/auth/youtube.force-ssl', YTA='https://www.googleapis.com/auth/yt-analytics.readonly';
-const USERS={ alice:{sub:'g-alice',email:'alice@example.com',name:'Alice Baker',channel:'UCowner00000000000000001'} };
+const USERS={ alice:{sub:'g-alice',email:'alice@example.com',name:'Alice Baker',channel:'UCowner00000000000000001'}, bob:{sub:'g-bob',email:'bob@example.com',name:'Bob Stone',channel:'UCboo0000000000000000004'} };
 export async function boot(port, extraEnv={}) {
   const m=await startMock(0);
   const g=await new Promise(r=>{ const s=http.createServer((req,res)=>{ const u=new URL(req.url,'http://x'); const json=(o,c=200)=>{res.writeHead(c,{'content-type':'application/json'});res.end(JSON.stringify(o));}; const who=(req.headers.authorization||'').replace('Bearer AT_','');

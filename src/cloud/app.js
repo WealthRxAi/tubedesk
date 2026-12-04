@@ -21,6 +21,7 @@ import { installQuotaLedger, platformQuota } from './quota.js';
 import { runHostedTool } from './tools.js';
 import { uploadRoutes, installUploads } from './uploads.js';
 import { hostedPublishOn } from './plans.js';
+import * as ops from './ops.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
@@ -99,7 +100,14 @@ export function createCloudApp() {
     if (isHttps()) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     next();
   });
-  app.get('/healthz', (req, res) => res.json({ ok: true }));
+  // Is the service well? 200 { ok: true }, or 503 with the names of the checks that fail (ops.js). Nothing else is
+  // said here: this address is public.
+  app.get('/healthz', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (app.locals.shuttingDown) return res.status(503).json({ ok: false, failing: ['shutting_down'] });
+    const h = ops.health();
+    res.status(h.ok ? 200 : 503).json(h.ok ? { ok: true } : { ok: false, failing: h.failing });
+  });
   app.use(webhookRoute()); // before the JSON parser: Stripe signs the exact bytes it sent
 
   app.use(express.json({ limit: '2mb' }));
@@ -113,6 +121,7 @@ export function createCloudApp() {
     req.user = info?.user || null;       // the person
     req.account = info?.account || null; // the account they are working in (their own, or a team's)
     req.role = info?.role || null;       // owner | member
+    if (info) ops.seen(info.user.id);
     next();
   });
 
@@ -226,7 +235,7 @@ export function createCloudApp() {
       user: { email: req.user.email, name: req.user.name }, workspaces: control.workspaces(req.user.id),
       limits: { channels: l.channels, seats: l.seats, competitors: l.competitors, uploadMb: l.uploadMb, shortsPerMonth: l.shortsPerMonth },
       usage: { shorts: control.usageGet(req.account.id, 'shorts') },
-      features: { postToYouTube: hostedPublishOn() },
+      features: { postToYouTube: hostedPublishOn() }, ...(ops.isAdmin(req.user) ? { admin: true } : {}),
       channels: channels.map(c => ({ id: c.id, title: c.title, handle: c.handle, thumbnail: c.thumbnail, authorized: c.authorized, subscribers: c.subscriber_count })),
     });
   });
@@ -236,8 +245,30 @@ export function createCloudApp() {
     const args = req.query.channel ? { channelId: String(req.query.channel) } : {};
     const home = await runHostedTool(req.account.id, 'start', args, { base: publicUrl() });
     const shared = platformQuota();
-    res.json({ ...home, howToUse: undefined, connector: `${publicUrl()}/mcp`, sharedAllowanceLeft: !shared.exhausted && shared.remaining > 0 });
+    // when the last refresh from YouTube failed, the stored numbers still answer, marked with the day they are from
+    const stale = home.channel?.id ? runAs(req.account.id, () => ops.staleOf(home.channel.id)) : null;
+    res.json({ ...home, howToUse: undefined, connector: `${publicUrl()}/mcp`, sharedAllowanceLeft: !shared.exhausted && shared.remaining > 0, ...(stale || {}) });
   }));
+
+  // ---------- the owner of the service ----------
+  // Counts only (no customer data), and only for the people named in TUBEDESK_ADMIN_EMAILS. Everyone else, signed in
+  // or not, gets the same 404 as for an address that does not exist.
+  app.get('/api/admin/status', apiLimit, (req, res, next) => {
+    if (!req.user || !ops.isAdmin(req.user)) return next('route');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(ops.adminStatus());
+  });
+  // "Back up now": the same job that runs every night.
+  app.post('/api/admin/backup', apiLimit, w(async (req, res, next) => {
+    if (!req.user || !ops.isAdmin(req.user)) return next('route');
+    const { JOBS } = await import('./scheduler.js');
+    const { backupsOff } = await import('./config.js');
+    if (backupsOff() || !(process.env.TUBEDESK_BACKUP_KEY || '').trim()) return res.status(409).json({ error: 'Backups are switched off for this server.' });
+    const r = await JOBS.backup();
+    if (!r.file) return res.status(500).json({ error: 'The backup could not be made. The server log says why.' });
+    res.json({ made: true, file: r.file, accounts: r.accounts, offsite: !!r.uploaded, offsiteProblem: r.failed ? 'The copy to your storage bucket did not work. The backup on the server is fine.' : null });
+  }));
+  app.all('/api/admin/*', (req, res) => res.status(404).json({ error: 'Not found.' }));
 
   // ---------- billing ----------
   app.get('/api/billing', requireAccount, (req, res) => res.json(billingSummary(req.account, usageOf(req.account))));
@@ -301,6 +332,21 @@ export function createCloudApp() {
     try { req.body = await hostedRules(req.account, req.method, req.path, req.body); }
     catch (e) { return res.status(e.status || 500).json({ error: e.message, ...(e.upgrade ? { upgrade: e.upgrade, needs: e.needs } : {}) }); }
     req.headers['x-tubedesk-origin'] = 'remote'; // also apply the rules TubeDesk already has for callers that are not on the owner's Mac
+    // "Refresh this channel": when YouTube is down or today's allowance is used up, answer from what is stored,
+    // marked with the date it is from, instead of failing. A refresh that works clears the mark.
+    const sync = req.method === 'POST' && /^\/channels\/([^/]+)\/sync\/?$/.exec(req.path);
+    if (sync) {
+      const channelId = decodeURIComponent(sync[1]), accountId = req.account.id;
+      req.onApiError = (err, r) => {
+        if (!ops.isOutage(err)) return false;
+        const channel = getChannel(channelId);
+        if (!channel) return false;
+        ops.noteRefresh(channelId, err); r.locals.stale = true;
+        r.json({ synced: 0, ...ops.staleOf(channelId), channel: { id: channel.id, title: channel.title, videos: channel.video_count } });
+        return true;
+      };
+      res.on('finish', () => { if (res.statusCode === 200 && !res.locals.stale) { try { runAs(accountId, () => ops.noteRefresh(channelId, null)); } catch { /* the account was deleted meanwhile */ } } });
+    }
     const release = holdAccount(req.account.id);
     res.on('close', release);
     withAccount(req.account.id, () => api(req, res, next));

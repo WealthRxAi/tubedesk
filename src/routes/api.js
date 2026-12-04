@@ -647,6 +647,7 @@ api.post('/ext/save', w(async (req, res) => {
 
 // ---------- error handler ----------
 api.use((err, req, res, next) => {
+  if (req.onApiError?.(err, res)) return; // hosted: a route may answer from stored data when YouTube is unavailable
   const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
   if (status >= 500) console.error('[api]', req.method, req.path, err);
   res.status(status).json({ error: err.message, reason: err.reason || err.name, endpoint: err.endpoint });
