@@ -215,7 +215,7 @@ export async function suggest(query, { country = 'US', lang = 'en' } = {}) {
     return list;
   } catch (e) {
     logApi({ api: 'suggest', endpoint: 'suggest', units: 0, cached: 0, ms: Date.now() - t0, ok: 0 });
-    return [];
+    return Object.assign([], { failed: true }); // empty, and marked so callers can tell an outage from "nobody searches this"
   }
 }
 

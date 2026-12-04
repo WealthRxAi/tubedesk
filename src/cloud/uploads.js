@@ -48,6 +48,8 @@ export function remove(id) {
   if (!r) return false;
   fs.rmSync(path.join(dir(), path.basename(r.file)), { force: true });
   db.prepare('DELETE FROM uploads WHERE id = ?').run(r.id);
+  // the spoken words made from the file go with it, unless a newer upload of the same video is still here
+  if (!db.prepare('SELECT 1 FROM uploads WHERE video_id = ?').get(r.video_id)) { try { db.prepare('DELETE FROM transcripts WHERE video_id = ?').run(r.video_id); } catch { /* never transcribed */ } }
   return true;
 }
 /** Delete uploads past their keep time, and any file in the folder no row points to. Returns how many files went. */

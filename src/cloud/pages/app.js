@@ -147,7 +147,19 @@ function fixEditor(video, key, onChanged) {
         );
       } catch (e) { fill(out, problem(e)); }
     }));
-    fill(box, h('label', {}, h('div', { class: 'count' }, spec.hint), field), count, h('div', { class: 'acts' }, previewBtn), out);
+    const suggestBtn = spec.field === 'tags' ? h('button', { class: 'button small quiet', type: 'button' }, 'Suggest tags') : null;
+    suggestBtn?.addEventListener('click', busy(suggestBtn, async () => {
+      try {
+        const v = await api(`/api/videos/${enc(video.id)}`);
+        const r = await api('/api/packaging/tags', { method: 'POST', body: { title: v.title, description: v.description || '' } });
+        const have = field.value.split(',').map(x => x.trim()).filter(Boolean);
+        const merged = [...new Set([...have, ...(r.tags || [])])].slice(0, 15);
+        if (merged.length === have.length) return fill(out, notice('No new tags to suggest for this title.'));
+        field.value = merged.join(', '); tick();
+        fill(out, notice('Suggested from this video\'s title and what people search for. Remove any that do not fit, then preview.'));
+      } catch (e) { fill(out, problem(e)); }
+    }));
+    fill(box, h('label', {}, h('div', { class: 'count' }, spec.hint), field), count, h('div', { class: 'acts' }, previewBtn, suggestBtn), out);
   })();
   return box;
 }
@@ -168,15 +180,18 @@ async function showGrowth() {
       if (body.childNodes.length) return fill(body);
       if (!EDITS[fix.key]) return fill(body, notice(fix.fix || 'This one is changed in YouTube Studio.'));
       try { health = health || await api(`/api/channels/${enc(state.channelId)}/health`); } catch (e) { return fill(body, problem(e)); }
-      const vids = (health.issues || []).filter(i => i.problems.includes(fix.key)).slice(0, 8);
+      const vids = (health.issues || []).filter(i => i.problems.includes(fix.key)).slice(0, 60);
+      const more = h('button', { class: 'button small quiet', type: 'button', style: 'margin-top:12px' }, `Show ${vids.length - 8} more`);
+      more.addEventListener('click', () => { for (const li of body.querySelectorAll('li[hidden]')) li.hidden = false; more.remove(); });
       fill(body, 
         h('p', { class: 'sub', style: 'margin-top:10px' }, `${fix.fix} Your most-viewed videos are first.`),
-        h('ul', { class: 'rows' }, vids.map(v => {
+        h('ul', { class: 'rows' }, vids.map((v, n) => {
           const slot = h('div', {});
           const edit = h('button', { class: 'link', type: 'button' }, 'Edit');
           edit.addEventListener('click', () => { if (slot.childNodes.length) fill(slot); else fill(slot, fixEditor(v, fix.key, () => { state.home = null; })); });
-          return h('li', {}, h('div', { class: 'head' }, h('div', {}, v.title, h('div', { class: 'meta' }, `${num(v.view_count)} views`)), edit), slot);
+          return h('li', { hidden: n >= 8 }, h('div', { class: 'head' }, h('div', {}, v.title, h('div', { class: 'meta' }, `${num(v.view_count)} views`)), edit), slot);
         })),
+        vids.length > 8 ? more : null,
       );
     }));
     fixList.append(h('li', {}, h('div', { class: 'head' }, h('div', {}, h('h3', {}, fix.problem), h('div', { class: 'meta' }, `${fix.videosAffected} of ${fix.of} videos`)), open), body));
