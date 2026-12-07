@@ -203,14 +203,14 @@ export async function bootstrap(row, { force = false, log = () => {} } = {}) {
   const u = uname(row); let c = ensureCfg(u);
   if (c.bootstrapped_at && c.niche && !force) return pubCfg(c);
   const ch = row.channel_id ? db.prepare('SELECT title, handle, description FROM channels WHERE id = ?').get(row.channel_id) : null;
-  const caps = ownCaptions(u, 25).map(m => `- ${String(m.caption || '').replace(/\s+/g, ' ').slice(0, 220)}${m.views != null ? ` (${m.views} views)` : ''}`);
+  const caps = ownCaptions(u, 25).map(m => `- ${String(m.published_at || '').slice(0, 10)}: ${String(m.caption || '').replace(/\s+/g, ' ').slice(0, 220)}${m.views != null ? ` (${m.views} views)` : ''}`);
   log('writing the brand profile');
   const out = await deps.ask('igagent_profile', `You are setting up an automated Instagram Reels channel for the account @${u}.
 ${ch ? `It belongs to the brand "${ch.title}"${ch.handle ? ` (${ch.handle})` : ''} on YouTube. Channel description: ${String(ch.description || '').slice(0, 800)}` : 'It is not linked to a YouTube channel.'}
 Its recent posts (newest first):
 ${caps.join('\n') || '(no posts yet — infer from the username)'}
 
-Write the account's brand profile for daily faceless reels that this account would plausibly post. Return JSON:
+Write the account's brand profile for daily faceless reels. The newest posts show where the account is going now; older posts on a different subject are a past direction — leave them out of the profile.${ch ? ' The niche must fit the YouTube brand above.' : ''} Keep it to one clear niche. Return JSON:
 {"niche": "one sentence: what the account is about",
  "audience": "one sentence: who watches and what they want",
  "voice": "one sentence: how the narration and replies sound (tone, vocabulary, what it never does)",
@@ -297,7 +297,7 @@ ${list('Hook bank — new hooks written for this account\'s past hits (id: topic
 ${list('Lessons from this account\'s flops (follow them):', lessons, l => `- ${l}`)}
 ${list('Topics already used (do not repeat):', recent, t => `- ${t}`)}
 
-Choose one topic this audience will stop scrolling for. Learn from the patterns (topics, hook shapes), never copy anyone's wording.
+Choose one topic inside the account's niche that this audience will stop scrolling for — ignore research items outside the niche, even if they did well. Learn from the patterns (topics, hook shapes), never copy anyone's wording.
 If a hook-bank hook fits, you may re-run its topic with that hook (set useHookId). Return JSON:
 {"topic": "the reel's subject in under 10 words", "angle": "the specific promise of the reel", "hookShape": "the hook pattern you use and which outlier it came from",
  "hook": "the first spoken sentence, under 14 words", "why": "one sentence", "useHookId": null}`, { json: true });
@@ -326,14 +326,23 @@ export function normalizeScript(out) {
 
 // ---------- 4. fact check ----------
 export async function factCheck(sc) {
-  const out = await deps.ask('igagent_factcheck', `You are a strict fact checker for a short video script. Check every factual claim (numbers, names, dates, how things work, cause and effect).
+  const out = await deps.ask('igagent_factcheck', `You are a strict fact checker for a short video script. Check every real-world factual claim (numbers, names, dates, how things work, cause and effect, what a product or law does).
 Scenes (JSON): ${JSON.stringify(sc.scenes.map(s => ({ line: s.line, onScreen: s.onScreen })))}
-Mark each claim "true", "false" or "unsure". Opinions and advice framed as advice are fine. Return JSON:
-{"claims": [{"claim": "...", "verdict": "true|false|unsure", "note": "..."}], "ok": true|false,
- "scenes": null or the full scenes array with ONLY the false/unsure lines rewritten so they are true (same number of scenes, same keys, keep onScreen and visual unless they carry the wrong claim)}`, { json: true });
+Give each claim a kind: "fact" (a statement about the real world), "story" (an event inside a clearly fictional or comedic skit) or "opinion" (advice, taste, a take). Only facts get "true", "false" or "unsure"; stories and opinions are always "true".
+If any fact is false or unsure, rewrite ONLY those lines so every fact is true (or drop the claim), and return the full scenes array (same number of scenes, same keys); otherwise scenes is null.
+Return JSON: {"claims": [{"claim": "...", "kind": "fact|story|opinion", "verdict": "true|false|unsure", "note": "..."}], "ok": true|false, "scenes": null}`, { json: true });
   const claims = Array.isArray(out?.claims) ? out.claims : [];
-  const bad = claims.filter(c => c.verdict && c.verdict !== 'true');
-  return { ok: out?.ok !== false && !bad.length, claims, bad, fixed: Array.isArray(out?.scenes) && out.scenes.length ? normalizeScript({ scenes: out.scenes.map((s, i) => ({ ...sc.scenes[i], ...s })), headline: sc.headline }) : null };
+  const bad = claims.filter(c => (c.kind || 'fact') === 'fact' && c.verdict && c.verdict !== 'true');
+  return { ok: !bad.length, claims, bad, fixed: Array.isArray(out?.scenes) && out.scenes.length ? normalizeScript({ scenes: out.scenes.map((s, i) => ({ ...sc.scenes[i], ...s })), headline: sc.headline }) : null };
+}
+
+async function rewriteClaims(row, cfg, sc, bad) {
+  const out = await deps.ask('igagent_script', `You wrote this reel script for @${uname(row)}. A fact checker flagged these claims as false or unverifiable:
+${bad.map(c => `- ${c.claim} (${c.verdict}: ${c.note || ''})`).join('\n')}
+Scenes (JSON): ${JSON.stringify(sc.scenes)}
+Rewrite only the lines that carry those claims so every real-world claim is true, or drop the claim. Keep the hook, the number of scenes and the keys.
+Return JSON: {"scenes": [...], "headline": "${sc.headline}"}`, { json: true });
+  return normalizeScript(out);
 }
 
 // ---------- 5. timing, visuals, timeline ----------
@@ -474,8 +483,8 @@ export async function makeReel(sel, { force = false } = {}) {
       let fc = await factCheck(sc);
       if (!fc.ok) {
         log(`fact check flagged ${fc.bad.length} claim(s): ${fc.bad.map(c => c.claim).join(' | ').slice(0, 300)}`);
-        if (!fc.fixed) throw Object.assign(err('Held: the fact check flagged claims and returned no fix.'), { hold: true, fc });
-        sc = fc.fixed; const fc2 = await factCheck(sc);
+        sc = fc.fixed || await rewriteClaims(row, cfg, sc, fc.bad);
+        const fc2 = await factCheck(sc);
         if (!fc2.ok) throw Object.assign(err(`Held: claims still unverified after a rewrite (${fc2.bad.map(c => c.claim).join(' | ').slice(0, 200)}).`), { hold: true, fc: fc2 });
         fc = { ...fc2, rewritten: true };
       }

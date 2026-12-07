@@ -44,7 +44,7 @@ const fakeAsk = async (feature, prompt, opts = {}) => {
     case 'igagent_profile': return { niche: 'AI agents for builders', audience: 'non-coders who build with AI', voice: 'direct, practical', style: 'flat illustration', keywords: ['ai agents', 'claude code'], watch: ['someone'], palette: { bg: '#111111', accent: '#ff5500', text: '#ffffff', muted: '#888888' } };
     case 'igagent_strategy': return { topic: 'Split one agent into many', angle: 'smaller agents fail less', hookShape: 'mistake hook', hook: 'Most people use AI agents wrong.', why: 'mistake hooks win here', useHookId: null };
     case 'igagent_script': return { scenes: SCENES, headline: 'Agents done right' };
-    case 'igagent_factcheck': factChecks++; return failFacts-- > 0 ? { ok: false, claims: [{ claim: 'x', verdict: 'unsure' }], scenes: SCENES } : { ok: true, claims: [{ claim: 'small agents are easier to check', verdict: 'true' }], scenes: null };
+    case 'igagent_factcheck': factChecks++; return failFacts-- > 0 ? { ok: false, claims: [{ claim: 'x', kind: 'fact', verdict: 'unsure' }, { claim: 'a skit event', kind: 'story', verdict: 'unsure' }], scenes: null } : { ok: true, claims: [{ claim: 'small agents are easier to check', verdict: 'true' }], scenes: null };
     case 'igagent_framecheck': return { ok: true, problems: [] };
     case 'igagent_caption': return { cover: 1, caption: 'Stop giving one agent every job.\n\nSmall agents are easier to check.\n\nWhich job would you hand off first?\n\n#aiagents #claude' };
     case 'igagent_hooks': return { hooks: ['Your AI agent is doing too much.', 'One agent, ten jobs, zero quality?', 'I split my agent in five. Here is why.'] };
@@ -119,6 +119,7 @@ test('fact check: a rewrite is checked again; two failures hold the reel back', 
   failFacts = 1; factChecks = 0;
   const ok = await agent.makeReel('wealthrx.ai', { force: true });
   assert.equal(ok.status, 'queued'); assert.equal(factChecks, 2); assert.equal(ok.factCheck.rewritten, true);
+  assert.match(asks.filter(a => a.feature === 'igagent_script').at(-1).prompt, /fact checker flagged/, 'no fix from the checker → the script agent rewrites');
   failFacts = 2; factChecks = 0;
   const held = await agent.makeReel('wealthrx.ai', { force: true });
   assert.equal(held.status, 'held'); assert.match(held.error, /Held/);
@@ -175,6 +176,12 @@ test('reply agent: answers new comments once, skips spam and its own replies, st
   const r3 = await agent.replyFor('wealthrx.ai');
   assert.match(r3.error, /permission/);
   assert.match(agent.status().accounts.find(a => a.username === 'wealthrx.ai').repliesError, /permission/);
+});
+
+test('fact check: stories and opinions never block, only real-world facts do', async () => {
+  agent._setDeps({ ask: async () => ({ ok: false, claims: [{ claim: 'the owner called the police', kind: 'story', verdict: 'unsure' }, { claim: 'try this', kind: 'opinion', verdict: 'unsure' }], scenes: null }) });
+  assert.equal((await agent.factCheck({ scenes: SCENES, headline: 'h' })).ok, true);
+  agent._setDeps({ ask: fakeAsk });
 });
 
 test('configure validates the post time and palette', () => {
