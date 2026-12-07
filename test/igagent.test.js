@@ -85,6 +85,14 @@ test('scene timing, text wrapping and the timeline compile', () => {
   assert.ok(spec.tracks.some(t => t.type === 'captions') && spec.tracks.some(t => t.type === 'audio'));
 });
 
+test('captions: short chunks that never cross a sentence', () => {
+  const ws = 'Run it every session. What workflow would you automate first?'.split(' ').map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }));
+  const g = agent.captionGroups(ws);
+  assert.ok(g.every(x => x.text.length <= 16 || !x.text.includes(' ')), JSON.stringify(g));
+  assert.ok(!g.some(x => /session\. What/.test(x.text)), 'no chunk spans two sentences');
+  assert.equal(g.map(x => x.text).join(' '), ws.map(w => w.word).join(' '));
+});
+
 test('next publish time: today at the post time, or tomorrow once it is (nearly) past', () => {
   const morning = Date.parse('2026-12-07T14:00:00Z'); // 9:00 New York
   assert.equal(agent.nextPublishAt('19:00', morning), '2026-12-08T00:00:00.000Z');
@@ -182,6 +190,16 @@ test('fact check: stories and opinions never block, only real-world facts do', a
   agent._setDeps({ ask: async () => ({ ok: false, claims: [{ claim: 'the owner called the police', kind: 'story', verdict: 'unsure' }, { claim: 'try this', kind: 'opinion', verdict: 'unsure' }], scenes: null }) });
   assert.equal((await agent.factCheck({ scenes: SCENES, headline: 'h' })).ok, true);
   agent._setDeps({ ask: fakeAsk });
+});
+
+test('a queued reel can be taken back before it goes out', async () => {
+  const r = await agent.makeReel('salstack.ai', { force: true });
+  const { db } = await import('../src/db.js');
+  db.prepare("INSERT INTO publish_queue (id, platform, params_json, run_at, publish_at, status) VALUES (?, 'instagram', '{}', ?, ?, 'waiting')").run(r.queue_id ?? 999, r.publishAt, r.publishAt);
+  db.prepare('UPDATE igagent_runs SET queue_id = 999 WHERE id = ?').run(r.id);
+  assert.equal(agent.cancel(r.id).status, 'cancelled');
+  assert.equal(db.prepare('SELECT status FROM publish_queue WHERE id = 999').get().status, 'cancelled');
+  assert.throws(() => agent.cancel(r.id), /only a queued reel/);
 });
 
 test('configure validates the post time and palette', () => {

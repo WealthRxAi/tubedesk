@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS igagent_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL,
   day TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'running',   -- running | queued | posted | held | failed
+  status TEXT NOT NULL DEFAULT 'running',   -- running | queued | posted | held | failed | cancelled
   stage TEXT,
   topic TEXT, hook TEXT, hook_id INTEGER,
   research_json TEXT, strategy_json TEXT, script_json TEXT, factcheck_json TEXT, framecheck_json TEXT,
@@ -77,6 +77,9 @@ CREATE TABLE IF NOT EXISTS igagent_replies (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 `);
+
+// A run still marked running when TubeDesk starts was cut off by a restart: close it so the account is not blocked.
+db.prepare("UPDATE igagent_runs SET status = 'failed', error = 'Interrupted: TubeDesk restarted while this reel was being made.', updated_at = datetime('now') WHERE status = 'running'").run();
 
 // ---------- dependencies (swapped in tests) ----------
 const deps = {
@@ -316,7 +319,7 @@ Hook (first sentence, keep it or sharpen it): ${plan.hook}
 
 Write a 30–45 second faceless reel, spoken by one narrator: 80–115 words in total, 5–8 scenes.
 Rules: scene 1 is the hook and opens a question the rest answers; every following scene earns the next; the last scene lands the payoff and asks viewers one question to answer in the comments.
-Plain spoken English, short sentences, no stage directions, no emojis, no hashtags. Every factual claim must be true and checkable; if unsure, leave it out — no made-up statistics, quotes or studies.
+Plain spoken English, short sentences, no stage directions, no emojis, no hashtags. Never present invented events as the account owner's real life (no made-up "last night I…" anecdotes): speak to the viewer ("you"), describe what is common, or make it an obvious skit if the account is a fiction series. Every factual claim must be true and checkable; if unsure, leave it out — no made-up statistics, quotes or studies.
 Return JSON: {"scenes": [{"line": "exact narration for this scene", "onScreen": "2–5 words shown big on screen", "visual": "one-line description of the illustration for this scene, no text in it"}], "headline": "2–5 word cover text"}`, { json: true });
   return normalizeScript(out);
 }
@@ -365,14 +368,29 @@ export function sceneTimes(scenes, words, duration) {
   return out;
 }
 /** Break on-screen text into lines of at most maxChars, and a font size that fits the frame. */
-export function wrapText(text, maxChars = 14) {
+export function wrapText(text, maxChars = 12) {
   const words = String(text || '').toUpperCase().replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   const lines = []; let cur = '';
   for (const w of words) { if (!cur) cur = w; else if ((cur + ' ' + w).length <= maxChars) cur += ' ' + w; else { lines.push(cur); cur = w; } }
   if (cur) lines.push(cur);
   const longest = Math.max(1, ...lines.map(l => l.length));
-  return { lines: lines.slice(0, 4), size: Math.max(64, Math.min(132, Math.floor(940 / (longest * 0.64)))) };
+  return { lines: lines.slice(0, 4), size: Math.max(56, Math.min(128, Math.floor(900 / (longest * 0.8)))) }; // 0.8 em/char fits the widest bold fonts (Arial Black)
 }
+/** Caption chunks from the voice's word timings: ≤ 3 words and ≤ 16 characters, never across a sentence end. */
+export function captionGroups(words = [], { maxWords = 3, maxChars = 16 } = {}) {
+  const out = []; let cur = [];
+  const flush = () => { if (cur.length) out.push({ text: cur.map(w => w.word).join(' '), start: cur[0].start, end: cur.at(-1).end }); cur = []; };
+  for (const w of words) {
+    const word = String(w.word || w.text || '').trim(); if (!word) continue;
+    if (cur.length && (cur.length >= maxWords || [...cur.map(x => x.word), word].join(' ').length > maxChars)) flush();
+    cur.push({ word, start: w.start, end: w.end });
+    if (/[.!?…:;,]$/.test(word)) flush();
+  }
+  flush();
+  out.forEach((g, i) => { g.end = out[i + 1] ? out[i + 1].start : g.end + 0.4; });
+  return out;
+}
+
 export function buildTimeline({ scenes, times, images = [], palette = DEFAULT_PALETTE, handle = '', voice, groups, duration, output }) {
   const W = 1080, H = 1920, P = { ...DEFAULT_PALETTE, ...palette }, n = scenes.length, VO = 0.3;
   const total = +(duration + VO + 0.6).toFixed(2);
@@ -394,7 +412,7 @@ export function buildTimeline({ scenes, times, images = [], palette = DEFAULT_PA
   tracks.push({ type: 'box', start: 0, end: total, x: 60, y: 1222, w: W - 120, h: 150, color: P.text, opacity: 0.07 });
   if (handle) tracks.push({ type: 'text', text: '@' + handle, start: 0, end: total, y: H - 150, size: 38, font: 'regular', color: P.muted, stroke: 0 });
   tracks.push({ type: 'audio', src: voice, start: VO, volume: 1 });
-  tracks.push({ type: 'captions', groups: groups.map(g => ({ text: g.text, start: +(g.start + VO).toFixed(3), end: +(g.end + VO).toFixed(3) })), y: 1260, size: 66, font: 'bold', stroke: 6 });
+  tracks.push({ type: 'captions', groups: groups.map(g => ({ text: g.text, start: +(g.start + VO).toFixed(3), end: +(g.end + VO).toFixed(3) })), y: 1262, size: 60, font: 'bold', stroke: 6 });
   return { width: W, height: H, fps: 30, duration: total, loudness: -14, background: P.bg, tracks, output };
 }
 
@@ -500,7 +518,7 @@ export async function makeReel(sel, { force = false } = {}) {
       sc.images = await makeImages(sc, cfg, dir, log);
       const P = pubCfg(cfgRow(u)).palette;
       const output = path.join(dir, `reel-${id}.mp4`);
-      const build = () => buildTimeline({ scenes: sc.scenes, times, images: sc.images, palette: P, handle: u, voice: vo.file, groups: vo.groups || [], duration, output });
+      const build = () => buildTimeline({ scenes: sc.scenes, times, images: sc.images, palette: P, handle: u, voice: vo.file, groups: vo.words?.length ? captionGroups(vo.words) : (vo.groups || []), duration, output });
       stage('render');
       await deps.render(build());
       stage('frame check');
@@ -544,6 +562,17 @@ export async function makeReel(sel, { force = false } = {}) {
     deps.notify({ kind: 'igagent', title: `Instagram agent ${held ? 'held' : 'skipped'} today's reel for @${u}`, body: e.message.slice(0, 300) });
     return { account: '@' + u, ...pubRun(getRun(id)) };
   }
+}
+
+/** Take a queued reel back before it goes out (its publishing-queue entry is cancelled). */
+export function cancel(id) {
+  const r = getRun(Number(id)); if (!r) throw err('run not found', 404);
+  if (r.status !== 'queued') throw err(`run ${r.id} is ${r.status}; only a queued reel can be cancelled.`);
+  if (r.queue_id) db.prepare("UPDATE publish_queue SET status = 'cancelled', note = 'Cancelled by the Instagram agent' WHERE id = ? AND status = 'waiting'").run(r.queue_id);
+  const q = r.queue_id ? db.prepare('SELECT status FROM publish_queue WHERE id = ?').get(r.queue_id) : null;
+  if (q && q.status !== 'cancelled') throw err(`too late: the post is already ${q.status}.`);
+  upd(r.id, { status: 'cancelled', stage: 'cancelled' });
+  return pubRun(getRun(r.id));
 }
 
 // ---------- posted? (reads the publishing queue) ----------

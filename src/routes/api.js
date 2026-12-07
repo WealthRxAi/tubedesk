@@ -145,6 +145,7 @@ api.delete('/social-accounts/:platform/:account', (req, res) => { try { res.json
 api.get('/igagent', (req, res) => res.json(igagent.status()));
 api.get('/igagent/runs', (req, res) => res.json(igagent.runs({ account: req.query.account || null, limit: Math.min(200, Number(req.query.limit || 30)) })));
 api.get('/igagent/runs/:id', (req, res) => { const r = igagent.run(Number(req.params.id)); r ? res.json(r) : res.status(404).json({ error: 'run not found' }); });
+api.post('/igagent/runs/:id/cancel', (req, res) => res.json(igagent.cancel(req.params.id)));
 api.put('/igagent/accounts/:account', (req, res) => res.json(igagent.configure(req.params.account, req.body || {})));
 api.post('/igagent/accounts/:account/profile', w(async (req, res) => res.json(await igagent.refreshProfile(req.params.account))));
 api.post('/igagent/run', w(async (req, res) => {
