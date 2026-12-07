@@ -38,6 +38,7 @@
       <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">@${a.username}</h2><span class="mini">${a.brand ? 'Brand: ' + a.brand : 'not linked to a YouTube channel'}</span>
         <span style="flex:1"></span>
         <label class="mini"><input type="checkbox" data-agon="${a.username}" ${a.enabled ? 'checked' : ''}> agent on</label>
+        <label class="mini" title="Allow invented first-person stories (for skit/fiction accounts)"><input type="checkbox" data-agfiction="${a.username}" ${a.fiction ? 'checked' : ''}> stories</label>
         <label class="mini"><input type="checkbox" data-agreplies="${a.username}" ${a.replies ? 'checked' : ''}> replies</label>
         <label class="mini">posts at <input data-agtime="${a.username}" value="${a.postTime}" style="width:64px"></label>
         <button class="sm" data-agrun="${a.username}">Make a reel now</button></div>
@@ -88,6 +89,7 @@
     if (q('#tagbtn')) q('#tagbtn').onclick = () => TD.go('/social/hashtags', { q: q('#tag').value.trim().replace(/^#/, ''), kind: q('#tagkind').value });
     const agput = (u, b) => api(`/igagent/accounts/${encodeURIComponent(u)}`, { method: 'PUT', body: b }).then(() => toast('Saved', 'ok')).catch(err);
     body.querySelectorAll('[data-agon]').forEach(c => c.onchange = () => agput(c.dataset.agon, { enabled: c.checked }));
+    body.querySelectorAll('[data-agfiction]').forEach(c => c.onchange = () => agput(c.dataset.agfiction, { fiction: c.checked }));
     body.querySelectorAll('[data-agreplies]').forEach(c => c.onchange = () => agput(c.dataset.agreplies, { replies: c.checked }));
     body.querySelectorAll('[data-agtime]').forEach(c => c.onchange = () => agput(c.dataset.agtime, { postTime: c.value.trim() }));
     body.querySelectorAll('[data-agrun]').forEach(b => b.onclick = async () => { busy(b, true); try { await api('/igagent/run', { method: 'POST', body: { account: b.dataset.agrun } }); toast(`Making a reel for @${b.dataset.agrun} — each stage shows here as it runs`, 'ok'); setTimeout(() => TD.route(), 3000); } catch (x) { err(x); busy(b, false); } });

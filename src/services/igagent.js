@@ -78,6 +78,8 @@ CREATE TABLE IF NOT EXISTS igagent_replies (
 );
 `);
 
+try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN fiction INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
+
 // A run still marked running when TubeDesk starts was cut off by a restart: close it so the account is not blocked.
 db.prepare("UPDATE igagent_runs SET status = 'failed', error = 'Interrupted: TubeDesk restarted while this reel was being made.', updated_at = datetime('now') WHERE status = 'running'").run();
 
@@ -149,7 +151,7 @@ const DEFAULT_PALETTE = { bg: '#101318', accent: '#c6ff3d', text: '#ffffff', mut
 const pubCfg = c => c && ({
   username: c.username, enabled: !!c.enabled, niche: c.niche, audience: c.audience, voice: c.voice, style: c.style,
   keywords: J(c.keywords_json, []), watch: J(c.watch_json, []), palette: { ...DEFAULT_PALETTE, ...J(c.palette_json, {}) },
-  postTime: c.post_time || null, replies: !!c.replies, repliesError: c.replies_error || null,
+  postTime: c.post_time || null, replies: !!c.replies, fiction: !!c.fiction, repliesError: c.replies_error || null,
   instagramResearch: c.discovery_ok === null || c.discovery_ok === undefined ? 'not checked yet' : c.discovery_ok ? 'working' : 'not available on this login type (research uses your own winners + YouTube Shorts outliers)',
   bootstrappedAt: c.bootstrapped_at, updatedAt: c.updated_at,
 });
@@ -160,6 +162,7 @@ export function configure(sel, body = {}) {
   const row = rowFor(sel); const u = uname(row); ensureCfg(u);
   const set = {}, b = body || {};
   if (b.enabled !== undefined) set.enabled = b.enabled ? 1 : 0;
+  if (b.fiction !== undefined) set.fiction = b.fiction ? 1 : 0;
   if (b.replies !== undefined) { set.replies = b.replies ? 1 : 0; if (b.replies) set.replies_error = null; }
   for (const k of ['niche', 'audience', 'voice', 'style']) if (b[k] !== undefined) set[k] = String(b[k] || '').slice(0, 1200) || null;
   if (b.keywords !== undefined) set.keywords_json = JSON.stringify((Array.isArray(b.keywords) ? b.keywords : String(b.keywords).split(',')).map(s => String(s).trim()).filter(Boolean).slice(0, 12));
@@ -319,7 +322,7 @@ Hook (first sentence, keep it or sharpen it): ${plan.hook}
 
 Write a 30–45 second faceless reel, spoken by one narrator: 80–115 words in total, 5–8 scenes.
 Rules: scene 1 is the hook and opens a question the rest answers; every following scene earns the next; the last scene lands the payoff and asks viewers one question to answer in the comments.
-Plain spoken English, short sentences, no stage directions, no emojis, no hashtags. Never present invented events as the account owner's real life (no made-up "last night I…" anecdotes): speak to the viewer ("you"), describe what is common, or make it an obvious skit if the account is a fiction series. Every factual claim must be true and checkable; if unsure, leave it out — no made-up statistics, quotes or studies.
+Plain spoken English, short sentences, no stage directions, no emojis, no hashtags. ${cfg.fiction ? 'This account tells invented stories: first-person story events are fine.' : 'Never present invented events as the account owner\'s real life — no made-up first-person anecdotes ("I typed…", "my friend…", "last night I…"): speak to the viewer ("you"), or describe what many people go through.'} Every factual claim must be true and checkable; if unsure, leave it out — no made-up statistics, quotes or studies.
 Return JSON: {"scenes": [{"line": "exact narration for this scene", "onScreen": "2–5 words shown big on screen", "visual": "one-line description of the illustration for this scene, no text in it"}], "headline": "2–5 word cover text"}`, { json: true });
   return normalizeScript(out);
 }
@@ -331,10 +334,11 @@ export function normalizeScript(out) {
 }
 
 // ---------- 4. fact check ----------
-export async function factCheck(sc) {
+export async function factCheck(sc, { fiction = false } = {}) {
   const out = await deps.ask('igagent_factcheck', `You are a strict fact checker for a short video script. Check every real-world factual claim (numbers, names, dates, how things work, cause and effect, what a product or law does).
 Scenes (JSON): ${JSON.stringify(sc.scenes.map(s => ({ line: s.line, onScreen: s.onScreen })))}
 Give each claim a kind: "fact" (a statement about the real world), "story" (an event inside a clearly fictional or comedic skit) or "opinion" (advice, taste, a take). Only facts get "true", "false" or "unsure"; stories and opinions are always "true".
+${fiction ? '' : 'The narrator is the account owner: any first-person event ("I did…", "my friend…", "our group chat…") is a "fact" about the owner\'s real life and is "unsure" unless it is plainly hypothetical — rewrite those lines to speak to the viewer instead.'}
 If any fact is false or unsure, rewrite ONLY those lines so every fact is true (or drop the claim), and return the full scenes array (same number of scenes, same keys); otherwise scenes is null.
 Return JSON: {"claims": [{"claim": "...", "kind": "fact|story|opinion", "verdict": "true|false|unsure", "note": "..."}], "ok": true|false, "scenes": null}`, { json: true });
   const claims = Array.isArray(out?.claims) ? out.claims : [];
@@ -501,11 +505,11 @@ export async function makeReel(sel, { force = false } = {}) {
       stage('script');
       let sc = await script(row, cfg, plan);
       stage('fact check');
-      let fc = await factCheck(sc);
+      let fc = await factCheck(sc, { fiction: !!cfg.fiction });
       if (!fc.ok) {
         log(`fact check flagged ${fc.bad.length} claim(s): ${fc.bad.map(c => c.claim).join(' | ').slice(0, 300)}`);
         sc = fc.fixed || await rewriteClaims(row, cfg, sc, fc.bad);
-        const fc2 = await factCheck(sc);
+        const fc2 = await factCheck(sc, { fiction: !!cfg.fiction });
         if (!fc2.ok) throw Object.assign(err(`Held: claims still unverified after a rewrite (${fc2.bad.map(c => c.claim).join(' | ').slice(0, 200)}).`), { hold: true, fc: fc2 });
         fc = { ...fc2, rewritten: true };
       }
@@ -513,6 +517,8 @@ export async function makeReel(sel, { force = false } = {}) {
       stage('voiceover');
       const vo = await deps.speak({ text: sc.text });
       const duration = vo.duration || (vo.words?.length ? vo.words.at(-1).end : 30);
+      const toks = sc.text.split(/\s+/).filter(Boolean); // captions keep the script's punctuation and casing
+      if (vo.words?.length === toks.length) vo.words = vo.words.map((w, i) => ({ ...w, word: toks[i] }));
       const times = sceneTimes(sc.scenes, vo.words || [], duration);
       stage('visuals');
       sc.images = await makeImages(sc, cfg, dir, log);

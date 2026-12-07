@@ -189,11 +189,18 @@ test('reply agent: answers new comments once, skips spam and its own replies, st
 test('fact check: stories and opinions never block, only real-world facts do', async () => {
   agent._setDeps({ ask: async () => ({ ok: false, claims: [{ claim: 'the owner called the police', kind: 'story', verdict: 'unsure' }, { claim: 'try this', kind: 'opinion', verdict: 'unsure' }], scenes: null }) });
   assert.equal((await agent.factCheck({ scenes: SCENES, headline: 'h' })).ok, true);
+  let prompt = '';
+  agent._setDeps({ ask: async (f, p2) => { prompt = p2; return { ok: true, claims: [], scenes: null }; } });
+  await agent.factCheck({ scenes: SCENES, headline: 'h' });
+  assert.match(prompt, /owner's real life/, 'first-person events are checked as facts on normal accounts');
+  await agent.factCheck({ scenes: SCENES, headline: 'h' }, { fiction: true });
+  assert.doesNotMatch(prompt, /owner's real life/, 'story accounts may invent');
   agent._setDeps({ ask: fakeAsk });
 });
 
 test('a queued reel can be taken back before it goes out', async () => {
   const r = await agent.makeReel('salstack.ai', { force: true });
+  assert.equal(r.status, 'queued', r.error || JSON.stringify(r).slice(0, 300));
   const { db } = await import('../src/db.js');
   db.prepare("INSERT INTO publish_queue (id, platform, params_json, run_at, publish_at, status) VALUES (?, 'instagram', '{}', ?, ?, 'waiting')").run(r.queue_id ?? 999, r.publishAt, r.publishAt);
   db.prepare('UPDATE igagent_runs SET queue_id = 999 WHERE id = ?').run(r.id);
