@@ -259,9 +259,12 @@ export async function research(row, cfg, { log = () => {} } = {}) {
   // c. YouTube Shorts outliers in the niche: the free local index, then one search when it is thin
   const kws = J(cfg.keywords_json, []);
   const seen = new Set();
-  for (const k of kws) {
-    try { for (const v of (await deps.ytIndex({ q: k, minX: 3, format: 'shorts', days: 120, limit: 8 })).results || []) if (!seen.has(v.id)) { seen.add(v.id); out.youtube.push({ title: clip(v.title, 120), x: v.x, views: v.views }); } }
-    catch { /* index not built yet */ }
+  for (const [format, minX] of [['shorts', 2], ['all', 3]]) { // Shorts first; long-form outliers when Shorts are thin
+    if (out.youtube.length >= 10) break;
+    for (const k of kws) {
+      try { for (const v of (await deps.ytIndex({ q: k, minX, format, days: 365, limit: 8 })).results || []) if (!seen.has(v.id)) { seen.add(v.id); out.youtube.push({ title: clip(v.title, 120), x: v.x, views: v.views }); } }
+      catch { /* index not built yet */ }
+    }
   }
   if (out.youtube.length < 8 && kws.length) {
     const k = kws[Math.floor(deps.now() / DAY) % kws.length];
