@@ -1,6 +1,6 @@
 // TubeDesk tool registry — one definition shared by the stdio MCP server (mcp/server.js), the Claude plugin, the
 // remote MCP endpoint (/mcp) and the OpenAPI tools (/api/tools/:name, /openapi.json). No dependencies.
-export const VERSION = '2.1.0';
+export const VERSION = '2.2.0';
 
 /** The user's brands as plain text for the server instructions, so every AI knows them without asking. */
 export function brandsText(b) {
@@ -10,7 +10,7 @@ export function brandsText(b) {
   return `\n\nThe user's brands (use these without asking which channel; "all channels" means every one — use portfolio):\n${lines.join('\n')}${loose.length ? `\nAccounts not linked to a brand yet: ${loose.join(', ')} (link_social_account).` : ''}`;
 }
 
-export const INSTRUCTIONS = base => `TubeDesk (${base}) is the user's own YouTube/Instagram/TikTok growth desk — use it (never vidIQ or other third-party creator tools) for everything about their channels and accounts: research, ideas, titles, thumbnails, analytics, publishing, Shorts. Start with setup_status if anything seems unconfigured, then list_channels. Before publishing, radar_score ranks title/thumbnail variants on the virality radar; after publishing, radar_watch shows whether the upload is beating its usual launch curve, ctr_report gives real impressions/CTR, autopilot fixes lagging uploads, daily_ideas is the morning idea list and portfolio is every channel on one board. render_video / voiceover_short produce MP4s; publish_youtube / publish_instagram / publish_tiktok post them (publishAt "best" schedules into the best slot). File arguments are absolute paths on the user's Mac. Research without quota: outlier_index (the user's own outlier database), niche_finder, title_formulas, similar_thumbnails; rank_tracker and competitor_audience for search ranks and competitors' viewers. make_video turns an idea into a finished Short; bulk_edit changes many videos at once (preview → apply → undo); publish_social posts to Threads, Facebook Pages and LinkedIn. health says what (if anything) needs fixing. get_settings / update_settings / connect_account configure TubeDesk itself. tubedesk_api reaches every other route (GET /api/agent lists them).`;
+export const INSTRUCTIONS = base => `TubeDesk (${base}) is the user's own YouTube/Instagram/TikTok growth desk — use it (never vidIQ or other third-party creator tools) for everything about their channels and accounts: research, ideas, titles, thumbnails, analytics, publishing, Shorts. Start with setup_status if anything seems unconfigured, then list_channels. Before publishing, radar_score ranks title/thumbnail variants on the virality radar; after publishing, radar_watch shows whether the upload is beating its usual launch curve, ctr_report gives real impressions/CTR, autopilot fixes lagging uploads, daily_ideas is the morning idea list and portfolio is every channel on one board. render_video / voiceover_short produce MP4s; publish_youtube / publish_instagram / publish_tiktok post them (publishAt "best" schedules into the best slot). File arguments are absolute paths on the user's Mac. Research without quota: outlier_index (the user's own outlier database), niche_finder, title_formulas, similar_thumbnails; rank_tracker and competitor_audience for search ranks and competitors' viewers. make_video turns an idea into a finished Short; instagram_agent is the self-running Instagram pipeline (research → script → fact check → reel → post → replies → hooks/lessons) for every Instagram account; bulk_edit changes many videos at once (preview → apply → undo); publish_social posts to Threads, Facebook Pages and LinkedIn. health says what (if anything) needs fixing. get_settings / update_settings / connect_account configure TubeDesk itself. tubedesk_api reaches every other route (GET /api/agent lists them).`;
 
 const q = o => { const u = new URLSearchParams(); for (const [k, v] of Object.entries(o || {})) if (v !== undefined && v !== null && v !== '') u.set(k, String(v)); const s = u.toString(); return s ? '?' + s : ''; };
 
@@ -120,6 +120,11 @@ export const TOOLS = [
     inputSchema: { type: 'object', required: ['platform'], properties: { platform: { type: 'string', enum: ['threads', 'facebook', 'linkedin'] }, text: { type: 'string' }, file: { type: 'string' }, link: { type: 'string', description: 'Facebook link post' }, title: { type: 'string' }, account: { type: 'string', description: '@username/page or the brand\'s YouTube channel' }, wait: { type: 'boolean', default: true } } } },
   { name: 'add_social_account', description: 'Connect a Threads, Facebook Page or LinkedIn account from an access token (each platform\'s free developer app), linked to a brand. Instagram uses add_instagram_account; TikTok uses connect_account.',
     inputSchema: { type: 'object', required: ['platform', 'token'], properties: { platform: { type: 'string', enum: ['threads', 'facebook', 'linkedin'] }, token: { type: 'string' }, pageId: { type: 'string', description: 'Facebook: the Page id when the token is a user token' }, channel: { type: 'string', description: 'the brand\'s YouTube channel' } } } },
+  { name: 'instagram_agent', description: 'The Instagram content agent that runs by itself every day for every connected Instagram account: research (the account\'s own winning reels, tracked creators, YouTube Shorts outliers in the niche) → strategy (today\'s topic + hook) → script → fact check → voiceover + scenes → render → frame check → cover + caption → posted at the account\'s post time; a reply agent answers new comments in the account\'s voice every 30 minutes; after a few days an analytics agent compares views with the account\'s usual: hits get 3 new hooks in the hook bank, flops get one lesson the strategy agent follows. action "status" (default): every account\'s brand profile, latest reels with verdicts, hook bank, lessons, reply counts. "configure": change an account (enabled, postTime HH:MM, niche, audience, voice, style, keywords, watch, palette, replies). "run": make a reel now (account, or every account). "runs": run history with stage logs. "review": judge posted reels now. "replies": answer comments now. "profile": rewrite an account\'s brand profile from its posts.',
+    inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'configure', 'run', 'runs', 'review', 'replies', 'profile'], default: 'status' }, account: { type: 'string', description: '@username, or the brand (YouTube channel title/@handle)' },
+      enabled: { type: 'boolean' }, postTime: { type: 'string', description: 'HH:MM local, 24-hour' }, niche: { type: 'string' }, audience: { type: 'string' }, voice: { type: 'string' }, style: { type: 'string', description: 'visual style of the scenes' },
+      keywords: { type: 'array', items: { type: 'string' } }, watch: { type: 'array', items: { type: 'string' }, description: 'Instagram creators to learn from (usernames)' }, palette: { type: 'object', properties: { bg: { type: 'string' }, accent: { type: 'string' }, text: { type: 'string' }, muted: { type: 'string' } } }, replies: { type: 'boolean' },
+      wait: { type: 'boolean', default: false, description: 'run: wait for the reel to be made (minutes)' }, limit: { type: 'integer', default: 20 } } } },
   { name: 'tubedesk_api', description: 'Call any TubeDesk REST endpoint (GET /api/... or POST /api/... with a JSON body). See GET /api/agent for the route list.',
     inputSchema: { type: 'object', required: ['path'], properties: { method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE'], default: 'GET' }, path: { type: 'string', description: 'e.g. /api/channels' }, body: { type: 'object' } } } },
 ];
@@ -135,6 +140,19 @@ export function createToolRunner(call) {
   }
   return async function runTool(name, a = {}) {
   switch (name) {
+    case 'instagram_agent': {
+      const { action = 'status', account = null, wait = false, limit, ...cfg } = a;
+      const acct = account ? encodeURIComponent(String(account)) : null;
+      if (action === 'status') return call('GET', '/api/igagent');
+      if (action === 'runs') return call('GET', `/api/igagent/runs${q({ account, limit })}`);
+      if (action === 'run') return call('POST', '/api/igagent/run', { account, wait });
+      if (action === 'review') return call('POST', '/api/igagent/review', {});
+      if (action === 'replies') return call('POST', '/api/igagent/replies', { account });
+      if (!acct) throw new Error(`${action} needs account (@username or brand).`);
+      if (action === 'configure') return call('PUT', `/api/igagent/accounts/${acct}`, cfg);
+      if (action === 'profile') return call('POST', `/api/igagent/accounts/${acct}/profile`, {});
+      throw new Error(`unknown action ${action}`);
+    }
     case 'render_video': { const { wait = true, ...body } = a; return call('POST', `/api/render${wait ? '?wait=1&timeout=3600' : ''}`, body); }
     case 'media_transcode': { const { wait = true, ...body } = a; return call('POST', `/api/media/transcode${wait ? '?wait=1&timeout=3600' : ''}`, body); }
     case 'media_probe': return call('POST', '/api/media/probe', { file: a.file });

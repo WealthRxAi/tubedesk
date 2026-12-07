@@ -95,7 +95,17 @@ export const SCHEMA = [
   S('notify_ntfy_server', 'notifications', 'url', 'ntfy server.', { default: 'https://ntfy.sh', local: true }),
   S('notify_webhook_url', 'notifications', 'secret', 'Webhook (Slack/Discord/n8n) that receives alerts as JSON.', { local: true }),
   S('notify_quiet', 'notifications', 'string', 'Quiet hours "22-7" (held, then sent as a digest); "off" for none.', { default: '22-7', pattern: '^(off|\\d{1,2}-\\d{1,2})$' }),
-  S('notify_kinds', 'notifications', 'list', 'Which alerts go to the phone (comma-separated).', { values: ['radar_breakout', 'radar_competitor_breakout', 'radar_lagging', 'ig_breakout', 'autopilot', 'autopilot_revert', 'ideas_daily', 'clips', 'publish_failed', 'weekly_summary', 'breakout'] }),
+  S('notify_kinds', 'notifications', 'list', 'Which alerts go to the phone (comma-separated).', { values: ['radar_breakout', 'radar_competitor_breakout', 'radar_lagging', 'ig_breakout', 'autopilot', 'autopilot_revert', 'ideas_daily', 'clips', 'publish_failed', 'weekly_summary', 'breakout', 'health', 'igagent'] }),
+  // instagram agent
+  bool('igagent_enabled', 'igagent', 'Instagram agent on: every connected Instagram account gets a researched, written, fact-checked, rendered reel each day, posted at its post time, with comment replies and a learning loop.', '1'),
+  S('igagent_post_time', 'igagent', 'string', 'Default local time reels go out (HH:MM, 24-hour); each account can override it.', { default: '19:00', pattern: '^([01]?\\d|2[0-3]):[0-5]\\d$' }),
+  S('igagent_review_days', 'igagent', 'int', 'Days after posting before the analytics agent judges a reel.', { default: 3, min: 1, max: 14 }),
+  S('igagent_hit_x', 'igagent', 'number', 'Views ÷ the account\'s usual that counts as a hit (→ 3 new hooks).', { default: 2, min: 1.2, max: 20 }),
+  S('igagent_flop_x', 'igagent', 'number', 'Views ÷ the account\'s usual that counts as a flop (→ one lesson).', { default: 0.5, min: 0.05, max: 0.95 }),
+  bool('igagent_replies', 'igagent', 'Reply agent: answer new comments in each account\'s voice every 30 minutes.', '1'),
+  S('igagent_max_replies', 'igagent', 'int', 'Most replies per account per pass.', { default: 20, min: 1, max: 100 }),
+  S('igagent_reply_days', 'igagent', 'int', 'Reply to comments on posts up to this many days old.', { default: 7, min: 1, max: 60 }),
+  S('igagent_cron', 'schedule', 'cron', 'Instagram agent daily pass (review older reels, then make today\'s).', { default: '15 9 * * *' }),
   // schedule
   S('snapshot_cron', 'schedule', 'cron', 'Daily stats snapshot.', { default: '15 6 * * *' }),
   S('radar_watch_cron', 'schedule', 'cron', 'Live breakout watch.', { default: '7 * * * *' }),

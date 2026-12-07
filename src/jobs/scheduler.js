@@ -61,6 +61,7 @@ export function startScheduler() {
   startAutopilotJobs(tz);
   startCareJobs(tz);
   startResearchJobs(tz);
+  startIgAgentJobs(tz);
   jobs.startCatchUp();
   return task;
 }
@@ -73,6 +74,14 @@ export function startResearchJobs(tz) {
   // find each upload's source file on this Mac (so Shorts can be cut from any video) + keep Threads tokens fresh
   jobs.schedule('sources', getSetting('sources_cron', '20 5 * * *'), async () => (await import('../services/workflow.js')).matchSources(null), { tz, label: 'Find source files' });
   jobs.schedule('social_tokens', getSetting('social_tokens_cron', '35 7 * * *'), async () => (await import('../services/social-publish.js')).refreshThreadsTokens(), { tz, label: 'Threads token refresh' });
+}
+
+// Instagram agent: a daily pass per account (review older reels → hooks/lessons, then research → … → today's reel,
+// queued for its post time) and a reply pass every 30 minutes. The agent skips itself when switched off.
+export function startIgAgentJobs(tz) {
+  const igagent = () => import('../services/igagent.js');
+  jobs.schedule('igagent', getSetting('igagent_cron', '15 9 * * *'), async () => (await igagent()).daily({ log: console.log }), { tz, label: 'Instagram agent: daily reel' });
+  jobs.schedule('igagent_replies', '*/30 * * * *', async () => (await igagent()).tick({ log: console.log }), { tz, catchUp: false, label: 'Instagram agent: replies' });
 }
 
 // Keeping TubeDesk itself healthy: nightly backup + housekeeping, a morning check-up, and safe self-updates.

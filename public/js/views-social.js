@@ -3,16 +3,16 @@
   const { view, api, h, raw, fmt, fmtFull, pct, ago, empty, err, toast, busy } = TD;
 
   view('/social', async (main, r) => {
-    const tab = r.path.split('/')[2] || 'accounts';
+    const tab = r.path.split('/')[2] || 'agent';
     const st = await api('/social/status');
     main.innerHTML = h`<div class="page-head"><div><h1>Instagram & TikTok</h1><div class="sub">Official APIs only: any professional Instagram account's public posts (Business Discovery), hashtag top media, and your own TikTok videos. Instagram does not expose other accounts' view counts, so Instagram outliers use likes + comments vs the account's own median.</div></div>
       <div class="actions"><button id="syncall" class="sm">Re-sync all</button></div></div>
       ${st.instagram.configured ? '' : h`<div class="note bad" style="margin-bottom:12px">Instagram is not configured — add your account in Settings → Instagram publishing first (the same token powers research).</div>`}
-      <div class="tabs">${[['accounts', `Accounts (${st.instagram.accounts})`], ['outliers', 'Outliers'], ['hashtags', 'Hashtags'], ['tiktok', `TikTok${st.tiktok.connected ? ' · @' + st.tiktok.username : ''}`]].map(([k, l]) => h`<a href="#/social/${k}" class="${tab === k ? 'active' : ''}">${l}</a>`).join('')}</div>
+      <div class="tabs">${[['agent', 'Content agent'], ['accounts', `Accounts (${st.instagram.accounts})`], ['outliers', 'Outliers'], ['hashtags', 'Hashtags'], ['tiktok', `TikTok${st.tiktok.connected ? ' · @' + st.tiktok.username : ''}`]].map(([k, l]) => h`<a href="#/social/${k}" class="${tab === k ? 'active' : ''}">${l}</a>`).join('')}</div>
       <div id="body"><div class="loading"><span class="spinner"></span></div></div>`;
     main.querySelector('#syncall').onclick = async e => { busy(e.target, true); try { const r2 = await api('/social/ig/sync', { method: 'POST' }); if (st.tiktok.connected) await api('/social/tiktok/sync', { method: 'POST' }); toast(`Synced ${r2.synced} accounts${r2.failed.length ? `, ${r2.failed.length} failed` : ''}`, 'ok'); TD.route(); } catch (x) { err(x); } busy(e.target, false); };
     const body = main.querySelector('#body');
-    try { body.innerHTML = await ({ accounts, outliers, hashtags, tiktok }[tab])(st, r); } catch (e) { body.innerHTML = h`<div class="note bad">${e.message}</div>`; }
+    try { body.innerHTML = await ({ agent, accounts, outliers, hashtags, tiktok }[tab])(st, r); } catch (e) { body.innerHTML = h`<div class="note bad">${e.message}</div>`; }
     wire(body);
   });
 
@@ -28,6 +28,28 @@
         ${raw(list.map(a => h`<tr><td><div class="row" style="gap:8px;align-items:center">${a.profile_picture ? h`<img src="${a.profile_picture}" style="width:28px;height:28px;border-radius:50%">` : ''}<div><a href="https://www.instagram.com/${a.username}/" target="_blank"><b>@${a.username}</b></a><div class="mini">${a.name || ''}${a.note ? ' · ' + a.note : ''}</div></div></div>${a.error ? h`<div class="mini bad">${a.error}</div>` : ''}</td>
           <td>${fmt(a.followers)}</td><td class="${(a.stats.followersGained7d || 0) >= 0 ? 'up' : 'down'}">${a.stats.followersGained7d == null ? '—' : fmt(a.stats.followersGained7d)}</td><td>${fmtFull(a.media_count)}</td><td>${a.stats.reelShare == null ? '—' : pct(a.stats.reelShare)}</td><td>${a.stats.postsPerWeek30d}</td><td>${fmt(a.stats.medianEngagement)}</td><td>${a.stats.engagementRate == null ? '—' : a.stats.engagementRate + '%'}</td><td class="mini">${a.synced_at ? ago(a.synced_at) : '—'}</td>
           <td><button class="sm" data-igsync="${a.username}">sync</button> <button class="sm" data-igdel="${a.username}">✕</button></td></tr>`).join(''))}</tbody></table></div>` : empty('Track a few accounts in your niche — their last 50 posts become the baseline for spotting breakouts.')}`;
+  }
+
+  // The self-running Instagram pipeline: one card per account.
+  async function agent() {
+    const d = await api('/igagent');
+    const badge = s => h`<span class="pill ${s === 'posted' || s === 'hit' ? 'ok' : s === 'failed' || s === 'held' || s === 'flop' ? 'bad' : ''}">${s}</span>`;
+    const card = a => h`<div class="card" style="margin-bottom:14px">
+      <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">@${a.username}</h2><span class="mini">${a.brand ? 'Brand: ' + a.brand : 'not linked to a YouTube channel'}</span>
+        <span style="flex:1"></span>
+        <label class="mini"><input type="checkbox" data-agon="${a.username}" ${a.enabled ? 'checked' : ''}> agent on</label>
+        <label class="mini"><input type="checkbox" data-agreplies="${a.username}" ${a.replies ? 'checked' : ''}> replies</label>
+        <label class="mini">posts at <input data-agtime="${a.username}" value="${a.postTime}" style="width:64px"></label>
+        <button class="sm" data-agrun="${a.username}">Make a reel now</button></div>
+      <div class="mini" style="margin:8px 0">${a.niche ? h`<b>Niche</b> ${a.niche} · <b>Audience</b> ${a.audience || '—'} · <b>Voice</b> ${a.voice || '—'} · <b>Look</b> ${a.style || '—'}` : 'Brand profile is written from the account\'s own posts on the first run.'}</div>
+      <div class="mini" style="margin-bottom:8px">Creator research: ${a.instagramResearch}${a.repliesError ? h` · <span class="down">Replies paused: ${a.repliesError}</span>` : ''} · Replies (7 days): ${a.replies7d.replied} sent, ${a.replies7d.skipped} skipped${a.replies7d.failed ? `, ${a.replies7d.failed} failed` : ''}</div>
+      ${a.reels.length ? h`<table class="tbl"><thead><tr><th>Day</th><th>Status</th><th>Topic</th><th>Goes out / went out</th><th>Views vs usual</th></tr></thead><tbody>${raw(a.reels.map(x => h`<tr><td>${x.day}</td><td>${raw(badge(x.status))}${x.status === 'running' ? h` <span class="mini">${x.stage || ''}</span>` : ''}</td><td>${x.permalink ? h`<a href="${x.permalink}" target="_blank">${x.topic || '—'}</a>` : x.topic || '—'}${x.error ? h`<div class="mini down">${x.error}</div>` : ''}</td><td>${x.publishAt ? new Date(x.publishAt).toLocaleString() : '—'}</td><td>${x.x != null ? h`${x.x}× ${raw(badge(x.verdict))}` : x.verdict ? raw(badge(x.verdict)) : '—'}</td></tr>`).join(''))}</tbody></table>` : h`<div class="mini">No reels yet — the first one is made at the next daily pass, or press “Make a reel now”.</div>`}
+      <div class="row" style="gap:16px;margin-top:10px;align-items:flex-start;flex-wrap:wrap">
+        <div style="flex:1;min-width:260px"><b class="mini">Hook bank (from hits)</b>${a.hookBank.length ? h`<ul class="mini">${raw(a.hookBank.map(k => h`<li>${k.hook} <span class="mini">— ${k.topic || ''}</span></li>`).join(''))}</ul>` : h`<div class="mini">Empty until a reel beats ${d.settings.hitX}× the usual views.</div>`}</div>
+        <div style="flex:1;min-width:260px"><b class="mini">Lessons (from flops)</b>${a.lessons.length ? h`<ul class="mini">${raw(a.lessons.map(l => h`<li>${l.lesson}</li>`).join(''))}</ul>` : h`<div class="mini">None yet.</div>`}</div>
+      </div></div>`;
+    return h`<div class="note" style="margin-bottom:12px">Every day at the daily pass each account below gets: research → strategy → script → fact check → voiceover + ${d.visuals} → render → frame check → cover + caption → posted at its time. Comments are answered every 30 minutes; after ${d.settings.reviewDays} days each reel is judged against the account's usual views (hit → 3 new hooks, flop → a lesson).${d.settings.enabled ? '' : ' <b>The agent is switched off (Settings → igagent_enabled).</b>'}</div>
+      ${d.accounts.length ? raw(d.accounts.map(card).join('')) : empty('Connect an Instagram account first (Settings → Instagram).')}`;
   }
 
   async function outliers(st, r) {
@@ -64,6 +86,11 @@
     const go = () => TD.go('/social/outliers', { days: q('#o-days').value, minX: q('#o-minx').value, reels: q('#o-reels').checked ? '1' : '0' });
     ['#o-days', '#o-minx', '#o-reels'].forEach(s => { if (q(s)) q(s).onchange = go; });
     if (q('#tagbtn')) q('#tagbtn').onclick = () => TD.go('/social/hashtags', { q: q('#tag').value.trim().replace(/^#/, ''), kind: q('#tagkind').value });
+    const agput = (u, b) => api(`/igagent/accounts/${encodeURIComponent(u)}`, { method: 'PUT', body: b }).then(() => toast('Saved', 'ok')).catch(err);
+    body.querySelectorAll('[data-agon]').forEach(c => c.onchange = () => agput(c.dataset.agon, { enabled: c.checked }));
+    body.querySelectorAll('[data-agreplies]').forEach(c => c.onchange = () => agput(c.dataset.agreplies, { replies: c.checked }));
+    body.querySelectorAll('[data-agtime]').forEach(c => c.onchange = () => agput(c.dataset.agtime, { postTime: c.value.trim() }));
+    body.querySelectorAll('[data-agrun]').forEach(b => b.onclick = async () => { busy(b, true); try { await api('/igagent/run', { method: 'POST', body: { account: b.dataset.agrun } }); toast(`Making a reel for @${b.dataset.agrun} — each stage shows here as it runs`, 'ok'); setTimeout(() => TD.route(), 3000); } catch (x) { err(x); busy(b, false); } });
     if (q('#ttsync')) q('#ttsync').onclick = async e => { busy(e.target, true); try { const r = await api('/social/tiktok/sync', { method: 'POST' }); toast(`Synced ${r.synced} videos`, 'ok'); TD.route(); } catch (x) { err(x); } busy(e.target, false); };
   }
 })();

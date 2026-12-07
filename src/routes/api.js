@@ -40,6 +40,7 @@ import { readFileSync } from 'node:fs';
 const PKG_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 import { growth } from './growth.js';
 import * as accounts from '../services/accounts.js';
+import * as igagent from '../services/igagent.js';
 
 export const api = Router();
 api.use(setup); // setup checklist, validated settings, tools/OpenAPI, remote access — and the guard for remote callers
@@ -139,6 +140,23 @@ api.post('/social-accounts/instagram', w(async (req, res) => { try { res.json(aw
 api.post('/social-accounts/:platform/:account/link', (req, res) => { try { res.json(accounts.link(req.params.platform, req.params.account, req.body?.channel || null, { onlyIfFree: fromRemote(req) })); } catch (e) { res.status(e.status || 400).json({ error: e.message }); } });
 api.post('/social-accounts/:platform/:account/default', (req, res) => { try { res.json(accounts.setDefault(req.params.platform, req.params.account)); } catch (e) { res.status(e.status || 400).json({ error: e.message }); } });
 api.delete('/social-accounts/:platform/:account', (req, res) => { try { res.json({ removed: accounts.remove(req.params.platform, req.params.account) }); } catch (e) { res.status(e.status || 400).json({ error: e.message }); } });
+
+// Instagram agent: research → strategy → script → fact check → reel → frame check → cover + caption → post, replies, learning loop
+api.get('/igagent', (req, res) => res.json(igagent.status()));
+api.get('/igagent/runs', (req, res) => res.json(igagent.runs({ account: req.query.account || null, limit: Math.min(200, Number(req.query.limit || 30)) })));
+api.get('/igagent/runs/:id', (req, res) => { const r = igagent.run(Number(req.params.id)); r ? res.json(r) : res.status(404).json({ error: 'run not found' }); });
+api.put('/igagent/accounts/:account', (req, res) => res.json(igagent.configure(req.params.account, req.body || {})));
+api.post('/igagent/accounts/:account/profile', w(async (req, res) => res.json(await igagent.refreshProfile(req.params.account))));
+api.post('/igagent/run', w(async (req, res) => {
+  const { account = null, wait = false, force = true } = req.body || {};
+  const p = account ? igagent.makeReel(account, { force }) : igagent.daily();
+  if (wait) return res.json(await p);
+  p.catch(e => console.error('[igagent]', e.message));
+  res.status(202).json({ started: true, account: account || 'all', next: 'GET /api/igagent/runs to follow it (each stage is logged)' });
+}));
+api.post('/igagent/review', w(async (req, res) => res.json(await igagent.review())));
+api.post('/igagent/replies', w(async (req, res) => res.json(req.body?.account ? await igagent.replyFor(req.body.account) : await igagent.tick())));
+api.get('/igagent/replies', (req, res) => res.json(igagent.replies({ account: req.query.account || null, limit: Math.min(500, Number(req.query.limit || 50)) })));
 
 api.post('/publish/instagram', w(async (req, res) => {
   let job;
@@ -736,6 +754,13 @@ PUBLISH A REEL / IMAGE TO INSTAGRAM
   {"file":"/abs/path/reel.mp4","kind":"reel","caption":"… #tag","shareToFeed":true}
   → {"id":"…","status":"done","url":"https://www.instagram.com/reel/…"}
   Needs Settings → Instagram configured (account ID + token). Reels: MP4 H.264/AAC, 9:16, 3s–15min, ≤1 GB.
+
+INSTAGRAM AGENT (runs by itself every day for every connected Instagram account)
+  GET  /api/igagent                               every account: brand profile, latest reels + verdicts, hook bank, lessons, replies
+  PUT  /api/igagent/accounts/@user  {"enabled":true,"postTime":"19:00","niche":"…","voice":"…","style":"…","keywords":[…],"watch":[…],"replies":true}
+  POST /api/igagent/run  {"account":"@user","wait":false}   make a reel now (research → … → queued for its post time)
+  GET  /api/igagent/runs?account=@user           each run with its stage log, fact check, frame check, caption, post link, views vs usual
+  POST /api/igagent/review · POST /api/igagent/replies
 
 RENDER A VIDEO FROM A JSON TIMELINE (ffmpeg)
   POST /api/render?wait=1

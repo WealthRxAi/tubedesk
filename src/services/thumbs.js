@@ -80,11 +80,11 @@ export async function pickFrames(file, n = 4) {
 }
 
 /** Higgsfield text→image for a thumbnail background (optional; costs credits on the user's existing plan). */
-export async function hfImage({ prompt, aspect = '16:9', model = 'soul', output, timeoutMs = 180000 }) {
+export async function hfImage({ prompt, aspect = '16:9', model = 'soul', output, timeoutMs = 180000, suffix = 'YouTube thumbnail background, no text, cinematic lighting, high contrast, 16:9' }) {
   const k = getSetting('higgsfield_api_key', ''), s = getSetting('higgsfield_api_secret', '');
   if (!k || !s) throw new Error('Higgsfield API key + secret are not set (Settings → Thumbnails). The maker still works with frames from your own video.');
   const headers = { 'hf-api-key': k, 'hf-secret': s, 'content-type': 'application/json' };
-  const r = await fetch(`${HF_BASE()}/v1/text2image/${model}`, { method: 'POST', headers, body: JSON.stringify({ params: { prompt: `${prompt}. YouTube thumbnail background, no text, cinematic lighting, high contrast, 16:9`, aspect_ratio: aspect, quality: '1080p', enhance_prompt: true } }) });
+  const r = await fetch(`${HF_BASE()}/v1/text2image/${model}`, { method: 'POST', headers, body: JSON.stringify({ params: { prompt: `${prompt}. ${suffix}`, aspect_ratio: aspect, quality: '1080p', enhance_prompt: true } }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j?.detail || j?.message || `Higgsfield ${r.status}`);
   const id = j.id || j.request_id; if (!id) throw new Error('Higgsfield returned no request id');

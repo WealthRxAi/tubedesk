@@ -6,7 +6,7 @@ description: >
   or when setup_status shows missing items. The AI configures TubeDesk end to end — API keys, every channel, every
   brand's Instagram and TikTok, alerts and remote access — and only hands the user sign-in and consent screens.
 metadata:
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 # Setting TubeDesk up for the user

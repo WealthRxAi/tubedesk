@@ -248,6 +248,23 @@ claude mcp add tubedesk -- node /path/to/tubedesk/mcp/server.js
 
 No dependencies; it proxies the local TubeDesk server. Tools: `render_video`, `media_transcode`, `media_probe`, `speech_segments`, `caption_timing`, `extract_frame`, `render_job`, `publish_youtube`, `publish_instagram`, `publish_job`, `publish_status`, `list_channels`, `channel_videos`, `keyword_research`, `outliers`, `radar_score`, `radar_watch`, `radar_calibrate`, `daily_ideas`, `autopilot`, `ctr_report`, `tubedesk_api`.
 
+## Instagram agent: a daily reel per account, from research to replies
+
+Every connected Instagram account runs its own loop, with no step waiting for you:
+
+1. **Research** — the account's own reels that beat its usual views, tracked creators' breakout posts (Business Discovery; needs a token from *Instagram API with Facebook Login*), and YouTube Shorts outliers in the niche (your local outlier index first, one search when it is thin).
+2. **Strategy** — picks today's topic and hook from that research, the hook bank and the lessons, never repeating a topic.
+3. **Script** — 30–45 seconds, 5–8 scenes, the hook first and a comment question last.
+4. **Fact check** — every claim marked true / false / unsure; one rewrite, then checked again. Still unsure → the reel is held, not posted.
+5. **Voiceover + scenes** — your HeyGen/ElevenLabs voice, word-timed captions, a typographic scene per beat in the brand palette (illustrated scenes when a Higgsfield API key is set).
+6. **Frame check** — the AI looks at one frame per scene (cut-off or overlapping text, misspellings, broken frames), fixes and re-renders once; still broken → held.
+7. **Cover + caption** — the best frame as cover, a caption with a hook line, a question and a few hashtags.
+8. **Post** — queued for the account's post time (19:00 by default) through the publishing queue.
+9. **Reply agent** — every 30 minutes, answers new comments in the account's voice (skips spam; needs `instagram_business_manage_comments`).
+10. **Analytics → hooks / lessons** — after 3 days each reel is compared with the account's usual views: a hit (≥2×) adds 3 new hooks to the hook bank, a flop (≤0.5×) adds one lesson; both go into the next strategy.
+
+The brand profile (niche, audience, voice, look, keywords, creators to watch, palette) is written once from each account's own posts and linked YouTube channel; change any of it in **Instagram & TikTok → Content agent**, with `instagram_agent {action:"configure"}`, or `PUT /api/igagent/accounts/@user`. Settings: `igagent_*` (on/off, post time, review window, hit/flop thresholds, replies).
+
 ## Instagram & TikTok research and publishing
 
 Everything here uses official APIs — nothing is scraped.
