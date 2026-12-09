@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS igagent_replies (
 `);
 
 try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN fiction INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
+try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN voice_id TEXT'); } catch { /* already there */ } // this account's narrator voice (HeyGen/ElevenLabs id); blank = Settings default
 
 // A run still marked running when TubeDesk starts was cut off by a restart: close it so the account is not blocked.
 db.prepare("UPDATE igagent_runs SET status = 'failed', error = 'Interrupted: TubeDesk restarted while this reel was being made.', updated_at = datetime('now') WHERE status = 'running'").run();
@@ -151,7 +152,7 @@ const DEFAULT_PALETTE = { bg: '#101318', accent: '#c6ff3d', text: '#ffffff', mut
 const pubCfg = c => c && ({
   username: c.username, enabled: !!c.enabled, niche: c.niche, audience: c.audience, voice: c.voice, style: c.style,
   keywords: J(c.keywords_json, []), watch: J(c.watch_json, []), palette: { ...DEFAULT_PALETTE, ...J(c.palette_json, {}) },
-  postTime: c.post_time || null, replies: !!c.replies, fiction: !!c.fiction, repliesError: c.replies_error || null,
+  postTime: c.post_time || null, voiceId: c.voice_id || null, replies: !!c.replies, fiction: !!c.fiction, repliesError: c.replies_error || null,
   instagramResearch: c.discovery_ok === null || c.discovery_ok === undefined ? 'not checked yet' : c.discovery_ok ? 'working' : 'not available on this login type (research uses your own winners + YouTube Shorts outliers)',
   bootstrappedAt: c.bootstrapped_at, updatedAt: c.updated_at,
 });
@@ -168,6 +169,7 @@ export function configure(sel, body = {}) {
   if (b.keywords !== undefined) set.keywords_json = JSON.stringify((Array.isArray(b.keywords) ? b.keywords : String(b.keywords).split(',')).map(s => String(s).trim()).filter(Boolean).slice(0, 12));
   if (b.watch !== undefined) { set.watch_json = JSON.stringify((Array.isArray(b.watch) ? b.watch : String(b.watch).split(',')).map(s => String(s).trim().replace(/^@/, '').toLowerCase()).filter(Boolean).slice(0, 15)); set.discovery_checked_at = null; }
   if (b.palette !== undefined) { const p = {}; for (const [k, v] of Object.entries(b.palette || {})) if (k in DEFAULT_PALETTE && HEX.test(String(v))) p[k] = String(v); set.palette_json = JSON.stringify(p); }
+  if (b.voiceId !== undefined) set.voice_id = String(b.voiceId || '').trim().slice(0, 80) || null;
   if (b.postTime !== undefined) { if (b.postTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(b.postTime))) throw err('postTime must be HH:MM (24-hour, local time).'); set.post_time = b.postTime || null; }
   const keys = Object.keys(set);
   if (keys.length) db.prepare(`UPDATE igagent_accounts SET ${keys.map(k => `${k} = @${k}`).join(', ')}, updated_at = datetime('now') WHERE username = @u`).run({ ...set, u });
@@ -515,7 +517,7 @@ export async function makeReel(sel, { force = false } = {}) {
       }
       upd(id, { script_json: JSON.stringify(sc), factcheck_json: JSON.stringify({ ok: fc.ok, rewritten: !!fc.rewritten, claims: fc.claims }) });
       stage('voiceover');
-      const vo = await deps.speak({ text: sc.text });
+      const vo = await deps.speak({ text: sc.text, ...(cfg.voice_id ? { voiceId: cfg.voice_id } : {}) });
       const duration = vo.duration || (vo.words?.length ? vo.words.at(-1).end : 30);
       const toks = sc.text.split(/\s+/).filter(Boolean); // captions keep the script's punctuation and casing
       if (vo.words?.length === toks.length) vo.words = vo.words.map((w, i) => ({ ...w, word: toks[i] }));

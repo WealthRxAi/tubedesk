@@ -54,9 +54,10 @@ const fakeAsk = async (feature, prompt, opts = {}) => {
   }
 };
 const queued = [];
+const spoken = [];
 agent._setDeps({
   ask: fakeAsk, aiProvider: () => 'claude-cli', imageAvailable: () => false,
-  speak: async ({ text }) => { const words = text.split(/\s+/).map((w, i) => ({ word: w, start: i * 0.4, end: i * 0.4 + 0.35 })); return { file: path.join(dir, 'vo.mp3'), duration: words.at(-1).end, words, groups: [{ text: 'Most people', start: 0, end: 0.8 }] }; },
+  speak: async ({ text, voiceId }) => { spoken.push(voiceId || null); const words = text.split(/\s+/).map((w, i) => ({ word: w, start: i * 0.4, end: i * 0.4 + 0.35 })); return { file: path.join(dir, 'vo.mp3'), duration: words.at(-1).end, words, groups: [{ text: 'Most people', start: 0, end: 0.8 }] }; },
   render: async spec => { fs.mkdirSync(path.dirname(spec.output), { recursive: true }); fs.writeFileSync(spec.output, 'mp4'); return spec.output; },
   frame: async ({ output }) => { fs.writeFileSync(output, 'jpg'); return { file: output }; },
   enqueue: async o => { queued.push(o); return { id: 900 + queued.length }; },
@@ -102,7 +103,9 @@ test('next publish time: today at the post time, or tomorrow once it is (nearly)
 });
 
 test('daily reel: research → strategy → script → fact check → render → frame check → caption → queued', async () => {
+  agent.configure('salstack.ai', { voiceId: 'b70f997099544a83be8d52fae5d375db' });
   const r = await agent.makeReel('salstack.ai');
+  assert.equal(spoken.at(-1), 'b70f997099544a83be8d52fae5d375db', 'the account\'s own voice narrates its reels');
   assert.equal(r.status, 'queued', r.error || '');
   assert.equal(r.topic, 'Split one agent into many');
   assert.equal(queued.length, 1);
