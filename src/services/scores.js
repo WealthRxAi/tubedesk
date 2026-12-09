@@ -20,6 +20,7 @@ const QUESTIONS = ['how', 'what', 'why', 'is', 'can', 'does', 'should', 'when'];
 export async function demandIndex(seed, { country = 'US', sample = null } = {}) {
   const s = seed.toLowerCase().trim();
   const regionLists = await Promise.all(REGIONS.map(r => suggest(s, { country: r })));
+  if (regionLists.every(l => l.failed)) throw Object.assign(new Error('Could not reach YouTube search suggestions just now. Try again in a minute.'), { status: 503 });
   const presentIn = REGIONS.filter((r, i) => regionLists[i].some(x => x.toLowerCase() === s || x.toLowerCase().startsWith(s + ' ')));
   const home = regionLists[REGIONS.indexOf(country)] || regionLists[0] || [];
   const homePos = home.findIndex(x => x.toLowerCase() === s);

@@ -12,7 +12,8 @@
     "dev": "node --watch src/server.js",
     "test": "node --test test/*.test.js",
     "snapshot": "node src/jobs/run-snapshot.js",
-    "plugin": "node scripts/build-plugin.mjs"
+    "plugin": "node scripts/build-plugin.mjs",
+    "cloud": "TUBEDESK_CLOUD=1 node src/cloud/main.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",

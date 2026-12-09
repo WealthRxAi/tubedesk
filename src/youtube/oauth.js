@@ -1,6 +1,7 @@
 // Google OAuth for owned channels. Tokens are stored per channel in SQLite (local machine only).
 import crypto from 'node:crypto';
-import { db, getSetting } from '../db.js';
+import { db, getSetting, CLOUD } from '../db.js';
+import { seal, open } from '../lib/secretbox.js';
 import { fetchRetry } from '../lib/http.js';
 
 export const SCOPES = [
@@ -10,6 +11,19 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/youtube.force-ssl', // metadata updates, comments, captions
   'https://www.googleapis.com/auth/userinfo.email',
 ];
+
+// The hosted service asks only for what the product needs and what its privacy policy lists: manage the channel's
+// videos and comments, read its analytics, and the basic profile used for the account. Revenue reports are opt-in.
+export const CLOUD_SCOPES = [
+  'openid',
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+  'https://www.googleapis.com/auth/youtube.force-ssl',
+  'https://www.googleapis.com/auth/yt-analytics.readonly',
+];
+export const scopes = () => (CLOUD ? CLOUD_SCOPES : SCOPES);
+/** Tokens as stored in channels.oauth_json: encrypted in the hosted service, plain JSON when self-hosted. */
+export const readTokens = stored => { try { return open(stored); } catch { return null; } };
 
 const pendingStates = new Map(); // state -> createdAt
 
@@ -23,11 +37,11 @@ export function authUrl() {
   if (!clientId) throw new Error('Google OAuth client ID not configured (Settings).');
   const state = crypto.randomBytes(16).toString('hex');
   pendingStates.set(state, Date.now());
-  const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  const u = new URL(process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth');
   u.searchParams.set('client_id', clientId);
   u.searchParams.set('redirect_uri', redirectUri());
   u.searchParams.set('response_type', 'code');
-  u.searchParams.set('scope', SCOPES.join(' '));
+  u.searchParams.set('scope', scopes().join(' '));
   u.searchParams.set('access_type', 'offline');
   u.searchParams.set('prompt', 'consent');
   u.searchParams.set('include_granted_scopes', 'true');
@@ -73,10 +87,10 @@ export async function fetchEmail(accessToken) {
 
 export function getTokens(channelId) {
   const row = db.prepare('SELECT oauth_json FROM channels WHERE id = ?').get(channelId);
-  return row?.oauth_json ? JSON.parse(row.oauth_json) : null;
+  return row?.oauth_json ? readTokens(row.oauth_json) : null;
 }
 export function saveTokens(channelId, tokens) {
-  db.prepare('UPDATE channels SET oauth_json = ? WHERE id = ?').run(JSON.stringify(tokens), channelId);
+  db.prepare('UPDATE channels SET oauth_json = ? WHERE id = ?').run(seal(tokens), channelId);
   if (tokens?.connected_at) db.prepare('DELETE FROM settings WHERE key = ?').run(`oauth_broken_${channelId}`); // a fresh sign-in fixes it
 }
 export function clearTokens(channelId) {

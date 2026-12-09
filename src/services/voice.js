@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir } from '../db.js';
 import { groupWords as _groupWords } from './render.js';
 import { fetchRetry } from '../lib/http.js';
 // render.js groups words shaped {w, line, start, end}; ElevenLabs words are {word,start,end}, so adapt and trim the trailing pad.
@@ -14,11 +14,11 @@ const groupWords = (words, o) => _groupWords(words.map(w => ({ w: w.word, line: 
 const BASE = () => process.env.EL_API_BASE || 'https://api.elevenlabs.io';
 const HG_BASE = () => process.env.HEYGEN_API_BASE || 'https://api.heygen.com';
 export const HEYGEN_MODELS = ['heygen-voice-1', 'heygen-voice-1-turbo', 'heygen-voice-1-turbo-free'];
-const VOICE_DIR = path.join(DATA_DIR, 'voiceovers');
+const VOICE_DIR = () => { const dir = path.join(dataDir(), 'voiceovers'); fs.mkdirSync(dir, { recursive: true }); return dir; };
 export const DEFAULT_VOICE = '21m00Tcm4TlvDq8ikWAM'; // "Rachel", ElevenLabs stock voice
 export const MODELS = ['eleven_multilingual_v2', 'eleven_turbo_v2_5', 'eleven_flash_v2_5', 'eleven_v3'];
 
-db.exec(`CREATE TABLE IF NOT EXISTS voiceovers (
+registerSchema(`CREATE TABLE IF NOT EXISTS voiceovers (
   id TEXT PRIMARY KEY, text TEXT NOT NULL, voice_id TEXT, model TEXT, file TEXT, duration REAL, chars INTEGER,
   words_json TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 )`);
@@ -40,7 +40,7 @@ export function status() {
     heygen: { configured: hg, voice_id: getSetting('heygen_voice_id', ''), model: getSetting('heygen_model', '') || HEYGEN_MODELS[0] },
     elevenlabs: { configured: el, voice_id: getSetting('elevenlabs_voice_id', '') || DEFAULT_VOICE, model: getSetting('elevenlabs_model', '') || MODELS[0] },
     voice_id: hg ? getSetting('heygen_voice_id', '') : getSetting('elevenlabs_voice_id', '') || DEFAULT_VOICE, model: hg ? getSetting('heygen_model', '') || HEYGEN_MODELS[0] : getSetting('elevenlabs_model', '') || MODELS[0],
-    count: db.prepare('SELECT COUNT(*) c FROM voiceovers').get().c, dir: VOICE_DIR,
+    count: db.prepare('SELECT COUNT(*) c FROM voiceovers').get().c, dir: VOICE_DIR(),
   };
 }
 
@@ -133,8 +133,8 @@ export async function speak({ text, provider: want, maxWords = 4, output, ...opt
   if (p === 'none') throw new Error('No voice provider configured. Settings → Voiceover: paste your HeyGen API key (your cloned voice) or an ElevenLabs key.');
   const r = p === 'heygen' ? await speakHeygen({ text, ...opts }) : await speakEleven({ text, ...opts });
   const id = crypto.randomBytes(6).toString('hex');
-  fs.mkdirSync(VOICE_DIR, { recursive: true });
-  const file = output ? path.resolve(output) : path.join(VOICE_DIR, `vo-${id}.mp3`);
+  fs.mkdirSync(VOICE_DIR(), { recursive: true });
+  const file = output ? path.resolve(output) : path.join(VOICE_DIR(), `vo-${id}.mp3`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, r.buf);
   const duration = r.duration ?? (r.words.length ? r.words[r.words.length - 1].end : null);

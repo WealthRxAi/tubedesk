@@ -8,7 +8,7 @@ import * as accounts from './accounts.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, getSetting, setSetting } from '../db.js';
+import { db, getSetting, setSetting, registerSchema } from '../db.js';
 import { ig } from './publish.js';
 import { logApi } from '../youtube/client.js';
 import { fetchRetry } from '../lib/http.js';
@@ -16,7 +16,7 @@ import { fetchRetry } from '../lib/http.js';
 const TT = process.env.TT_API_BASE || 'https://open.tiktokapis.com/v2';
 const TT_AUTH = process.env.TT_AUTH_BASE || 'https://www.tiktok.com/v2/auth/authorize/';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS ig_accounts (
   username TEXT PRIMARY KEY,
   ig_id TEXT, name TEXT, biography TEXT, website TEXT, profile_picture TEXT,
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS tiktok_videos (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 `);
-try { db.exec('ALTER TABLE tiktok_videos ADD COLUMN open_id TEXT'); } catch { /* already there */ }
+registerSchema(h => { try { h.exec('ALTER TABLE tiktok_videos ADD COLUMN open_id TEXT'); } catch { /* already there */ } });
 
 // ---------- helpers ----------
 const iso = t => t ? new Date(String(t).replace(/([+-]\d{2})(\d{2})$/, '$1:$2')).toISOString() : null;

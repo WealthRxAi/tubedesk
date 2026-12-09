@@ -2,9 +2,9 @@
 // catch-up. node-cron fires only at the exact minute; if the Mac was asleep, TubeDesk was restarting, or the job
 // failed (network, YouTube quota), the job runs again on the next catch-up tick instead of waiting a whole day.
 import cron from 'node-cron';
-import { db, getSetting, setSetting } from '../db.js';
+import { db, getSetting, setSetting, registerSchema } from '../db.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS job_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,

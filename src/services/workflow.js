@@ -3,16 +3,17 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir } from '../db.js';
 import { quotaToday, ytGet, ytWrite } from '../youtube/client.js';
 import { getChannel, getVideo } from './channels.js';
 import { isAuthorized } from '../youtube/oauth.js';
 import * as ren from './render.js';
 import * as ai from './ai.js';
 import * as accounts from './accounts.js';
+import { changeScope, changedSummary, markUndone } from './changelog.js';
 
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS bulk_batches (
   id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id TEXT NOT NULL, ops_json TEXT NOT NULL, changes_json TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'preview', results_json TEXT, undo_of INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), applied_at TEXT
@@ -50,15 +51,37 @@ function applyTags(cur, op) {
 }
 const tagChars = tags => tags.reduce((n, t) => n + t.length + (/\s/.test(t) ? 2 : 0), 0) + Math.max(0, tags.length - 1);
 
+// Translated titles and descriptions (YouTube "localizations"). The text comes from the caller; nothing here translates.
+const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/;
+const sameLang = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+function checkLocalizationOp(op) {
+  if (!LANG_RE.test(String(op.lang || ''))) throw err('lang: give a language code such as "es", "pt-BR" or "hi".');
+  if (!['set', 'remove'].includes(op.action)) throw err(`unknown action "${op.action}" for localizations (use set or remove)`);
+  if (op.action === 'set' && !String(op.title ?? '').trim()) throw err('A translation needs a title.');
+}
+/** Translations as YouTube holds them now, for up to 500 videos (1 unit per 50). */
+async function liveLocalizations(channelId, ids) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    const r = await ytGet('videos.list', { part: 'snippet,localizations', id: ids.slice(i, i + 50).join(',') }, { ttl: 0, noCache: true, channelId });
+    for (const it of r.items || []) out[it.id] = { localizations: it.localizations || {}, defaultLanguage: it.snippet?.defaultLanguage || null };
+  }
+  return out;
+}
+
 /**
  * Preview a bulk edit on your own videos. Pick videos by ids, a title search, format and/or date range; ops are
- * applied in order. Nothing changes on YouTube until apply. Returns every change with problems flagged.
+ * applied in order. Nothing changes on YouTube until apply. A localizations op ({ field: 'localizations', action: 'set',
+ * lang, title, description }) adds or replaces one translation; its "before" is read live from YouTube. Returns every change with problems flagged.
  */
-export function bulkPreview({ channelId, videoIds = null, q = '', format = 'all', since = null, until = null, ops = [] } = {}) {
+export async function bulkPreview({ channelId, videoIds = null, q = '', format = 'all', since = null, until = null, ops = [] } = {}) {
   const ch = getChannel(channelId);
   if (!ch || ch.kind !== 'owned') throw err('Bulk edits are for your own channels.');
   if (!Array.isArray(ops) || !ops.length) throw err('ops: give at least one edit, e.g. {"field":"description","action":"append","value":"…"}');
-  for (const op of ops) if (!['title', 'description', 'tags'].includes(op.field)) throw err(`field must be title, description or tags (got "${op.field}")`);
+  for (const op of ops) if (!['title', 'description', 'tags', 'localizations'].includes(op.field)) throw err(`field must be title, description, tags or localizations (got "${op.field}")`);
+  const locOps = ops.filter(op => op.field === 'localizations');
+  locOps.forEach(checkLocalizationOp);
+  if (locOps.length && !isAuthorized(channelId)) throw err('Connect this channel with Google first.');
   const where = ['channel_id = ?', 'is_live = 0'], args = [channelId];
   if (Array.isArray(videoIds) && videoIds.length) { where.push(`id IN (${videoIds.map(() => '?').join(',')})`); args.push(...videoIds); }
   if (q) { where.push('title LIKE ?'); args.push(`%${q}%`); }
@@ -66,20 +89,45 @@ export function bulkPreview({ channelId, videoIds = null, q = '', format = 'all'
   if (since) { where.push('published_at >= ?'); args.push(since); }
   if (until) { where.push('published_at <= ?'); args.push(until); }
   const vids = db.prepare(`SELECT id, title, description, tags_json FROM videos WHERE ${where.join(' AND ')} ORDER BY published_at DESC LIMIT 500`).all(...args);
+  const live = locOps.length ? await liveLocalizations(channelId, vids.map(v => v.id)) : {};
   const changes = [];
   for (const v of vids) {
     const before = { title: v.title || '', description: v.description || '', tags: v.tags_json ? JSON.parse(v.tags_json) : [] };
     const after = { ...before, tags: [...before.tags] };
-    for (const op of ops) after[op.field] = op.field === 'tags' ? applyTags(after.tags, op) : applyText(after[op.field], op);
-    const fields = ['title', 'description', 'tags'].filter(f => JSON.stringify(before[f]) !== JSON.stringify(after[f]));
+    const notes = [], locProblems = [];
+    if (locOps.length) {
+      // only the languages this edit touches are compared and written; null means "no translation in that language"
+      before.localizations = {}; after.localizations = {};
+      const mine = live[v.id];
+      if (!mine) locProblems.push('this video was not found on YouTube');
+      for (const op of locOps) {
+        const key = Object.keys(mine?.localizations || {}).find(k => sameLang(k, op.lang)) || op.lang;
+        const cur = mine?.localizations?.[key];
+        before.localizations[key] = cur ? { title: cur.title || '', description: cur.description || '' } : null;
+        after.localizations[key] = op.action === 'remove' ? null : { title: String(op.title).trim(), description: String(op.description ?? '') };
+        const a = after.localizations[key];
+        if (a && a.title.length > TITLE_MAX) locProblems.push(`the ${key} title is ${a.title.length} characters (max ${TITLE_MAX})`);
+        if (a && Buffer.byteLength(a.description) > DESC_MAX) locProblems.push(`the ${key} description is ${Buffer.byteLength(a.description)} bytes (max ${DESC_MAX})`);
+        if (a && /[<>]/.test(a.title + a.description)) locProblems.push('YouTube rejects < and > in titles and descriptions');
+        if (a && mine?.defaultLanguage && sameLang(mine.defaultLanguage, key)) locProblems.push(`${key} is the video's own language: edit the title and description instead`);
+      }
+      if (mine && !mine.defaultLanguage) {
+        const dl = String(locOps.find(op => op.defaultLanguage)?.defaultLanguage || getSetting('default_language', 'en') || 'en');
+        if (!LANG_RE.test(dl)) locProblems.push('defaultLanguage is not a language code');
+        after.setDefaultLanguage = dl;
+        notes.push(`This video has no language set on YouTube, and translations need one. It will be set to "${dl}" (the language the video is in). Undo removes the translation but keeps the language.`);
+      }
+    }
+    for (const op of ops) if (op.field !== 'localizations') after[op.field] = op.field === 'tags' ? applyTags(after.tags, op) : applyText(after[op.field], op);
+    const fields = ['title', 'description', 'tags', 'localizations'].filter(f => JSON.stringify(before[f]) !== JSON.stringify(after[f]));
     if (!fields.length) continue;
-    const problems = [];
+    const problems = [...locProblems];
     if (after.title.length > TITLE_MAX) problems.push(`title is ${after.title.length} characters (max ${TITLE_MAX})`);
     if (!after.title.trim()) problems.push('title would be empty');
     if (Buffer.byteLength(after.description) > DESC_MAX) problems.push(`description is ${Buffer.byteLength(after.description)} bytes (max ${DESC_MAX})`);
     if (/[<>]/.test(after.title + after.description)) problems.push('YouTube rejects < and > in titles and descriptions');
     if (tagChars(after.tags) > TAGS_MAX) problems.push(`tags total ${tagChars(after.tags)} characters (max ${TAGS_MAX})`);
-    changes.push({ videoId: v.id, fields, before: Object.fromEntries(fields.map(f => [f, before[f]])), after: Object.fromEntries(fields.map(f => [f, after[f]])), problems });
+    changes.push({ videoId: v.id, fields, before: Object.fromEntries(fields.map(f => [f, before[f]])), after: Object.fromEntries(fields.map(f => [f, after[f]])), problems, ...(notes.length ? { notes } : {}), ...(after.setDefaultLanguage && fields.includes('localizations') ? { setDefaultLanguage: after.setDefaultLanguage } : {}) });
   }
   const id = db.prepare('INSERT INTO bulk_batches (channel_id, ops_json, changes_json) VALUES (?, ?, ?)').run(channelId, JSON.stringify(ops), JSON.stringify(changes)).lastInsertRowid;
   const ok = changes.filter(c => !c.problems.length).length;
@@ -92,14 +140,27 @@ export function bulkPreview({ channelId, videoIds = null, q = '', format = 'all'
  * the last sync is never overwritten).
  */
 async function writeChange(channelId, c, { from = 'before', to = 'after' } = {}) {
-  const cur = await ytGet('videos.list', { part: 'snippet', id: c.videoId }, { ttl: 0, noCache: true, channelId });
+  const loc = c.fields.includes('localizations');
+  const cur = await ytGet('videos.list', { part: loc ? 'snippet,localizations' : 'snippet', id: c.videoId }, { ttl: 0, noCache: true, channelId });
   const sn = cur.items?.[0]?.snippet;
   if (!sn) throw err('Video not found on YouTube');
+  const all = cur.items[0].localizations || {};
   const live = { title: sn.title || '', description: sn.description || '', tags: sn.tags || [] };
+  if (loc) live.localizations = Object.fromEntries(Object.keys(c[from].localizations).map(k => [k, all[k] ? { title: all[k].title || '', description: all[k].description || '' } : null]));
   const drift = c.fields.filter(f => JSON.stringify(live[f]) !== JSON.stringify(c[from][f]));
   if (drift.length) return { skipped: `changed on YouTube since the preview (${drift.join(', ')}) — preview again` };
   const next = { ...live }; for (const f of c.fields) next[f] = c[to][f];
-  await ytWrite('videos.update', { method: 'PUT', params: { part: 'snippet' }, json: { id: c.videoId, snippet: { title: next.title, description: next.description, tags: next.tags, categoryId: sn.categoryId, defaultLanguage: sn.defaultLanguage } }, channelId });
+  const snippetChanged = c.fields.some(f => f !== 'localizations');
+  const defaultLanguage = sn.defaultLanguage || (loc ? c.setDefaultLanguage : undefined);
+  const json = { id: c.videoId };
+  if (snippetChanged || defaultLanguage !== sn.defaultLanguage) json.snippet = { title: next.title, description: next.description, tags: next.tags, categoryId: sn.categoryId, defaultLanguage };
+  if (loc) {
+    // every other language YouTube holds is sent back unchanged: the update replaces the whole set
+    json.localizations = { ...all };
+    for (const [k, v] of Object.entries(next.localizations)) { if (v) json.localizations[k] = v; else delete json.localizations[k]; }
+  }
+  await ytWrite('videos.update', { method: 'PUT', params: { part: Object.keys(json).filter(k => k !== 'id').join(',') }, json, channelId });
+  if (loc && defaultLanguage && !sn.defaultLanguage) db.prepare('UPDATE videos SET default_language = ? WHERE id = ?').run(defaultLanguage, c.videoId);
   for (const f of c.fields) db.prepare('INSERT INTO metadata_history (video_id, field, old_value, new_value) VALUES (?, ?, ?, ?)').run(c.videoId, f, JSON.stringify(c[from][f]), JSON.stringify(c[to][f]));
   db.prepare('UPDATE videos SET title = ?, description = ?, tags_json = ? WHERE id = ?').run(next.title, next.description, JSON.stringify(next.tags), c.videoId);
   return { applied: c.fields };
@@ -117,7 +178,7 @@ export const bulkBusy = () => activeBulk > 0;
 export async function bulkApply(batchId) {
   const b = db.prepare('SELECT * FROM bulk_batches WHERE id = ?').get(batchId);
   if (!b) throw err('No such batch', 404);
-  if (!['preview', 'partial', 'applying'].includes(b.status)) throw err(`Batch ${batchId} was already ${b.status}.`);
+  if (!['preview', 'partial', 'applying', 'failed'].includes(b.status)) throw err(`Batch ${batchId} was already ${b.status}.`);
   if (!isAuthorized(b.channel_id)) throw err('Connect this channel with Google first (Channels → Connect with Google).');
   const undoOf = b.undo_of;
   const results = Object.fromEntries((b.results_json ? JSON.parse(b.results_json) : []).map(r => [r.videoId, r]));
@@ -125,19 +186,33 @@ export async function bulkApply(batchId) {
   save('applying');
   activeBulk++;
   try {
-    for (const c of JSON.parse(b.changes_json)) {
-      if (results[c.videoId]?.applied) continue;
-      if (c.problems.length) { results[c.videoId] = { videoId: c.videoId, skipped: c.problems.join('; ') }; continue; }
-      if (quotaToday().remaining < 51 + Number(getSetting('yt_quota_reserve', 500))) { results[c.videoId] = { videoId: c.videoId, skipped: 'quota — run apply again after the reset' }; continue; }
-      try { results[c.videoId] = { videoId: c.videoId, ...(await writeChange(b.channel_id, c, undoOf ? { from: 'before', to: 'after' } : {})) }; }
-      catch (e) { results[c.videoId] = { videoId: c.videoId, error: e.message }; }
-      save('applying');
-    }
+    // one line in the change log for the whole batch (services/changelog.js), with the reference Undo needs
+    await changeScope({ kind: undoOf ? 'bulk_undo' : 'bulk_edit', channelId: b.channel_id, undoRef: undoOf ? null : `bulk:${batchId}` }, async scope => {
+      const fields = new Set(); let done = 0;
+      scope.summary = () => changedSummary(['title', 'description', 'tags'].filter(f => fields.has(f)), done, { undo: !!undoOf });
+      for (const c of JSON.parse(b.changes_json)) {
+        if (results[c.videoId]?.applied) continue;
+        if (c.problems.length) { results[c.videoId] = { videoId: c.videoId, skipped: c.problems.join('; ') }; continue; }
+        if (quotaToday().remaining < 51 + Number(getSetting('yt_quota_reserve', 500))) { results[c.videoId] = { videoId: c.videoId, skipped: 'quota — run apply again after the reset' }; continue; }
+        try {
+          results[c.videoId] = { videoId: c.videoId, ...(await writeChange(b.channel_id, c, undoOf ? { from: 'before', to: 'after' } : {})) };
+          if (results[c.videoId].applied) { done++; for (const f of results[c.videoId].applied) fields.add(f); }
+        }
+        catch (e) { results[c.videoId] = { videoId: c.videoId, error: e.message }; }
+        save('applying');
+      }
+    });
   } finally { activeBulk--; }
   const list = Object.values(results);
   const leftover = list.some(r => /^quota/.test(r.skipped || ''));
-  save(leftover ? 'partial' : 'applied');
-  return { batchId, applied: list.filter(r => r.applied).length, skipped: list.filter(r => r.skipped).length, failed: list.filter(r => r.error).length, results: list, ...(leftover ? { next: 'Quota ran low: run apply again after midnight Pacific to finish.' } : {}), undo: `bulk_undo {batchId: ${batchId}} puts the old values back.` };
+  const done = list.filter(r => r.applied).length, failed = list.filter(r => r.error).length, skipped = list.filter(r => r.skipped).length;
+  // nothing reached YouTube: the batch is not "applied", and it can be tried again
+  save(done === 0 && (failed || leftover) ? 'failed' : leftover ? 'partial' : 'applied');
+  const why = failed ? (list.find(r => r.error).error.match(/fetch failed|timed? ?out|ECONN|ENOTFOUND|5\d\d/i) ? 'YouTube did not answer' : list.find(r => r.error).error) : leftover ? "today's YouTube allowance is used up" : skipped ? list.find(r => r.skipped).skipped : '';
+  const summary = done === list.length ? `Changed ${done} video${done === 1 ? '' : 's'} on YouTube.`
+    : done === 0 ? `Nothing was changed on YouTube: ${why}.${failed || leftover ? ' Try again later; the preview is kept.' : ''}`
+      : `${done} of ${list.length} changed on YouTube. ${list.length - done} did not: ${why}.`;
+  return { batchId, summary, applied: done, skipped, failed, results: list, ...(leftover ? { next: 'Quota ran low: run apply again after midnight Pacific to finish.' } : {}), undo: `bulk_undo {batchId: ${batchId}} puts the old values back.` };
 }
 
 /** Undo an applied (or partly applied) batch: every video it changed gets its old values back. */
@@ -149,7 +224,9 @@ export async function bulkUndo(batchId) {
   if (!back.length) throw err('Nothing to undo.');
   const id = db.prepare('INSERT INTO bulk_batches (channel_id, ops_json, changes_json, undo_of) VALUES (?, ?, ?, ?)').run(b.channel_id, JSON.stringify([{ undo: batchId }]), JSON.stringify(back), batchId).lastInsertRowid;
   db.prepare("UPDATE bulk_batches SET status = 'undone' WHERE id = ? AND status IN ('applied', 'partial')").run(batchId);
-  return { undoBatch: id, ...(await bulkApply(id)) };
+  const out = await bulkApply(id);
+  if (out.applied) markUndone(`bulk:${batchId}`);
+  return { undoBatch: id, ...out };
 }
 export function bulkBatches(channelId, limit = 20) {
   return db.prepare('SELECT id, status, ops_json, created_at, applied_at, undo_of, json_array_length(changes_json) n FROM bulk_batches WHERE channel_id = ? ORDER BY id DESC LIMIT ?').all(channelId, limit).map(r => ({ ...r, ops: JSON.parse(r.ops_json), ops_json: undefined }));
@@ -217,7 +294,7 @@ export async function matchSources(channelId = null, { rescan = true } = {}) {
 }
 
 // ======================= make a video =======================
-const MAKE_DIR = path.join(DATA_DIR, 'made');
+const MAKE_DIR = () => { const dir = path.join(dataDir(), 'made'); fs.mkdirSync(dir, { recursive: true }); return dir; };
 function bestSlotFor(channelId, format) {
   return import('./slots.js').then(m => (m.bestSlots || m.nextSlots)(channelId, { format, count: 1 })[0] || null).catch(() => null);
 }
@@ -231,7 +308,7 @@ export async function makeVideo({ channelId, topic = '', script = null, title = 
   if (!ch || ch.kind !== 'owned') throw err('Pick one of your own channels.');
   if (!topic && !script) throw err('Give a topic (or a finished script).');
   if (format !== 'short') throw err('format: "short" (vertical, up to 60 s) is supported for made-from-scratch videos; long-form uses your own footage with render_video.');
-  fs.mkdirSync(MAKE_DIR, { recursive: true });
+  fs.mkdirSync(MAKE_DIR(), { recursive: true });
   // 1. script + title options
   let plan = { script, titles: title ? [title] : [], headline: '', description: '' };
   if (!script || !title) {
@@ -263,7 +340,7 @@ Return JSON: {"script": "...", "titles": ["5 different titles, each under 60 cha
   const voice = await import('./voice.js');
   let bg = background;
   if (bg === 'ai') {
-    try { const thumbs = await import('./thumbs.js'); const img = await thumbs.hfImage({ prompt: `${chosen}. vertical background`, aspect: '9:16', output: path.join(MAKE_DIR, `bg-${Date.now()}.jpg`) }); bg = img?.file || img?.path || img; }
+    try { const thumbs = await import('./thumbs.js'); const img = await thumbs.hfImage({ prompt: `${chosen}. vertical background`, aspect: '9:16', output: path.join(MAKE_DIR(), `bg-${Date.now()}.jpg`) }); bg = img?.file || img?.path || img; }
     catch (e) { log(`AI background unavailable (${e.message}) — using a clean card`); bg = null; }
   }
   if (bg && !fs.existsSync(bg)) throw err(`background not found: ${bg}`);
@@ -282,12 +359,12 @@ Return JSON: {"script": "...", "titles": ["5 different titles, each under 60 cha
     ] };
   }
   const id = `made-${Date.now()}`;
-  timeline.output = path.join(MAKE_DIR, `${id}.mp4`);
+  timeline.output = path.join(MAKE_DIR(), `${id}.mp4`);
   log('rendering');
   const job = ren.render(timeline);
   const done = await ren.waitForJob(job.id, 20 * 60 * 1000);
   if (done.status !== 'done') throw err(`render failed: ${done.error || done.status}`, 500);
-  const cover = await ren.frame({ file: timeline.output, at: Math.min(2, (vo.duration || 4) / 2), output: path.join(MAKE_DIR, `${id}-cover.jpg`) }).catch(() => null);
+  const cover = await ren.frame({ file: timeline.output, at: Math.min(2, (vo.duration || 4) / 2), output: path.join(MAKE_DIR(), `${id}-cover.jpg`) }).catch(() => null);
   const result = { id, channelId, file: timeline.output, cover: cover?.file || null, title: chosen, titles: plan.titles, scores, script: plan.script, description: plan.description, voiceover: vo, renderJob: job.id };
   // 4. publish
   if (publish === 'schedule' || publish === 'now') result.scheduled = await scheduleFile({ channelId, file: result.file, title: chosen, description: plan.description, cover: result.cover, when: publish });

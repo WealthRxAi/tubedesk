@@ -6,8 +6,9 @@
 //     and raise breakout / lagging alerts while there is still time to act.
 // Every number exposes its inputs. Nothing here claims to know YouTube's algorithm; the prediction is a
 // calibrated range from your own history, and the app says how good that calibration is.
+import crypto from 'node:crypto';
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir, scopeKey } from '../db.js';
 import { ytGet } from '../youtube/client.js';
 import { analyticsQuery, dateRange } from '../youtube/analytics.js';
 import { fetchVideosByIds, getChannel, listChannels } from './channels.js';
@@ -20,7 +21,7 @@ import * as ai from './ai.js';
 import * as reach from './reach.js';
 import { flushHeld } from './notify.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS radar_features (
   video_id TEXT NOT NULL,
   version TEXT NOT NULL,
@@ -103,9 +104,11 @@ CREATE TABLE IF NOT EXISTS radar_ticks (
 CREATE INDEX IF NOT EXISTS idx_radar_ticks_video ON radar_ticks(video_id, age_hours);
 `);
 
-for (const [col, type] of [['ctr', 'REAL'], ['ctr_vs_channel', 'REAL'], ['impressions', 'INTEGER'], ['autopilot_note', 'TEXT']]) {
-  if (!db.prepare('PRAGMA table_info(radar_watch)').all().some(c => c.name === col)) db.exec(`ALTER TABLE radar_watch ADD COLUMN ${col} ${type}`);
-}
+registerSchema(h => {
+  for (const [col, type] of [['ctr', 'REAL'], ['ctr_vs_channel', 'REAL'], ['impressions', 'INTEGER'], ['autopilot_note', 'TEXT']]) {
+    if (!h.prepare('PRAGMA table_info(radar_watch)').all().some(c => c.name === col)) h.exec(`ALTER TABLE radar_watch ADD COLUMN ${col} ${type}`);
+  }
+});
 
 const FEATURE_VERSION = 'v1';
 const HOUR = 3600000, DAY = 86400000;
@@ -311,7 +314,7 @@ export async function localImage({ thumbnailPath, thumbnailUrl }) {
   if (thumbnailPath) return assertThumbPath(thumbnailPath);
   if (!thumbnailUrl) return null;
   // Images uploaded through TubeDesk are served at /data/thumbs/<name>; read them from disk instead of over HTTP.
-  if (/^\/data\/thumbs\/[^/]+$/.test(thumbnailUrl)) return assertThumbPath(path.join(DATA_DIR, 'thumbs', path.basename(thumbnailUrl)));
+  if (/^\/data\/thumbs\/[^/]+$/.test(thumbnailUrl)) return assertThumbPath(path.join(dataDir(), 'thumbs', path.basename(thumbnailUrl)));
   return await downloadImage(thumbnailUrl);
 }
 
@@ -776,11 +779,13 @@ function linkScores(channelId, video) {
   return best;
 }
 
-let watching = null;
+const watching = new Map(); // one tick at a time per account
 export function watchTick(opts = {}) {
-  if (watching) return watching;
-  watching = watchTickInner(opts).finally(() => { watching = null; });
-  return watching;
+  const key = scopeKey('watch');
+  if (watching.has(key)) return watching.get(key);
+  const p = watchTickInner(opts).finally(() => watching.delete(key));
+  watching.set(key, p);
+  return p;
 }
 async function watchTickInner({ log = () => {} } = {}) {
   const ownDays = Number(getSetting('radar_watch_days', 7));
@@ -993,18 +998,19 @@ export function linkScore(scoreId, videoId) {
 // ---------- calibration jobs (in-memory; results persist in radar_models) ----------
 const jobs = new Map();
 export function startCalibration(channelId, opts = {}) {
-  for (const j of jobs.values()) if (j.channelId === channelId && j.status === 'running') return j;
-  const id = 'cal_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const job = { id, channelId, status: 'running', startedAt: new Date().toISOString(), progress: { stage: 'starting' }, result: null, error: null };
+  const scope = scopeKey('');
+  for (const j of jobs.values()) if (j.scope === scope && j.channelId === channelId && j.status === 'running') return j;
+  const id = 'cal_' + crypto.randomBytes(9).toString('hex');
+  const job = { id, scope, channelId, status: 'running', startedAt: new Date().toISOString(), progress: { stage: 'starting' }, result: null, error: null };
   jobs.set(id, job);
   job.promise = calibrate(channelId, { ...opts, onProgress: p => { job.progress = p; } })
     .then(r => { job.status = 'done'; job.result = r; job.finishedAt = new Date().toISOString(); })
     .catch(e => { job.status = 'failed'; job.error = e.message; job.finishedAt = new Date().toISOString(); });
   return job;
 }
-export function getJob(id) { const j = jobs.get(id); if (!j) return null; const { promise, ...rest } = j; return rest; }
+export function getJob(id) { const j = jobs.get(id); if (!j || j.scope !== scopeKey('')) return null; const { promise, scope, ...rest } = j; return rest; }
 export async function waitJob(id, timeoutMs = 1800_000) {
-  const j = jobs.get(id); if (!j) return null;
+  const j = jobs.get(id); if (!j || j.scope !== scopeKey('')) return null;
   await Promise.race([j.promise, new Promise(r => setTimeout(r, timeoutMs))]);
   return getJob(id);
 }

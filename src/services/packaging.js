@@ -1,7 +1,8 @@
 // Titles, descriptions, tags, chapters, thumbnails, staged metadata edits.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DATA_DIR } from '../db.js';
+import { db, dataDir, CLOUD } from '../db.js';
+import { assertPublicUrl, fetchPublic } from '../lib/net-guard.js';
 import { ytGet, ytWrite, suggest } from '../youtube/client.js';
 import { getVideo } from './channels.js';
 import * as ai from './ai.js';
@@ -200,12 +201,17 @@ Return JSON: {"score":0-100,"strengths":[],"weaknesses":[],"fixes":[],"textDetec
 }
 
 export async function downloadImage(url) {
-  const dir = path.join(DATA_DIR, 'thumbs');
+  const dir = path.join(dataDir(), 'thumbs');
   fs.mkdirSync(dir, { recursive: true });
   const name = Buffer.from(url).toString('base64url').slice(0, 80) + (url.includes('.png') ? '.png' : '.jpg');
   const file = path.join(dir, name);
   if (fs.existsSync(file)) return file;
-  const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (CLOUD) { // public https addresses only, images only, 8 MB at most
+    const { body } = await fetchPublic(url, { type: 'image' });
+    fs.writeFileSync(file, body);
+    return file;
+  }
+  const res = await fetch(url, { signal: AbortSignal.timeout(20_000), redirect: CLOUD ? 'error' : 'follow' });
   if (!res.ok) throw new Error(`Could not fetch image (${res.status})`);
   fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
   return file;
@@ -287,12 +293,37 @@ export async function applyStaged(channelId, videoId) {
 }
 
 export function assertThumbPath(p) {
-  const dir = path.resolve(DATA_DIR, 'thumbs');
+  const dir = path.resolve(dataDir(), 'thumbs');
   const r = path.resolve(String(p || ''));
   if (!r.startsWith(dir + path.sep)) throw new Error('Image path must be inside the app thumbs folder (use the upload button or an image URL).');
   return r;
 }
 
+const prevDir = () => { const d = path.join(dataDir(), 'thumbs', 'previous'); fs.mkdirSync(d, { recursive: true }); return d; };
+/** Save the thumbnail YouTube shows now, before it is replaced. Returns the saved file, or null if it could not be read. */
+async function keepCurrentThumbnail(videoId) {
+  const id = String(videoId).replace(/[^\w-]/g, '');
+  const row = db.prepare('SELECT thumbnail FROM videos WHERE id = ?').get(videoId);
+  const urls = [row?.thumbnail, `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${id}/hqdefault.jpg`].filter(Boolean);
+  for (const u of urls) {
+    try {
+      const body = CLOUD && !process.env.YT_API_BASE ? (await fetchPublic(u, { type: 'image', maxBytes: 4 * 1024 * 1024 })).body
+        : Buffer.from(await (await fetch(u, { signal: AbortSignal.timeout(15_000) })).arrayBuffer());
+      if (body.length < 100 || !(body[0] === 0xff && body[1] === 0xd8 || body.subarray(1, 4).toString('latin1') === 'PNG' || body.subarray(0, 4).toString('latin1') === 'RIFF')) continue; // not an image
+      const file = path.join(prevDir(), `${id}-${Date.now()}.jpg`);
+      fs.writeFileSync(file, body);
+      return file;
+    } catch { /* try the next size */ }
+  }
+  return null;
+}
+/** The newest saved earlier thumbnail of a video, or null. */
+export function previousThumbnail(videoId) {
+  const id = String(videoId).replace(/[^\w-]/g, '');
+  let files; try { files = fs.readdirSync(prevDir()).filter(f => f.startsWith(id + '-')).sort(); } catch { return null; }
+  // the newest file is the image that was live before the latest change
+  return files.length ? path.join(prevDir(), files.at(-1)) : null;
+}
 export async function setThumbnail(channelId, videoId, imagePath) {
   imagePath = assertThumbPath(imagePath);
   const { logApi } = await import('../youtube/client.js');
@@ -303,10 +334,14 @@ export async function setThumbnail(channelId, videoId, imagePath) {
   url.searchParams.set('videoId', videoId);
   url.searchParams.set('uploadType', 'media');
   const { getAccessToken } = await import('../youtube/oauth.js');
-  const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${await getAccessToken(channelId)}`, 'Content-Type': ct }, body: data });
-  const j = await res.json();
+  const previous = await keepCurrentThumbnail(videoId); // so the change can be put back
+  let res;
+  try { res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${await getAccessToken(channelId)}`, 'Content-Type': ct }, body: data, signal: AbortSignal.timeout(60_000) }); }
+  catch { throw Object.assign(new Error('YouTube did not answer. Nothing was changed. Try again in a minute.'), { status: 503 }); }
+  const j = await res.json().catch(() => ({}));
   logApi({ api: 'data', endpoint: 'thumbnails.set', units: 50, cached: 0, ok: res.ok ? 1 : 0 });
   if (!res.ok) throw new Error(j?.error?.message || `thumbnails.set failed ${res.status}`);
-  db.prepare('INSERT INTO metadata_history (video_id, field, old_value, new_value) VALUES (?, ?, ?, ?)').run(videoId, 'thumbnail', null, 'uploaded ' + path.basename(imagePath));
+  db.prepare('INSERT INTO metadata_history (video_id, field, old_value, new_value) VALUES (?, ?, ?, ?)').run(videoId, 'thumbnail', previous ? 'kept ' + path.basename(previous) : null, 'uploaded ' + path.basename(imagePath));
+  (await import('./changelog.js')).noteWrite('thumbnails.set', { params: { videoId }, channelId });
   return j;
 }

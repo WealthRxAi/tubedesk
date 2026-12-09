@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, DATA_DIR, accountHooks } from '../db.js';
 import { fetchRetry } from '../lib/http.js';
 
 export class AIError extends Error { constructor(m) { super(m); this.name = 'AIError'; } }
@@ -79,6 +79,7 @@ Never reproduce other creators' titles, thumbnails or scripts verbatim — descr
 export async function ask(feature, prompt, { imagePath = null, imagePaths = [], json = false } = {}) {
   const provider = aiProvider();
   if (provider === 'none') throw new AIError('AI is disabled in Settings. Choose Claude CLI or an Anthropic API key.');
+  accountHooks.aiAllow?.(feature); // hosted: the plan's monthly AI budget
   const full = (json ? prompt + '\n\nRespond with valid JSON only — no prose, no code fences.' : prompt);
   const t0 = Date.now();
   try {
@@ -86,6 +87,7 @@ export async function ask(feature, prompt, { imagePath = null, imagePaths = [], 
       ? await runAnthropicApi(full, { imagePath, imagePaths, system: SYSTEM })
       : await runClaudeCli(SYSTEM + '\n\n' + full, { imagePath, imagePaths });
     logAI({ feature, provider, promptChars: full.length, outputChars: text.length, ms: Date.now() - t0, ok: 1 });
+    accountHooks.count?.('ai', 1);
     if (!json) return text;
     return parseJson(text);
   } catch (e) {

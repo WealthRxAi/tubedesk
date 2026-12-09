@@ -10,6 +10,7 @@ const MODIFIERS = ['for beginners', 'tutorial', 'explained', 'vs', 'review', 'ti
 /** Keyword explorer: autocomplete tree (free) → long-tail + question variants. */
 export async function keywordExplore(seed, { country = 'US', lang = 'en', deep = true } = {}) {
   const base = await suggest(seed, { country, lang });
+  if (base.failed) throw Object.assign(new Error('Could not reach YouTube search suggestions just now. Try again in a minute.'), { status: 503 });
   const letters = deep ? 'abcdefghijklmnopqrstuvwxyz'.split('') : [];
   const tasks = [];
   for (const l of letters) tasks.push(suggest(`${seed} ${l}`, { country, lang }));

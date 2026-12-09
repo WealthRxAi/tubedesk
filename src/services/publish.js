@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { db, getSetting, setSetting, today } from '../db.js';
+import { db, getSetting, setSetting, today, registerSchema } from '../db.js';
 import { getAccessToken, isAuthorized } from '../youtube/oauth.js';
 import { logApi, quotaToday, ytWrite, YouTubeError } from '../youtube/client.js';
 import * as ch from './channels.js';
@@ -19,7 +19,7 @@ const PRIVACY = new Set(['private', 'unlisted', 'public']);
 const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi']);
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png']);
 
-db.exec(`CREATE TABLE IF NOT EXISTS publish_jobs (
+registerSchema(`CREATE TABLE IF NOT EXISTS publish_jobs (
   id TEXT PRIMARY KEY,
   platform TEXT NOT NULL,            -- youtube | instagram
   status TEXT NOT NULL,              -- queued | running | done | failed
@@ -197,13 +197,15 @@ export function publishYouTube(params) {
   runJob(id, async log => {
     const vid = await uploadResumable(v, log);
     const videoId = vid.id;
+    const { noteWrite } = await import('./changelog.js');
+    noteWrite('videos.insert', { json: { id: videoId }, channelId: v.channelId });
     if (v.thumbnail) {
       try {
         const token = await getAccessToken(v.channelId);
         const r = await fetch(`${YT_UPLOAD}/thumbnails/set?videoId=${videoId}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': mimeFor(v.thumbnail) }, body: fs.readFileSync(v.thumbnail), signal: AbortSignal.timeout(120_000) });
         logApi({ api: 'data', endpoint: 'thumbnails.set', units: 50, cached: 0, ok: r.ok ? 1 : 0 });
         if (!r.ok) { const j = await r.json().catch(() => ({})); log(`thumbnail not set: ${j?.error?.message || r.status} (custom thumbnails need a verified YouTube account)`); }
-        else log('thumbnail set');
+        else { log('thumbnail set'); noteWrite('thumbnails.set', { params: { videoId }, channelId: v.channelId }); }
       } catch (e) { log(`thumbnail not set: ${e.message}`); }
     }
     if (v.playlistId) {

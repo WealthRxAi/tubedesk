@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeDesk</title>
+<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#/">TubeDesk</a>
+    <select id="channel" aria-label="Channel" hidden></select>
+    <span class="spacer"></span>
+    <a class="plan" id="plan" href="#/plan"></a>
+    <div class="menu">
+      <button id="more" aria-expanded="false" aria-controls="sheet">More</button>
+      <div class="sheet" id="sheet" hidden>
+        <a href="#/research">Research across YouTube</a>
+        <a href="#/shorts">Shorts and thumbnails</a>
+        <a href="#/week">This week</a>
+        <a href="#/lookup">Look up a channel</a>
+        <a href="#/changes-seen">What competitors changed</a>
+        <a href="#/forecast">Monetization forecast</a>
+        <a href="#/media-kit">Media kit</a>
+        <a href="#/charts">Growth charts</a>
+        <a href="#/tests">A/B tests</a>
+        <a href="#/translate">Translate titles</a>
+        <a href="#/apps">Use it in ChatGPT or Claude</a>
+        <a href="#/changes">Recent changes</a>
+        <a href="#/plan">Plan and billing</a>
+        <a href="#/team">Team</a>
+        <a href="#/account">Account</a>
+        <button id="signout">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div id="home" hidden>
+    <div class="hello"><h1 id="hello"></h1><p id="standing"></p></div>
+    <nav class="asks" aria-label="What do you want to do?">
+      <button class="ask" data-go="#/next">What should I make next?<small>Keywords and idea material</small></button>
+      <button class="ask" data-go="#/growth">Why isn't my channel growing?<small>Your report, with fixes</small></button>
+      <button class="ask" data-go="#/do">Do it for me<small>Replies, rankings and Shorts</small></button>
+    </nav>
+  </div>
+  <p id="announce" class="sr" role="status" aria-live="polite"></p>
+  <main id="view"></main>
+  <footer>
+    <a href="https://gettubedesk.com/privacy.html">Privacy</a><a href="https://gettubedesk.com/terms.html">Terms</a><a href="https://gettubedesk.com/help.html">Help</a><a href="mailto:support@gettubedesk.com?subject=Problem%20in%20TubeDesk">Report a problem</a>
+    TubeDesk uses YouTube API Services.
+  </footer>
+</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

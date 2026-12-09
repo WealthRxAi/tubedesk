@@ -7,6 +7,9 @@ const CH = {
   UCcomp000000000000000003: { id: 'UCcomp000000000000000003', title: 'Elder Law Explained', handle: '@ElderLawExplained', subs: 9100, views: 900000, videos: 60, country: 'CA' },
   // A second brand of the owner (multi-brand tests); hidden from search so other fixtures don't change.
   UCboo0000000000000000004: { id: 'UCboo0000000000000000004', title: 'BooCrew', handle: '@BooCrew', subs: 800, views: 40000, videos: 10, country: 'US', hidden: true },
+  // Two channels only the "most popular" charts list (shared research index tests); in no search result, so other fixtures don't change.
+  UCnich000000000000000005: { id: 'UCnich000000000000000005', title: 'Small Town Elder Care', handle: '@SmallTownElderCare', subs: 3000, views: 100000, videos: 50, country: 'US', hidden: true, chartOnly: true },
+  UCrise000000000000000006: { id: 'UCrise000000000000000006', title: 'Retire Ready', handle: '@RetireReady', subs: 20000, views: 1200000, videos: 80, country: 'US', hidden: true, chartOnly: true },
 };
 const titles = ['Medicaid Pays This, Not This', '7 Mistakes Families Make With Assisted Living', 'How to Protect a Parent\'s House From Medicaid', 'What Happens When Savings Run Out', 'Power of Attorney Explained in 6 Minutes', 'Is a Trust Worth It for Aging Parents?', 'VA Aid and Attendance: Who Qualifies', 'The Nursing Home Bill Nobody Warns You About', 'I Read 40 Medicaid Denials — Here Is the Pattern', 'Assisted Living vs Memory Care Costs', 'Stop Paying for These Senior Services', 'Why Estate Recovery Shocks Families', 'Long-Term Care Insurance: Honest Review', 'Caregiver Burnout Costs More Than You Think', 'How to Talk to Parents About Money #shorts', 'The 5-Year Lookback Rule #shorts'];
 function vid(chId, i) {
@@ -18,18 +21,28 @@ function vid(chId, i) {
   return { id, channelId: chId, title: titles[i % titles.length] + (i >= titles.length ? ` (part ${Math.floor(i / titles.length) + 1})` : ''), short, views, likes: Math.round(views * 0.04), comments: Math.round(views * 0.004), pub, duration: short ? 'PT48S' : `PT${8 + (i % 6)}M${12 + i}S` };
 }
 function videoResource(v) {
-  return { id: v.id, snippet: { publishedAt: v.pub, channelId: v.channelId, channelTitle: CH[v.channelId].title, title: TITLE_OVERRIDES[v.id] || v.title, description: SNIPPET_OVERRIDES[v.id]?.description ?? `About ${v.title}.\n\n0:00 Intro\n1:10 The rule\n4:00 Example\n\nhttps://example.org/source`, tags: SNIPPET_OVERRIDES[v.id]?.tags ?? ['medicaid', 'aging parents', 'caregiving'], categoryId: '27', defaultLanguage: 'en', liveBroadcastContent: 'none', thumbnails: { high: { url: `${THUMB_BASE}/vi/${v.id}/hqdefault.jpg` }, maxres: { url: `${THUMB_BASE}/vi/${v.id}/maxresdefault.jpg` } } }, statistics: { viewCount: String(v.views), likeCount: String(v.likes), commentCount: String(v.comments) }, contentDetails: { duration: v.duration }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false } };
+  return { id: v.id, snippet: { publishedAt: v.pub, channelId: v.channelId, channelTitle: CH[v.channelId].title, title: TITLE_OVERRIDES[v.id] || v.title, description: SNIPPET_OVERRIDES[v.id]?.description ?? `About ${v.title}.\n\n0:00 Intro\n1:10 The rule\n4:00 Example\n\nhttps://example.org/source`, tags: SNIPPET_OVERRIDES[v.id]?.tags ?? ['medicaid', 'aging parents', 'caregiving'], categoryId: '27', defaultLanguage: NO_LANGUAGE.has(v.id) ? undefined : (SNIPPET_OVERRIDES[v.id]?.defaultLanguage || 'en'), liveBroadcastContent: 'none', thumbnails: { high: { url: `${THUMB_BASE}/vi/${v.id}/hqdefault.jpg` }, maxres: { url: `${THUMB_BASE}/vi/${v.id}/maxresdefault.jpg` } } }, statistics: { viewCount: String(v.views), likeCount: String(v.likes), commentCount: String(v.comments) }, contentDetails: { duration: v.duration }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false }, ...(LOCALIZATIONS[v.id] ? { localizations: LOCALIZATIONS[v.id] } : {}) };
 }
 function channelResource(c) {
   return { id: c.id, snippet: { title: c.title, customUrl: c.handle, description: `${c.title} — money and legal help for families caring for aging parents.`, country: c.country, publishedAt: '2025-06-01T00:00:00Z', thumbnails: { high: { url: `https://yt3.ggpht.com/${c.id}=s240` } } }, statistics: { subscriberCount: String(c.subs), viewCount: String(c.views), videoCount: String(c.videos) }, contentDetails: { relatedPlaylists: { uploads: 'UU' + c.id.slice(2) } }, brandingSettings: { channel: { country: c.country } } };
 }
 export const calls = [];
+// Video ids YouTube no longer returns (deleted or made private), for tests of data that must be removed.
+export const GONE = new Set();
+// Outage switch: tests set FAULT.when = (pathname, query) => true to make matching requests fail with FAULT.status.
+export const FAULT = { when: null, status: 503, hits: 0, slow: null, delayMs: 0 };
+// FAULT.slow = (pathname, query) => true with FAULT.delayMs makes matching requests answer late (still correctly).
 // Videos uploaded through the mock (resumable upload) and their current status, so tests can check unscheduling.
 export const UPLOADED = { n: 0 };
 // Reporting API state: tests can change how many daily reports exist and the CTR each video gets.
 // Title changes made through videos.update persist, like on YouTube (tests can also set them to simulate the owner).
 export const SNIPPET_OVERRIDES = {};
 export const TITLE_OVERRIDES = {};
+// Translations set through videos.update (part=localizations), and videos that have no language set yet.
+export const LOCALIZATIONS = {};
+export const NO_LANGUAGE = new Set();
+// Per-video daily views for Analytics queries filtered to one video: tests set videoDay(videoId, day) → views.
+export const ANALYTICS = { videoDay: null };
 const ptDay = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
 // Instagram reels: older ones form the baseline; tests add a fresh one to trigger a breakout.
 export const IG = { media: [{ id: 'IGR0000', caption: 'Reel 0: the form that saves $40K', ageH: 20, views: 1900 },
@@ -46,8 +59,10 @@ export function startMock(port = 0) {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     const q = Object.fromEntries(u.searchParams);
+    if (FAULT.delayMs && !req.delayed && FAULT.slow?.(u.pathname, q)) { req.delayed = true; return void setTimeout(() => server.emit('request', req, res), FAULT.delayMs); }
     calls.push({ path: u.pathname, q, method: req.method, auth: req.headers.authorization || null });
     const json = (o, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (FAULT.when?.(u.pathname, q)) { FAULT.hits++; return json({ error: { code: FAULT.status, message: 'Backend Error', errors: [{ reason: 'backendError' }] } }, FAULT.status); }
     // --- ElevenLabs (voiceover) ---
     if (u.pathname.startsWith('/el/')) {
       const p = u.pathname.slice(4);
@@ -182,6 +197,7 @@ export function startMock(port = 0) {
       const start = new Date(q.startDate), end = new Date(q.endDate);
       const mk = (vals) => metrics.map((m, i) => vals[m] ?? (100 + i * 10));
       if (!dims.length) rows.push(mk({ views: 52000, estimatedMinutesWatched: 210000, averageViewDuration: 242, averageViewPercentage: 41.2, subscribersGained: 410, subscribersLost: 35, likes: 2100, comments: 240, shares: 90 }));
+      else if (dims[0] === 'day' && ANALYTICS.videoDay && /^video==/.test(q.filters || '')) for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) { const day = d.toISOString().slice(0, 10); rows.push([day, ...mk({ views: ANALYTICS.videoDay(q.filters.slice(7), day) })]); }
       else if (dims[0] === 'day') for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) rows.push([d.toISOString().slice(0, 10), ...mk({ views: 1500 + (d.getUTCDate() * 37) % 900, estimatedMinutesWatched: 6000, subscribersGained: 14, subscribersLost: 1, estimatedRevenue: 4.2, estimatedAdRevenue: 4, cpm: 12, playbackBasedCpm: 8, monetizedPlaybacks: 900 })]);
       else if (dims[0] === 'video') for (let i = 0; i < 10; i++) { const v = vid('UCowner00000000000000001', i); rows.push([v.id, ...mk({ views: v.views, estimatedMinutesWatched: v.views * 4, averageViewDuration: 240, averageViewPercentage: 40, likes: v.likes, comments: v.comments, subscribersGained: 20 - i, subscribersLost: 2 })]); }
       else if (dims[0] === 'elapsedVideoTimeRatio') for (let i = 0; i <= 100; i += 2) rows.push([i / 100, ...mk({ audienceWatchRatio: Math.max(0.05, 1 - i / 130 - (i === 10 ? 0.08 : 0)), relativeRetentionPerformance: 0.5 })]);
@@ -207,17 +223,25 @@ export function startMock(port = 0) {
       return json({ items, nextPageToken: (page + 1) * 50 < n ? String(page + 1) : undefined });
     }
     if (u.pathname.endsWith('/videos')) {
-      if (req.method === 'PUT') { let b = ''; req.on('data', d => b += d); return req.on('end', () => { const j = JSON.parse(b); calls.at(-1).body = j; if (j.snippet?.title) TITLE_OVERRIDES[j.id] = j.snippet.title; if (j.snippet) SNIPPET_OVERRIDES[j.id] = { description: j.snippet.description, tags: j.snippet.tags }; if (j.status && UPLOADED[j.id]) UPLOADED[j.id] = { ...j.status, uploadStatus: 'processed' }; json(j); }); }
+      if (req.method === 'PUT') { let b = ''; req.on('data', d => b += d); return req.on('end', () => { const j = JSON.parse(b); calls.at(-1).body = j;
+        if (j.localizations && NO_LANGUAGE.has(j.id) && !j.snippet?.defaultLanguage) return json({ error: { message: 'The request is trying to add localized video metadata without specifying the default language of the video metadata.', errors: [{ reason: 'defaultLanguageNotSet' }] } }, 400);
+        if (j.snippet?.defaultLanguage) NO_LANGUAGE.delete(j.id);
+        if (j.localizations) LOCALIZATIONS[j.id] = j.localizations;
+        if (j.snippet?.title) TITLE_OVERRIDES[j.id] = j.snippet.title; if (j.snippet) SNIPPET_OVERRIDES[j.id] = { description: j.snippet.description, tags: j.snippet.tags, defaultLanguage: j.snippet.defaultLanguage }; if (j.status && UPLOADED[j.id]) UPLOADED[j.id] = { ...j.status, uploadStatus: 'processed' }; json(j); }); }
       if (q.id && UPLOADED[q.id]) return json({ items: [{ id: q.id, status: UPLOADED[q.id] }] });
-      if (q.chart) { const items = []; for (let i = 0; i < 20; i++) items.push(videoResource(vid('UCcomp000000000000000002', i))); return json({ items }); }
-      const ids = q.id.split(','); const items = [];
+      if (q.chart) {
+        // "most popular" charts: one category has no chart (as on YouTube in some countries), Education lists another channel
+        if (q.videoCategoryId === '17') return json({ error: { message: 'The requested video chart is not supported or is not available.', errors: [{ reason: 'videoChartNotFound' }] } }, 400);
+        const items = []; for (let i = 0; i < 20; i++) items.push(videoResource(vid(q.videoCategoryId === '27' ? 'UCnich000000000000000005' : q.videoCategoryId === '28' ? 'UCrise000000000000000006' : 'UCcomp000000000000000002', i))); return json({ items });
+      }
+      const ids = q.id.split(',').filter(id => !GONE.has(id)); const items = [];
       for (const id of ids) { for (const chId of Object.keys(CH)) for (let i = 0; i < 60; i++) { const v = vid(chId, i); if (v.id === id) items.push(videoResource(v)); } }
       return json({ items });
     }
     if (u.pathname.endsWith('/search')) {
       const items = [];
       if (q.type === 'channel') for (const c of Object.values(CH).filter(x => !x.hidden)) items.push({ id: { channelId: c.id }, snippet: { channelId: c.id, title: c.title } });
-      else for (const chId of Object.keys(CH)) for (let i = 0; i < 8; i++) { const v = vid(chId, i); items.push({ id: { videoId: v.id }, snippet: { channelId: chId, title: v.title } }); }
+      else for (const chId of Object.keys(CH).filter(id => !CH[id].chartOnly)) for (let i = 0; i < 8; i++) { const v = vid(chId, i); items.push({ id: { videoId: v.id }, snippet: { channelId: chId, title: v.title } }); }
       return json({ items, pageInfo: { totalResults: 48213 } });
     }
     if (u.pathname.endsWith('/videoCategories')) return json({ items: [{ id: '27', snippet: { title: 'Education', assignable: true } }, { id: '22', snippet: { title: 'People & Blogs', assignable: true } }] });

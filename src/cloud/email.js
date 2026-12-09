@@ -1,0 +1,196 @@
+// Email, sent through Resend's REST API with fetch (no package). Needs TUBEDESK_RESEND_API_KEY; without it every
+// email is skipped quietly and counted, so the service runs the same before email is set up.
+// Two kinds of email:
+//   - account emails (a team invite): sent because someone did something, no unsubscribe link
+//   - product emails (welcome, the day-1 and day-3 nudges, the weekly summary): each has a one-click unsubscribe
+//     link, the List-Unsubscribe headers mail apps use for their own button, and our postal address.
+// What was sent is remembered in the control database, so nothing is sent twice.
+import { getSetting, runAs } from '../db.js';
+import { sign, verify } from '../lib/secretbox.js';
+import * as control from './control.js';
+import { hasEvent } from './events.js';
+
+const cdb = control.control;
+cdb.exec(`
+CREATE TABLE IF NOT EXISTS email_prefs (
+  account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  email_opt_out INTEGER NOT NULL DEFAULT 0,
+  changed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS email_sent (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,              -- welcome | day1 | day3 | weekly
+  sent_at TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (account_id, kind)
+);
+`);
+
+export const POSTAL_ADDRESS = 'LLCreativity LLC, 11185 Egeria Dr, Odessa, Florida 33556';
+const env = n => (process.env[n] || '').trim();
+const API = () => (env('RESEND_API_BASE') || 'https://api.resend.com').replace(/\/$/, '');
+const from = () => env('TUBEDESK_EMAIL_FROM') || 'TubeDesk <hello@gettubedesk.com>';
+const publicUrl = () => (getSetting('public_base_url', '') || '').replace(/\/$/, '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const validEmail = e => typeof e === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 200;
+
+const stats = { sent: 0, skipped: 0, failed: 0 };
+export const emailReady = () => !!env('TUBEDESK_RESEND_API_KEY');
+export const emailStats = () => ({ ...stats, ready: emailReady() });
+
+/**
+ * Send one email. Returns { sent: true, id } | { skipped: reason } | { failed: reason }. Never throws: a mail problem
+ * must not break a sign-in or an invite.
+ */
+export async function sendEmail({ to, subject, text, html = null, kind = 'other', headers = null }) {
+  if (!emailReady()) { stats.skipped++; return { skipped: 'no email key' }; }
+  if (!validEmail(to)) { stats.skipped++; return { skipped: 'no valid address' }; }
+  try {
+    const res = await fetch(`${API()}/emails`, {
+      method: 'POST', signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bearer ${env('TUBEDESK_RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: from(), to: [to], subject: String(subject).slice(0, 200), text, ...(html ? { html } : {}), ...(headers ? { headers } : {}), tags: [{ name: 'kind', value: String(kind).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) }] }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { stats.failed++; console.error('[email]', kind, 'failed with status', res.status); return { failed: `status ${res.status}` }; }
+    stats.sent++;
+    return { sent: true, id: j.id || null };
+  } catch (e) { stats.failed++; console.error('[email]', kind, 'could not be sent:', e.name); return { failed: 'unreachable' }; }
+}
+
+// ---------- unsubscribe ----------
+export const unsubscribeToken = accountId => `${accountId}.${sign('unsub:' + accountId)}`;
+export const unsubscribeUrl = accountId => `${publicUrl()}/email/unsubscribe?t=${encodeURIComponent(unsubscribeToken(accountId))}`;
+/** The account a link's token belongs to, or null. */
+export function readUnsubscribeToken(t) {
+  const [id, mac] = String(t || '').split('.');
+  return id && mac && id.length < 80 && verify('unsub:' + id, mac) ? id : null;
+}
+export function optedOut(accountId) { return !!cdb.prepare('SELECT email_opt_out o FROM email_prefs WHERE account_id = ?').get(accountId)?.o; }
+/** Returns false when the account no longer exists. */
+export function setOptOut(accountId, out = true) {
+  if (!control.getAccount(accountId)) return false;
+  cdb.prepare('INSERT INTO email_prefs (account_id, email_opt_out, changed_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET email_opt_out = excluded.email_opt_out, changed_at = excluded.changed_at').run(accountId, out ? 1 : 0, new Date().toISOString());
+  return true;
+}
+
+// ---------- sent markers ----------
+const sentRow = (accountId, kind) => cdb.prepare('SELECT sent_at, n FROM email_sent WHERE account_id = ? AND kind = ?').get(accountId, kind) || null;
+/** Claim the right to send (before sending, so two runs at once cannot both send). False when already claimed. */
+function claim(accountId, kind, { now = Date.now(), repeatAfterMs = null } = {}) {
+  return cdb.transaction(() => {
+    const row = sentRow(accountId, kind);
+    if (row && (repeatAfterMs === null || now - Date.parse(row.sent_at) < repeatAfterMs)) return false;
+    cdb.prepare('INSERT INTO email_sent (account_id, kind, sent_at) VALUES (?, ?, ?) ON CONFLICT(account_id, kind) DO UPDATE SET sent_at = excluded.sent_at, n = n + 1').run(accountId, kind, new Date(now).toISOString());
+    return true;
+  })();
+}
+export const emailsSent = accountId => cdb.prepare('SELECT kind, sent_at, n FROM email_sent WHERE account_id = ? ORDER BY kind').all(accountId);
+
+// ---------- writing ----------
+/** Plain text and simple HTML from short paragraphs and one optional button. */
+function compose({ greeting, lines, button = null, footer }) {
+  const text = [greeting, ...lines, button ? `${button.label}: ${button.url}` : null, '', ...footer].filter(l => l !== null && l !== undefined).join('\n\n').replace(/\n{3,}/g, '\n\n');
+  const html = `<!doctype html><html><body style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#14181f;max-width:520px;margin:0 auto;padding:24px">`
+    + [greeting, ...lines].filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')
+    + (button ? `<p><a href="${esc(button.url)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;padding:11px 18px;border-radius:10px;font-weight:600">${esc(button.label)}</a></p>` : '')
+    + `<p style="color:#5b6472;font-size:13px;margin-top:28px">${footer.map(esc).join('<br>')}</p></body></html>`;
+  return { text, html };
+}
+const hello = account => `Hi ${String(account.name || '').trim().split(/\s+/)[0] || 'there'},`;
+
+/**
+ * A product email to the account's owner: skipped when they unsubscribed, when it was already sent, or when there
+ * is no address. kind is the sent marker (welcome, day1, day3, weekly).
+ */
+export async function sendProductEmail(account, kind, { subject, lines, button = null }, { now = Date.now(), repeatAfterMs = null } = {}) {
+  if (!validEmail(account?.email)) return { skipped: 'no valid address' };
+  if (optedOut(account.id)) return { skipped: 'unsubscribed' };
+  if (!emailReady()) { stats.skipped++; return { skipped: 'no email key' }; } // not marked as sent: it goes out once email is set up, if still due
+  if (!claim(account.id, kind, { now, repeatAfterMs })) return { skipped: 'already sent' };
+  const unsub = unsubscribeUrl(account.id);
+  const footerText = [`You get this because you have a TubeDesk account. Unsubscribe: ${unsub}`, POSTAL_ADDRESS];
+  const body = compose({ greeting: hello(account), lines, button, footer: footerText });
+  const html = body.html.replace(esc(footerText[0]), `You get this because you have a TubeDesk account. <a href="${esc(unsub)}" style="color:#5b6472">Unsubscribe</a>`);
+  return sendEmail({ to: account.email, subject, text: body.text, html, kind, headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
+}
+
+export function sendWelcome(account, opts) {
+  return sendProductEmail(account, 'welcome', {
+    subject: 'Welcome to TubeDesk',
+    lines: ['Your account is ready. TubeDesk reads your channel and shows you three things: how it is doing, what to fix first, and what to make next.', 'Nothing changes on YouTube unless you say so, and every change can be seen under Recent changes.'],
+    button: { label: 'Open TubeDesk', url: `${publicUrl()}/` },
+  }, opts);
+}
+/** An account email: no unsubscribe link, because it is sent only when an owner invites this address. */
+export function sendTeamInvite(owner, toEmail) {
+  const who = owner.name || owner.email || 'A TubeDesk user';
+  const url = `${publicUrl()}/`;
+  const body = compose({
+    greeting: 'Hi,',
+    lines: [`${who} invited you to work on their TubeDesk account.`, `To join, sign in with Google using this email address (${toEmail}). If you did not expect this, you can ignore this email and nothing happens.`],
+    button: { label: 'Sign in to TubeDesk', url }, footer: [POSTAL_ADDRESS],
+  });
+  return sendEmail({ to: toEmail, subject: `${who} invited you to their TubeDesk account`, text: body.text, html: body.html, kind: 'team_invite' });
+}
+
+const DAY = 86400_000;
+/** The weekly summary's words: from services/weekly.js when that file exists, otherwise a short general note. */
+async function weeklyContent(account, channelId) {
+  const generic = { subject: 'Your week on TubeDesk', lines: ['Your channel report has been refreshed with this week\'s numbers.', 'Open TubeDesk to see how the week went, the next fix worth making and fresh video ideas.'] };
+  try {
+    const mod = await import('../services/weekly.js');
+    if (typeof mod.weeklySummary !== 'function') return generic;
+    const s = await runAs(account.id, () => mod.weeklySummary(channelId));
+    if (!s) return generic;
+    if (s.week && s.nextStep) { // the shape services/weekly.js returns
+      const g = s.growth || {}, n = v => Number(v || 0).toLocaleString('en-US');
+      const lines = [
+        g.available ? `${s.channel?.title || 'Your channel'} gained ${n(g.views)} views and ${g.subscribers >= 0 ? n(g.subscribers) : 'lost ' + n(-g.subscribers)} subscribers in the last ${g.days} days.` : `${s.channel?.title || 'Your channel'} has ${n(g.subscribersNow)} subscribers. The weekly change shows from next week.`,
+        s.uploadsThisWeek ? `You published ${s.uploadsThisWeek} video${s.uploadsThisWeek === 1 ? '' : 's'} this week.` : null,
+        s.videosChanged ? `TubeDesk changed ${s.videosChanged} video${s.videosChanged === 1 ? '' : 's'} for you this week. Each change can be undone under Recent changes.` : null,
+        s.nextStep.text ? `One next step: ${s.nextStep.text}` : null,
+      ].filter(Boolean);
+      return { subject: `${s.channel?.title || 'Your channel'}: your week on TubeDesk`, lines };
+    }
+    if (typeof s === 'string') return { subject: generic.subject, lines: s.split(/\n{2,}/).map(x => x.trim()).filter(Boolean).slice(0, 12) };
+    const lines = Array.isArray(s.lines) ? s.lines.map(String) : typeof s.text === 'string' ? s.text.split(/\n{2,}/).map(x => x.trim()) : [];
+    return lines.filter(Boolean).length ? { subject: typeof s.subject === 'string' && s.subject.trim() ? s.subject.trim() : generic.subject, lines: lines.filter(Boolean).slice(0, 12) } : generic;
+  } catch { return generic; } // the file is not there yet, or it failed: the short version goes out instead
+}
+
+/**
+ * The daily pass over one account (scheduler job "emails"): at most one email per run.
+ *   day 1: a nudge if the first report has not been seen yet
+ *   day 3: connect your AI app, if none is connected
+ *   day 7 and every 7 days after: the weekly summary (only for an account with a channel)
+ */
+export async function lifecycleFor(account, { now = Date.now() } = {}) {
+  if (!emailReady() || !validEmail(account.email) || optedOut(account.id)) return null;
+  const age = now - Date.parse(account.created_at);
+  if (!(age >= DAY)) return null;
+  const base = publicUrl();
+  if (age < 3 * DAY && !sentRow(account.id, 'day1') && !hasEvent(account.id, 'first_report_seen')) {
+    return { kind: 'day1', ...(await sendProductEmail(account, 'day1', {
+      subject: 'Your channel report is waiting',
+      lines: ['You signed up for TubeDesk but have not seen your channel report yet.', 'It takes about a minute: sign in with the Google account that manages your YouTube channel and TubeDesk shows how the channel is doing and what to fix first.'],
+      button: { label: 'See my report', url: `${base}/` },
+    }, { now })) };
+  }
+  if (age >= 3 * DAY && age < 7 * DAY && !sentRow(account.id, 'day3') && !hasEvent(account.id, 'ai_app_connected') && !control.listGrants(account.id).length) {
+    return { kind: 'day3', ...(await sendProductEmail(account, 'day3', {
+      subject: 'Use TubeDesk inside ChatGPT or Claude',
+      lines: ['You can connect TubeDesk to the AI app you already use. Then you can ask it about your channel in plain words, and it answers from your real numbers.', 'It takes two minutes and you can disconnect it at any time.'],
+      button: { label: 'Connect my AI app', url: `${base}/#/apps` },
+    }, { now })) };
+  }
+  if (age >= 7 * DAY) {
+    const last = sentRow(account.id, 'weekly');
+    if (last && now - Date.parse(last.sent_at) < 7 * DAY - 3600_000) return null;
+    const channelId = control.accountChannels(account.id)[0];
+    if (!channelId) return null;
+    const c = await weeklyContent(account, channelId);
+    return { kind: 'weekly', ...(await sendProductEmail(account, 'weekly', { subject: c.subject, lines: c.lines, button: { label: 'Open TubeDesk', url: `${base}/` } }, { now, repeatAfterMs: 7 * DAY - 3600_000 })) };
+  }
+  return null;
+}

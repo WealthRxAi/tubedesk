@@ -2,9 +2,9 @@
 // ntfy push (free app, no account), or any webhook (Slack, Discord, n8n…). Quiet hours hold messages and send
 // them when the quiet window ends. Every message is logged in notify_log.
 import { spawn } from 'node:child_process';
-import { db, getSetting } from '../db.js';
+import { db, getSetting, registerSchema } from '../db.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS notify_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   kind TEXT,

@@ -1,18 +1,19 @@
 // Thumbnail maker: frame × headline × style variants from a local video (free, ffmpeg), optional AI-generated backgrounds
 // through Higgsfield's API when a key is set, and a 0–100 score per candidate from the thumbnail critic.
+import { mediaArgs, mediaLimits } from '../lib/safe-media.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir } from '../db.js';
 import { frame, probe, fonts, toolStatus } from './render.js';
 import * as pack from './packaging.js';
 import { spawn } from 'node:child_process';
 import { fetchRetry } from '../lib/http.js';
 
-const THUMB_DIR = path.join(DATA_DIR, 'thumbs', 'maker'); // inside data/thumbs so the critic and thumbnails.set accept the files
+const THUMB_DIR = () => { const dir = path.join(dataDir(), 'thumbs', 'maker'); fs.mkdirSync(dir, { recursive: true }); return dir; }; // inside data/thumbs so the critic and thumbnails.set accept the files
 const HF_BASE = () => process.env.HF_API_BASE || 'https://platform.higgsfield.ai';
 
-db.exec(`CREATE TABLE IF NOT EXISTS thumbnail_sets (
+registerSchema(`CREATE TABLE IF NOT EXISTS thumbnail_sets (
   id TEXT PRIMARY KEY, title TEXT, source TEXT, candidates_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
 )`);
 
@@ -23,13 +24,13 @@ export const STYLES = {
   contrast: { desc: 'Yellow box, black text — highest contrast at small sizes', accent: 'black', gradient: false, box: '0xFFD60A', textColor: 'black' },
 };
 
-function esc(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\\\\\'").replace(/:/g, '\\:').replace(/%/g, '\\%').replace(/,/g, '\\,'); }
-function run(bin, args) { return new Promise((res, rej) => { const p = spawn(bin, args); let err = ''; p.stderr.on('data', d => err += d); p.on('error', rej); p.on('close', c => c === 0 ? res() : rej(new Error(err.trim().split('\n').pop() || `${bin} exited ${c}`))); }); }
+function esc(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, '\u2019').replace(/:/g, '\\:').replace(/%/g, '\\%').replace(/,/g, '\\,').replace(/\[/g, '\\[').replace(/\]/g, '\\]').replace(/;/g, '\\;'); }
+function run(bin, args) { return new Promise((res, rej) => { const p = spawn(bin, mediaArgs(bin, args), mediaLimits(5 * 60 * 1000)); let err = ''; p.stderr.on('data', d => err += d); p.on('error', rej); p.on('close', c => c === 0 ? res() : rej(new Error(err.trim().split('\n').pop() || `${bin} exited ${c}`))); }); }
 function ffmpeg() { const s = toolStatus(); if (!s.ffmpeg) throw new Error(s.hint); return s.ffmpeg; }
 
 export function status() {
   const hf = !!getSetting('higgsfield_api_key', '') && !!getSetting('higgsfield_api_secret', '');
-  return { ffmpeg: toolStatus().ready, higgsfield: hf, styles: Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.desc])), dir: THUMB_DIR, sets: db.prepare('SELECT COUNT(*) c FROM thumbnail_sets').get().c };
+  return { ffmpeg: toolStatus().ready, higgsfield: hf, styles: Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [k, v.desc])), dir: THUMB_DIR(), sets: db.prepare('SELECT COUNT(*) c FROM thumbnail_sets').get().c };
 }
 
 /** Split a headline into ≤2 lines of ≤3–4 words; honour an explicit "|" break. */
@@ -48,7 +49,7 @@ export async function compose({ background, headline, style = 'bold', output, fo
   const st = STYLES[style]; if (!st) throw new Error(`unknown style; use ${Object.keys(STYLES).join(', ')}`);
   const font = fonts().bold || fonts().regular;
   const lines = splitHeadline(headline);
-  const out = output ? path.resolve(output) : path.join(THUMB_DIR, `thumb-${crypto.randomBytes(4).toString('hex')}.jpg`);
+  const out = output ? path.resolve(output) : path.join(THUMB_DIR(), `thumb-${crypto.randomBytes(4).toString('hex')}.jpg`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const longest = Math.max(1, ...lines.map(l => l.length));
   const size = Math.max(64, Math.min(150, Math.floor(1160 / (longest * 0.6))));
@@ -73,9 +74,9 @@ export async function pickFrames(file, n = 4) {
   const p = await probe(file);
   const dur = p.duration || 10;
   const ts = []; for (let i = 0; i < n; i++) ts.push(+(dur * (0.08 + 0.84 * (n === 1 ? 0.3 : i / (n - 1)))).toFixed(2));
-  fs.mkdirSync(path.join(THUMB_DIR, 'frames'), { recursive: true });
+  fs.mkdirSync(path.join(THUMB_DIR(), 'frames'), { recursive: true });
   const out = [];
-  for (const at of ts) out.push({ at, ...(await frame({ file, at, output: path.join(THUMB_DIR, 'frames', `${path.basename(file, path.extname(file))}-${String(at).replace('.', '_')}.jpg`), width: 1280 })) });
+  for (const at of ts) out.push({ at, ...(await frame({ file, at, output: path.join(THUMB_DIR(), 'frames', `${path.basename(file, path.extname(file))}-${String(at).replace('.', '_')}.jpg`), width: 1280 })) });
   return out;
 }
 
@@ -98,7 +99,7 @@ export async function hfImage({ prompt, aspect = '16:9', model = 'soul', output,
   }
   if (!url) throw new Error('Higgsfield timed out');
   const buf = Buffer.from(await (await fetchRetry(url, {}, { timeoutMs: 120_000 })).arrayBuffer());
-  const out = output ? path.resolve(output) : path.join(THUMB_DIR, 'ai', `hf-${id}.jpg`);
+  const out = output ? path.resolve(output) : path.join(THUMB_DIR(), 'ai', `hf-${id}.jpg`);
   fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, buf);
   return { file: out, id, url };
 }

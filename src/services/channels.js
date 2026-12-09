@@ -1,6 +1,6 @@
 import { db, today } from '../db.js';
 import { ytGet, parseDuration, isShort, bestThumb, chunk, DEFAULT_TTL, YouTubeError } from '../youtube/client.js';
-import { isAuthorized, clearTokens } from '../youtube/oauth.js';
+import { isAuthorized, clearTokens, readTokens } from '../youtube/oauth.js';
 
 /** Accepts a channel ID, @handle, channel/video URL, or plain name and resolves to a channel resource. */
 export async function resolveChannel(input) {
@@ -90,7 +90,7 @@ export function getChannel(id) {
 }
 export function publicChannel(row) {
   const { oauth_json, ...rest } = row;
-  return { ...rest, authorized: !!(oauth_json && JSON.parse(oauth_json).refresh_token) };
+  return { ...rest, authorized: !!readTokens(oauth_json)?.refresh_token };
 }
 export function listChannels(kind = null) {
   const rows = kind ? db.prepare('SELECT * FROM channels WHERE kind = ? ORDER BY added_at').all(kind)

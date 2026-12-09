@@ -1,15 +1,15 @@
 // Media pipeline: ffmpeg-backed rendering from a JSON timeline, plus probe / transcode / speech segments / caption timing.
 // Built for AI agents: describe the video as data, get an MP4 back. No GUI, no project files — the timeline IS the project.
+import { mediaArgs, mediaLimits, UPLOAD_FORMATS } from '../lib/safe-media.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir } from '../db.js';
 
-const RENDER_DIR = path.join(DATA_DIR, 'renders');
-fs.mkdirSync(RENDER_DIR, { recursive: true });
+const RENDER_DIR = () => { const dir = path.join(dataDir(), 'renders'); fs.mkdirSync(dir, { recursive: true }); return dir; };
 
-db.exec(`CREATE TABLE IF NOT EXISTS render_jobs (
+registerSchema(`CREATE TABLE IF NOT EXISTS render_jobs (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL,              -- render | transcode
   status TEXT NOT NULL,            -- queued | running | done | failed
@@ -32,7 +32,7 @@ function findBin(name) {
 }
 export function toolStatus() {
   const ffmpeg = findBin('ffmpeg'), ffprobe = findBin('ffprobe');
-  return { ffmpeg, ffprobe, ready: !!(ffmpeg && ffprobe), fonts: fonts(), renderDir: RENDER_DIR, hint: ffmpeg ? null : 'Install ffmpeg (brew install ffmpeg — free) or set ffmpeg_path / ffprobe_path in Settings.' };
+  return { ffmpeg, ffprobe, ready: !!(ffmpeg && ffprobe), fonts: fonts(), renderDir: RENDER_DIR(), hint: ffmpeg ? null : 'Install ffmpeg (brew install ffmpeg — free) or set ffmpeg_path / ffprobe_path in Settings.' };
 }
 const FONT_CANDIDATES = {
   regular: ['/usr/share/fonts/opentype/inter/Inter-SemiBold.otf', '/usr/share/fonts/truetype/inter/Inter-SemiBold.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf', '/System/Library/Fonts/Helvetica.ttc', '/Library/Fonts/Arial Bold.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/arialbd.ttf'],
@@ -47,20 +47,20 @@ export function fonts() {
 
 function run(bin, args, { log, cwd } = {}) {
   return new Promise((resolve, reject) => {
-    const p = spawn(bin, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(bin, mediaArgs(bin, args), { cwd, stdio: ['ignore', 'pipe', 'pipe'], ...mediaLimits() });
     let out = '', err = '';
     p.stdout.on('data', d => { out += d; });
     p.stderr.on('data', d => { err += d; if (log && /error|Error|Invalid/.test(String(d))) log(String(d).trim().slice(0, 300)); });
     p.on('error', reject);
-    p.on('exit', code => code === 0 ? resolve({ out, err }) : reject(new Error(`${path.basename(bin)} exited ${code}: ${err.trim().split('\n').slice(-6).join(' | ').slice(0, 900)}`)));
+    p.on('exit', (code, signal) => signal === 'SIGKILL' && code === null ? reject(new Error('That took too long and was stopped.')) : code === 0 ? resolve({ out, err }) : reject(new Error(`${path.basename(bin)} exited ${code}: ${err.trim().split('\n').slice(-6).join(' | ').slice(0, 900)}`)));
   });
 }
 
 // ---------- probe ----------
-export async function probe(file) {
+export async function probe(file, { strict = false } = {}) {
   const abs = resolvePath(file);
   const ffprobe = findBin('ffprobe'); if (!ffprobe) throw new Error(toolStatus().hint);
-  const { out } = await run(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', abs]);
+  const { out } = await run(ffprobe, [...(strict ? UPLOAD_FORMATS : []), '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', abs]);
   const j = JSON.parse(out);
   const v = j.streams.find(s => s.codec_type === 'video'), a = j.streams.find(s => s.codec_type === 'audio');
   const [num, den] = (v?.r_frame_rate || '0/1').split('/').map(Number);
@@ -304,7 +304,7 @@ export function render(spec) {
   const dry = JSON.parse(JSON.stringify(spec));
   for (const t of dry.tracks || []) if (t?.type === 'captions' && t.script) t._timed = [];
   compile(dry, { id });
-  const output = spec.output ? path.resolve(spec.output) : path.join(RENDER_DIR, `${id}.mp4`);
+  const output = spec.output ? path.resolve(spec.output) : path.join(RENDER_DIR(), `${id}.mp4`);
   fs.mkdirSync(path.dirname(output), { recursive: true });
   db.prepare('INSERT INTO render_jobs(id, kind, status, spec_json, output) VALUES (?, ?, ?, ?, ?)').run(id, 'render', 'running', JSON.stringify(spec), output);
   const log = l => logLine(id, l);
@@ -313,8 +313,8 @@ export function render(spec) {
       const s = JSON.parse(JSON.stringify(spec));
       await resolveCaptionTiming(s, log);
       const c = compile(s, { id });
-      const graphFile = path.join(RENDER_DIR, `${id}.graph.txt`); fs.writeFileSync(graphFile, c.graph);
-      const raw = path.join(RENDER_DIR, `${id}.raw.mov`);
+      const graphFile = path.join(RENDER_DIR(), `${id}.graph.txt`); fs.writeFileSync(graphFile, c.graph);
+      const raw = path.join(RENDER_DIR(), `${id}.raw.mov`);
       log(`rendering ${c.W}x${c.H}@${c.FPS} · ${c.TOTAL.toFixed(2)}s · ${(s.tracks || []).length} tracks`);
       const t0 = Date.now();
       await run(ffmpeg, ['-y', '-loglevel', 'error', ...c.inputs, '-filter_complex_script', graphFile, '-map', '[vout]', '-map', '[mix]', '-t', c.TOTAL.toFixed(3), '-r', String(c.FPS), '-c:v', 'libx264', '-preset', s.preset || 'medium', '-crf', String(num(s.crf, 18)), '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', raw], { log });
@@ -353,7 +353,7 @@ export function transcode({ file, preset = 'short', output, width, height, fit =
   focus = focusOf(focus); fps = num(fps, 30); crf = num(crf, 18); loudness = loudness === null ? null : num(loudness, -14);
   if (trim) trim = { start: num(trim.start, 0), duration: trim.duration === undefined || trim.duration === null ? undefined : num(trim.duration, 0) };
   const id = crypto.randomBytes(6).toString('hex');
-  const out = output ? path.resolve(output) : path.join(RENDER_DIR, `${path.basename(src, path.extname(src))}-${preset}.mp4`);
+  const out = output ? path.resolve(output) : path.join(RENDER_DIR(), `${path.basename(src, path.extname(src))}-${preset}.mp4`);
   const vf = (fit === 'contain' || preset === 'contain') ? `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2` : `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:(iw-${w})*${focus[0]}:(ih-${h})*${focus[1]}`;
   db.prepare('INSERT INTO render_jobs(id, kind, status, spec_json, output) VALUES (?, ?, ?, ?, ?)').run(id, 'transcode', 'running', JSON.stringify({ file: src, preset, width: w, height: h, fit, trim }), out);
   const log = l => logLine(id, l);
@@ -373,7 +373,7 @@ export function transcode({ file, preset = 'short', output, width, height, fit =
 export async function frame({ file, at = 1, output, width }) {
   at = num(at, 1); width = width === undefined || width === null || width === '' ? null : Math.round(num(width, 0));
   const ffmpeg = findBin('ffmpeg'); if (!ffmpeg) throw new Error(toolStatus().hint);
-  const src = resolvePath(file); const out = output ? path.resolve(output) : path.join(RENDER_DIR, `${path.basename(src, path.extname(src))}-${String(at).replace('.', '_')}s.jpg`);
+  const src = resolvePath(file); const out = output ? path.resolve(output) : path.join(RENDER_DIR(), `${path.basename(src, path.extname(src))}-${String(at).replace('.', '_')}s.jpg`);
   await run(ffmpeg, ['-y', '-loglevel', 'error', '-ss', String(at), '-i', src, '-frames:v', '1', ...(width ? ['-vf', `scale=${width}:-1`] : []), '-q:v', '2', out]);
   return { file: out };
 }

@@ -2,9 +2,10 @@ import { Router } from 'express';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { db, getSetting, setSetting, allSettings, DATA_DIR } from '../db.js';
+import { db, getSetting, setSetting, allSettings, DATA_DIR, dataDir, CLOUD } from '../db.js';
 import { quotaToday, quotaHistory, cacheClear, YouTubeError } from '../youtube/client.js';
 import { authUrl, consumeState, exchangeCode, fetchEmail, saveTokens, clearTokens, isAuthorized } from '../youtube/oauth.js';
+import { connectGoogleChannels } from '../youtube/connect.js';
 import { ytGet } from '../youtube/client.js';
 import * as ch from '../services/channels.js';
 import * as an from '../services/analytics.js';
@@ -39,11 +40,15 @@ import { setup } from './setup.js';
 import { readFileSync } from 'node:fs';
 const PKG_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 import { growth } from './growth.js';
+import { featuresA } from './features-a.js';
+import { featuresB } from './features-b.js';
 import * as accounts from '../services/accounts.js';
 
 export const api = Router();
 api.use(setup); // setup checklist, validated settings, tools/OpenAPI, remote access — and the guard for remote callers
+api.use(featuresB); // A/B tests, chapter suggestions
 api.use(growth); // outlier index, formulas, thumbnails, ranks, bulk edits, make-a-video, more platforms, phone
+api.use(featuresA); // channel lookup, competitor changes, Partner Program forecast, media kit, weekly summary
 const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const SECRET_KEYS = ['yt_api_key', 'google_client_secret', 'anthropic_api_key', 'ig_access_token', 'notify_webhook_url', 'notify_ntfy_topic', 'tt_client_secret', 'tt_access_token', 'tt_refresh_token', 'elevenlabs_api_key', 'heygen_api_key', 'higgsfield_api_key', 'higgsfield_api_secret'];
 
@@ -51,9 +56,9 @@ const SECRET_KEYS = ['yt_api_key', 'google_client_secret', 'anthropic_api_key', 
 api.get('/status', w(async (req, res) => {
   const s = allSettings();
   res.json({
-    configured: { apiKey: !!s.yt_api_key, oauth: !!(s.google_client_id && s.google_client_secret) },
+    configured: { apiKey: !!getSetting('yt_api_key'), oauth: !!(getSetting('google_client_id') && getSetting('google_client_secret')) },
     ai: await ai.status(), quota: quotaToday(), channels: ch.listChannels().length,
-    lastSnapshot: s.last_snapshot ? JSON.parse(s.last_snapshot) : null, version: PKG_VERSION, dataDir: DATA_DIR,
+    lastSnapshot: s.last_snapshot ? JSON.parse(s.last_snapshot) : null, version: PKG_VERSION, dataDir: CLOUD ? null : DATA_DIR,
   });
 }));
 api.get('/settings', (req, res) => {
@@ -352,6 +357,14 @@ api.get('/packaging/staged/:channel', (req, res) => res.json(pack.listStaged(req
 api.post('/packaging/staged', (req, res) => res.json(pack.stageEdit(req.body)));
 api.delete('/packaging/staged/:id', (req, res) => res.json({ discarded: pack.discardStaged(req.params.id) }));
 api.post('/packaging/apply/:channel/:video', w(async (req, res) => res.json(await pack.applyStaged(req.params.channel, req.params.video))));
+// hosted: put back the thumbnail that was live before TubeDesk's last change (the guard fills in the saved image)
+api.post('/packaging/thumbnail/restore', w(async (req, res) => {
+  if (!CLOUD || !req.body.restore) return res.status(404).json({ error: 'Not available.' });
+  const prev = req.body.imagePath;
+  const out = await pack.setThumbnail(req.body.channelId, req.body.videoId, prev);
+  try { fs.rmSync(prev, { force: true }); } catch { /* */ }
+  res.json({ restored: true, ...out });
+}));
 api.post('/packaging/thumbnail/set', w(async (req, res) => {
   const { channelId, videoId, imagePath, imageUrl } = req.body;
   const file = imagePath || await pack.downloadImage(imageUrl);
@@ -361,7 +374,7 @@ api.post('/packaging/thumbnail/upload', w(async (req, res) => {
   // body: { dataUrl, name }
   const m = /^data:(image\/\w+);base64,(.+)$/.exec(req.body.dataUrl || '');
   if (!m) return res.status(400).json({ error: 'dataUrl required' });
-  const dir = path.join(DATA_DIR, 'thumbs'); fs.mkdirSync(dir, { recursive: true });
+  const dir = path.join(dataDir(), 'thumbs'); fs.mkdirSync(dir, { recursive: true });
   const ext = m[1] === 'image/png' ? '.png' : '.jpg';
   const file = path.join(dir, `${Date.now()}-${(req.body.name || 'thumb').replace(/[^\w.-]/g, '_')}${ext}`);
   fs.writeFileSync(file, Buffer.from(m[2], 'base64'));
@@ -377,6 +390,9 @@ api.get('/comments', w(async (req, res) => {
 api.post('/comments/ai-clusters', w(async (req, res) => res.json(await com.aiClusterQuestions(req.body.threads || [], req.body.channelContext || ''))));
 api.post('/comments/reply-drafts', w(async (req, res) => res.json(await com.replyDrafts(req.body.thread, { channelContext: req.body.channelContext || '' }))));
 api.post('/comments/reply', w(async (req, res) => res.json(await com.postReply(req.body.channelId, req.body.parentId, req.body.text))));
+
+// ---------- change log: every change TubeDesk made on YouTube, newest first ----------
+api.get('/changes', w(async (req, res) => res.json({ changes: (await import('../services/changelog.js')).listChanges({ limit: req.query.limit, channelId: req.query.channelId || null }) })));
 api.post('/comments/giveaway', (req, res) => res.json(com.pickWinner(req.body.threads || [], req.body)));
 api.get('/comments/templates', (req, res) => res.json(com.templates.list()));
 api.post('/comments/templates', (req, res) => res.json({ id: com.templates.create(req.body.name, req.body.body) }));
@@ -476,11 +492,13 @@ api.post('/ideas/item/:id/status', (req, res) => { try { res.json({ updated: ide
 
 // ---------- Shorts from breakouts + publish queue + best slots ----------
 api.get('/shorts/status', (req, res) => res.json({ engine: transcribe.engineStatus(), settings: clips.settings(), instagram: pub.instagramStatus().configured }));
+api.get('/shorts/job/:video', (req, res) => res.json(clips.jobState(req.params.video) || { running: false, step: null, error: null, clips: null }));
 api.get('/shorts/:channel', (req, res) => res.json(clips.listClips(req.params.channel, Number(req.query.limit || 60))));
 api.post('/shorts/make/:video', w(async (req, res) => {
   const b = req.body || {};
-  clips.preflight(req.params.video); // fail fast with a clear message even when not waiting
-  const p = clips.makeClips(req.params.video, { count: b.count ? Number(b.count) : undefined, autoPublish: b.autoPublish ?? null, force: b.force === true });
+  const moments = Array.isArray(b.moments) && b.moments.length ? b.moments : null; // chosen by the caller (an AI app that read the transcript)
+  clips.preflight(req.params.video, { moments }); // fail fast with a clear message even when not waiting
+  const p = clips.makeClips(req.params.video, { count: b.count ? Number(b.count) : undefined, autoPublish: b.autoPublish ?? null, force: b.force === true, moments });
   if (req.query.wait === '1' || b.wait === true) return res.json(await p);
   p.catch(() => {});
   res.json({ started: true });
@@ -644,8 +662,11 @@ api.post('/ext/save', w(async (req, res) => {
 
 // ---------- error handler ----------
 api.use((err, req, res, next) => {
+  if (req.onApiError?.(err, res)) return; // hosted: a route may answer from stored data when YouTube is unavailable
   const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
   if (status >= 500) console.error('[api]', req.method, req.path, err);
+  // the hosted service never sends internal error text (it can carry paths and program output) to a customer
+  if (CLOUD && status >= 500 && !(status === 503 && err.status === 503)) return res.status(status).json({ error: 'Something went wrong on our side. Try again in a moment.' });
   res.status(status).json({ error: err.message, reason: err.reason || err.name, endpoint: err.endpoint });
 });
 
@@ -658,18 +679,8 @@ export function oauthCallback() {
     if (!consumeState(state)) return res.status(400).send('OAuth state mismatch or expired; start again from Channels.');
     const tokens = await exchangeCode(code);
     const email = await fetchEmail(tokens.access_token);
-    // Discover the channel(s) this Google account owns and attach the tokens to each.
-    const res2 = await fetch((process.env.YT_API_BASE || 'https://www.googleapis.com/youtube/v3') + '/channels?part=snippet,statistics,contentDetails,brandingSettings&mine=true&maxResults=50', { headers: { Authorization: `Bearer ${tokens.access_token}` } });
-    const j = await res2.json();
-    if (!res2.ok) return res.status(500).send(`Could not list channels: ${j?.error?.message}`);
-    const ids = [];
-    for (const item of j.items || []) {
-      ch.upsertChannel(ch.channelFromResource(item), 'owned');
-      saveTokens(item.id, tokens);
-      db.prepare('UPDATE channels SET oauth_email = ? WHERE id = ?').run(email, item.id);
-      ids.push(item.id);
-      ch.syncVideos(item.id, { maxVideos: 500 }).catch(e => console.error('[sync]', e.message));
-    }
+    let ids;
+    try { ids = await connectGoogleChannels(tokens, email); } catch (e) { return res.status(500).send(e.message); }
     res.redirect(`/#/channels?connected=${ids.join(',')}`);
   }));
   return r;
