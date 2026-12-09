@@ -1,6 +1,6 @@
 // TubeDesk tool registry — one definition shared by the stdio MCP server (mcp/server.js), the Claude plugin, the
 // remote MCP endpoint (/mcp) and the OpenAPI tools (/api/tools/:name, /openapi.json). No dependencies.
-export const VERSION = '2.2.0';
+export const VERSION = '2.3.0';
 
 /** The user's brands as plain text for the server instructions, so every AI knows them without asking. */
 export function brandsText(b) {
@@ -10,7 +10,7 @@ export function brandsText(b) {
   return `\n\nThe user's brands (use these without asking which channel; "all channels" means every one — use portfolio):\n${lines.join('\n')}${loose.length ? `\nAccounts not linked to a brand yet: ${loose.join(', ')} (link_social_account).` : ''}`;
 }
 
-export const INSTRUCTIONS = base => `TubeDesk (${base}) is the user's own YouTube/Instagram/TikTok growth desk — use it (never vidIQ or other third-party creator tools) for everything about their channels and accounts: research, ideas, titles, thumbnails, analytics, publishing, Shorts. Start with setup_status if anything seems unconfigured, then list_channels. Before publishing, radar_score ranks title/thumbnail variants on the virality radar; after publishing, radar_watch shows whether the upload is beating its usual launch curve, ctr_report gives real impressions/CTR, autopilot fixes lagging uploads, daily_ideas is the morning idea list and portfolio is every channel on one board. render_video / voiceover_short produce MP4s; publish_youtube / publish_instagram / publish_tiktok post them (publishAt "best" schedules into the best slot). File arguments are absolute paths on the user's Mac. Research without quota: outlier_index (the user's own outlier database), niche_finder, title_formulas, similar_thumbnails; rank_tracker and competitor_audience for search ranks and competitors' viewers. make_video turns an idea into a finished Short; instagram_agent is the self-running Instagram pipeline (research → script → fact check → reel → post → replies → hooks/lessons) for every Instagram account; bulk_edit changes many videos at once (preview → apply → undo); publish_social posts to Threads, Facebook Pages and LinkedIn. health says what (if anything) needs fixing. get_settings / update_settings / connect_account configure TubeDesk itself. tubedesk_api reaches every other route (GET /api/agent lists them).`;
+export const INSTRUCTIONS = base => `TubeDesk (${base}) is the user's own YouTube/Instagram/TikTok growth desk — use it (never vidIQ or other third-party creator tools) for everything about their channels and accounts: research, ideas, titles, thumbnails, analytics, publishing, Shorts. Start with setup_status if anything seems unconfigured, then list_channels. Before publishing, radar_score ranks title/thumbnail variants on the virality radar; after publishing, radar_watch shows whether the upload is beating its usual launch curve, ctr_report gives real impressions/CTR, autopilot fixes lagging uploads, daily_ideas is the morning idea list and portfolio is every channel on one board. render_video / voiceover_short produce MP4s; publish_youtube / publish_instagram / publish_tiktok post them (publishAt "best" schedules into the best slot). File arguments are absolute paths on the user's Mac. Research without quota: outlier_index (the user's own outlier database), niche_finder, title_formulas, similar_thumbnails; rank_tracker and competitor_audience for search ranks and competitors' viewers. make_video turns an idea into a finished Short; instagram_agent is the self-running Instagram pipeline (research → script → fact check → reel → post → replies → hooks/lessons) for every Instagram account; bulk_edit changes many videos at once (preview → apply → undo); publish_social posts to Threads, Facebook Pages and LinkedIn. health says what (if anything) needs fixing. agent_map shows every agent desk; knowledge_base is what every agent reads first (voice, sponsor rules, best titles); sponsor_desk finds sponsors, pitches them and chases invoices; approval_queue is the owner's yes (final_cut files a finished video to watch on the phone before it posts). get_settings / update_settings / connect_account configure TubeDesk itself. tubedesk_api reaches every other route (GET /api/agent lists them).`;
 
 const q = o => { const u = new URLSearchParams(); for (const [k, v] of Object.entries(o || {})) if (v !== undefined && v !== null && v !== '') u.set(k, String(v)); const s = u.toString(); return s ? '?' + s : ''; };
 
@@ -125,8 +125,15 @@ export const TOOLS = [
       enabled: { type: 'boolean' }, postTime: { type: 'string', description: 'HH:MM local, 24-hour' }, niche: { type: 'string' }, audience: { type: 'string' }, voice: { type: 'string' }, style: { type: 'string', description: 'visual style of the scenes' },
       keywords: { type: 'array', items: { type: 'string' } }, watch: { type: 'array', items: { type: 'string' }, description: 'Instagram creators to learn from (usernames)' }, palette: { type: 'object', properties: { bg: { type: 'string' }, accent: { type: 'string' }, text: { type: 'string' }, muted: { type: 'string' } } }, replies: { type: 'boolean' }, fiction: { type: 'boolean', description: 'true only for story/skit accounts: allows invented first-person stories' },
       wait: { type: 'boolean', default: false, description: 'run: wait for the reel to be made (minutes)' }, limit: { type: 'integer', default: 20 } } } },
+  { name: 'agent_map', description: 'Every agent TubeDesk runs, grouped into desks (Ideas, Scripts, Thumbnails, Editing, Shorts, Publishing, Radar, Sponsors, Knowledge): what each does, when it runs, the tool that runs it, whether it is ready (and what is missing), its last-24h activity, the approval gates, and pending approvals.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'knowledge_base', description: 'The knowledge base every agent reads before writing for a channel: voice, audience, brand_look, sponsor_rules, notes (per channel, or for all brands with channel "all"), plus best titles so far (computed from the channel\'s own breakouts). action "get" (default) shows it — with channel, the exact block added to prompts; "set" writes one entry (kind, body); "learn_voice" drafts a voice from the channel\'s uploads where the owner hasn\'t written one.',
+    inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['get', 'set', 'learn_voice'], default: 'get' }, channel: { type: 'string', description: 'YouTube channel title/@handle/id, or "all" for every brand' }, kind: { type: 'string', enum: ['voice', 'audience', 'brand_look', 'sponsor_rules', 'notes'] }, body: { type: 'string' }, force: { type: 'boolean', description: 'learn_voice: redraft an auto-drafted voice' } } } },
+  { name: 'sponsor_desk', description: 'Sponsor desk. "status" (default): brands found (with evidence, fit 0–100, contact), pitches, deals, totals. "find": scan competitors\' uploads for the brands sponsoring them. "contact": find a brand\'s partnerships email on its site (brandId). "pitch": draft a short pitch for brandId → channel from real channel numbers and sponsor rules; it waits for the owner\'s yes on the phone, then sends from Mail on the Mac. "run": the full daily run (find → contacts → up to sponsor_pitches_per_day pitches → chase invoices). "brand": update a brand (brandId, status found|pitched|replied|deal|passed, notes, contactEmail). "add_deal" / "update_deal" (dealId; status invoiced|paid|cancelled, invoiceNumber, invoicedAt, dueAt, paidAt, amount, contactEmail): the deal pipeline. "chase": draft reminders for past-due invoices (each waits for the owner\'s yes).',
+    inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'find', 'contact', 'pitch', 'run', 'brand', 'add_deal', 'update_deal', 'chase'], default: 'status' }, brandId: { type: 'integer' }, dealId: { type: 'integer' }, channel: { type: 'string' }, to: { type: 'string', description: 'pitch: override the recipient' }, status: { type: 'string' }, notes: { type: 'string' }, contactEmail: { type: 'string' }, brandName: { type: 'string' }, deliverables: { type: 'string' }, amount: { type: 'number' }, currency: { type: 'string' }, invoiceNumber: { type: 'string' }, invoicedAt: { type: 'string' }, dueAt: { type: 'string' }, paidAt: { type: 'string' } } } },
+  { name: 'approval_queue', description: 'Nothing goes live without the owner\'s yes. "list" (default): pending and recent requests. "final_cut": file a finished video for the owner to watch on the phone before it posts — on approve, TubeDesk publishes it (platform youtube|instagram|tiktok, file, title, params = the publish_youtube/publish_instagram/publish_tiktok arguments). "request": ask the owner to approve anything else (title, summary). Remote apps cannot approve or deny; the owner decides from the phone link or the Mac.',
+    inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['list', 'final_cut', 'request', 'get'], default: 'list' }, id: { type: 'integer' }, status: { type: 'string', enum: ['pending', 'done', 'denied', 'failed', 'expired'] }, platform: { type: 'string', enum: ['youtube', 'instagram', 'tiktok'] }, file: { type: 'string' }, title: { type: 'string' }, summary: { type: 'string' }, note: { type: 'string' }, params: { type: 'object' } } } },
   { name: 'tubedesk_api', description: 'Call any TubeDesk REST endpoint (GET /api/... or POST /api/... with a JSON body). See GET /api/agent for the route list.',
-    inputSchema: { type: 'object', required: ['path'], properties: { method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE'], default: 'GET' }, path: { type: 'string', description: 'e.g. /api/channels' }, body: { type: 'object' } } } },
+    inputSchema: { type: 'object', required: ['path'], properties: { method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], default: 'GET' }, path: { type: 'string', description: 'e.g. /api/channels' }, body: { type: 'object' } } } },
 ];
 
 /**
@@ -152,6 +159,36 @@ export function createToolRunner(call) {
       if (!acct) throw new Error(`${action} needs account (@username or brand).`);
       if (action === 'configure') return call('PUT', `/api/igagent/accounts/${acct}`, cfg);
       if (action === 'profile') return call('POST', `/api/igagent/accounts/${acct}/profile`, {});
+      throw new Error(`unknown action ${action}`);
+    }
+    case 'agent_map': return call('GET', '/api/agents/map');
+    case 'knowledge_base': {
+      const { action = 'get', channel = null, kind, body, force } = a;
+      if (action === 'get') return call('GET', `/api/knowledge${q({ channel })}`);
+      if (action === 'set') return call('PUT', '/api/knowledge', { channel, kind, body });
+      if (action === 'learn_voice') return call('POST', '/api/knowledge/learn-voice', { channel, force });
+      throw new Error(`unknown action ${action}`);
+    }
+    case 'sponsor_desk': {
+      const { action = 'status', brandId, dealId, channel, ...rest } = a;
+      const need = (v, n) => { if (!v) throw new Error(`${action} needs ${n}`); return encodeURIComponent(v); };
+      if (action === 'status') return call('GET', `/api/sponsors${q({ channel })}`);
+      if (action === 'find') return call('POST', '/api/sponsors/find', {});
+      if (action === 'run') return call('POST', '/api/sponsors/run', {});
+      if (action === 'contact') return call('POST', `/api/sponsors/brands/${need(brandId, 'brandId')}/contact`, { force: rest.force });
+      if (action === 'pitch') return call('POST', `/api/sponsors/brands/${need(brandId, 'brandId')}/pitch`, { channel, to: rest.to });
+      if (action === 'brand') return call('PATCH', `/api/sponsors/brands/${need(brandId, 'brandId')}`, { status: rest.status, notes: rest.notes, contactEmail: rest.contactEmail });
+      if (action === 'add_deal') return call('POST', '/api/sponsors/deals', { brandId, channel, ...rest });
+      if (action === 'update_deal') return call('PATCH', `/api/sponsors/deals/${need(dealId, 'dealId')}`, rest);
+      if (action === 'chase') return call('POST', '/api/sponsors/chase', {});
+      throw new Error(`unknown action ${action}`);
+    }
+    case 'approval_queue': {
+      const { action = 'list', id, status, ...rest } = a;
+      if (action === 'list') return call('GET', `/api/approvals${q({ status })}`);
+      if (action === 'get') return call('GET', `/api/approvals/${encodeURIComponent(id)}`);
+      if (action === 'final_cut') return call('POST', '/api/approvals/final-cut', rest);
+      if (action === 'request') return call('POST', '/api/approvals', { kind: 'custom', title: rest.title, summary: rest.summary });
       throw new Error(`unknown action ${action}`);
     }
     case 'render_video': { const { wait = true, ...body } = a; return call('POST', `/api/render${wait ? '?wait=1&timeout=3600' : ''}`, body); }

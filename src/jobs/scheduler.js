@@ -82,6 +82,15 @@ export function startIgAgentJobs(tz) {
   const igagent = () => import('../services/igagent.js');
   jobs.schedule('igagent', getSetting('igagent_cron', '15 9 * * *'), async () => (await igagent()).daily({ log: console.log }), { tz, label: 'Instagram agent: daily reel' });
   jobs.schedule('igagent_replies', '*/30 * * * *', async () => (await igagent()).tick({ log: console.log }), { tz, catchUp: false, label: 'Instagram agent: replies' });
+  // Sponsor desk: find brands, find contacts, draft pitches that wait for the owner's yes, chase past-due invoices.
+  if (getSetting('sponsors_enabled', '1') === '1') jobs.schedule('sponsors', getSetting('sponsors_cron', '5 10 * * *'), async () => (await import('../services/sponsors.js')).dailyRun({ log: console.log }), { tz, label: 'Sponsor desk' });
+  // Knowledge base: draft a voice for channels the owner hasn't written one for (owner-written entries are never touched).
+  jobs.schedule('knowledge', getSetting('knowledge_cron', '45 6 * * 0'), async () => {
+    const [{ learnVoice }, { ask }] = await Promise.all([import('../services/knowledge.js'), import('../services/ai.js')]);
+    const out = [];
+    for (const c of listChannels('owned')) out.push({ channel: c.title, ...(await learnVoice(c.id, { ask }).catch(e => ({ error: e.message }))) });
+    return out;
+  }, { tz, label: 'Knowledge: voice learner' });
 }
 
 // Keeping TubeDesk itself healthy: nightly backup + housekeeping, a morning check-up, and safe self-updates.

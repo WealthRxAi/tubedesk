@@ -265,6 +265,29 @@ Every connected Instagram account runs its own loop, with no step waiting for yo
 
 The brand profile (niche, audience, voice, look, keywords, creators to watch, palette) is written once from each account's own posts and linked YouTube channel; change any of it in **Instagram & TikTok → Content agent**, with `instagram_agent {action:"configure"}`, or `PUT /api/igagent/accounts/@user`. Settings: `igagent_*` (on/off, post time, review window, hit/flop thresholds, replies).
 
+## Agent desks: 46 agents, a sponsor desk, and nothing goes live without your yes
+
+**Agent desks** (sidebar) shows every agent TubeDesk runs, grouped into nine desks: Ideas, Scripts, Thumbnails,
+Editing, Shorts, Publishing, Radar, Sponsors and Knowledge. Each agent shows what it needs and whether it is ready.
+Each agent has a workflow file in [`agents/`](agents/README.md), generated from `src/services/agents.js` by `npm run agents`.
+
+- **Knowledge base.** Each channel has a voice, audience, brand look, sponsor rules and notes. TubeDesk adds them to
+  every prompt it writes for that channel: ideas, coach, scripts and pitches. "Best titles so far" is computed live from the
+  channel's own breakouts. A weekly voice learner drafts a voice for channels you haven't written one for. It never overwrites yours.
+- **Sponsor desk.** Every morning the brand finder reads your competitors' descriptions for paid mentions ("code X for
+  10% off", "sponsored by", "first month free"). It skips their own courses, communities and news links, then ranks
+  brands by how many channels ran them and how recently. The contact finder looks for a partnerships address on each
+  brand's own site. The pitch writer drafts a short pitch from your channel's real numbers and your sponsor rules. The
+  deal tracker and invoice chaser handle the money once a brand says yes.
+- **Waits for you.** Pitches, invoice reminders and final cuts go to an approval queue. You get a phone alert with a
+  one-time link, served through your Tailscale address so it works away from the Mac. From that link you can watch
+  the cut, then tap Approve or Deny. Approved emails go out from Mail on the Mac; approved cuts publish. Remote AI
+  apps can file requests but can never approve them. Set `sponsor_autosend` to `1` only if you want pitches to send without asking.
+- Settings: `sponsor_pitches_per_day` (2), `sponsor_min_fit` (45), `sponsor_channels` (which channels pitch),
+  `sponsor_sender_name`, `sponsor_from_address`, `sponsor_footer` (your postal address for cold email),
+  `sponsor_invoice_terms_days` (30), `sponsors_cron` (`5 10 * * *`).
+- Tools: `agent_map`, `knowledge_base`, `sponsor_desk`, `approval_queue` (its `final_cut` action files a finished video).
+
 ## Instagram & TikTok research and publishing
 
 Everything here uses official APIs — nothing is scraped.

@@ -95,7 +95,7 @@ export const SCHEMA = [
   S('notify_ntfy_server', 'notifications', 'url', 'ntfy server.', { default: 'https://ntfy.sh', local: true }),
   S('notify_webhook_url', 'notifications', 'secret', 'Webhook (Slack/Discord/n8n) that receives alerts as JSON.', { local: true }),
   S('notify_quiet', 'notifications', 'string', 'Quiet hours "22-7" (held, then sent as a digest); "off" for none.', { default: '22-7', pattern: '^(off|\\d{1,2}-\\d{1,2})$' }),
-  S('notify_kinds', 'notifications', 'list', 'Which alerts go to the phone (comma-separated).', { values: ['radar_breakout', 'radar_competitor_breakout', 'radar_lagging', 'ig_breakout', 'autopilot', 'autopilot_revert', 'ideas_daily', 'clips', 'publish_failed', 'weekly_summary', 'breakout', 'health', 'igagent'] }),
+  S('notify_kinds', 'notifications', 'list', 'Which alerts go to the phone (comma-separated).', { values: ['radar_breakout', 'radar_competitor_breakout', 'radar_lagging', 'ig_breakout', 'autopilot', 'autopilot_revert', 'ideas_daily', 'clips', 'publish_failed', 'weekly_summary', 'breakout', 'health', 'igagent', 'approval'] }),
   // instagram agent
   bool('igagent_enabled', 'igagent', 'Instagram agent on: every connected Instagram account gets a researched, written, fact-checked, rendered reel each day, posted at its post time, with comment replies and a learning loop.', '1'),
   S('igagent_post_time', 'igagent', 'string', 'Default local time reels go out (HH:MM, 24-hour); each account can override it.', { default: '19:00', pattern: '^([01]?\\d|2[0-3]):[0-5]\\d$' }),
@@ -105,6 +105,19 @@ export const SCHEMA = [
   bool('igagent_replies', 'igagent', 'Reply agent: answer new comments in each account\'s voice every 30 minutes.', '1'),
   S('igagent_max_replies', 'igagent', 'int', 'Most replies per account per pass.', { default: 20, min: 1, max: 100 }),
   S('igagent_reply_days', 'igagent', 'int', 'Reply to comments on posts up to this many days old.', { default: 7, min: 1, max: 60 }),
+  // sponsor desk
+  bool('sponsors_enabled', 'sponsors', 'Run the sponsor desk every morning (find brands, find contacts, draft pitches, chase invoices).', '1'),
+  S('sponsors_cron', 'schedule', 'cron', 'Sponsor desk daily run.', { default: '5 10 * * *' }),
+  S('knowledge_cron', 'schedule', 'cron', 'Voice learner (drafts a voice for channels without one).', { default: '45 6 * * 0' }),
+  S('sponsor_pitches_per_day', 'sponsors', 'int', 'Most pitches the desk drafts per day (each waits for your yes).', { default: 2, min: 0, max: 20 }),
+  S('sponsor_min_fit', 'sponsors', 'int', 'Only pitch brands with at least this fit score (0-100).', { default: 45, min: 0, max: 100 }),
+  S('sponsor_channels', 'sponsors', 'list', 'Owned channel ids that send pitches (blank = every owned channel with tracked competitors).'),
+  S('sponsor_sender_name', 'sponsors', 'string', 'Name pitches and reminders are signed with.'),
+  S('sponsor_from_address', 'sponsors', 'string', 'Mail account to send from (blank = Mail\'s default account).'),
+  S('sponsor_footer', 'sponsors', 'string', 'Footer added to every pitch and reminder (business name and postal address for cold email).'),
+  S('sponsor_invoice_terms_days', 'sponsors', 'int', 'Days until an invoice is due when no due date is given.', { default: 30, min: 1, max: 120 }),
+  bool('sponsor_autosend', 'sponsors', 'Send pitches and invoice reminders without asking first (off = every one waits for your yes on the phone).', '0'),
+  S('approval_ttl_hours', 'sponsors', 'int', 'Hours an approval link stays valid.', { default: 168, min: 1, max: 720 }),
   S('igagent_cron', 'schedule', 'cron', 'Instagram agent daily pass (review older reels, then make today\'s).', { default: '15 9 * * *' }),
   // schedule
   S('snapshot_cron', 'schedule', 'cron', 'Daily stats snapshot.', { default: '15 6 * * *' }),

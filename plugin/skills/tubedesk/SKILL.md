@@ -7,7 +7,7 @@ description: >
   "best time to post" — or mentions TubeDesk, vidIQ-style research, the virality radar, or the TubeDesk tools.
   It explains how to drive the user's self-hosted TubeDesk through its MCP tools.
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
 # Operating TubeDesk

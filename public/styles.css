@@ -226,3 +226,11 @@ code.copy:hover{outline:1px solid var(--accent)}
   input,select,textarea,button{font-size:16px} /* no zoom-on-focus on iPhone */
   .btn{min-height:40px}
 }
+
+/* agent desks */
+.desk-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.desk{border-top:3px solid var(--desk)}
+.desk .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--desk);margin-right:8px;vertical-align:middle}
+.desk .agent{display:flex;flex-direction:column;padding:7px 9px;border:1px solid var(--line);border-radius:8px;margin-top:6px;background:var(--bg3)}
+.desk .agent .nm{font-size:13px;font-weight:600}
+.desk .agent.off{opacity:.55}
