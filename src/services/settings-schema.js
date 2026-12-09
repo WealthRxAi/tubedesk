@@ -105,6 +105,7 @@ export const SCHEMA = [
   bool('igagent_replies', 'igagent', 'Reply agent: answer new comments in each account\'s voice every 30 minutes.', '1'),
   S('igagent_max_replies', 'igagent', 'int', 'Most replies per account per pass.', { default: 20, min: 1, max: 100 }),
   S('igagent_reply_days', 'igagent', 'int', 'Reply to comments on posts up to this many days old.', { default: 7, min: 1, max: 60 }),
+  S('heygen_avatar_id', 'voiceover', 'string', 'Your HeyGen avatar look ID, used by avatar_video (GET /api/media/avatar/looks lists yours).'),
   // sponsor desk
   bool('sponsors_enabled', 'sponsors', 'Run the sponsor desk every morning (find brands, find contacts, draft pitches, chase invoices).', '1'),
   S('sponsors_cron', 'schedule', 'cron', 'Sponsor desk daily run.', { default: '5 10 * * *' }),

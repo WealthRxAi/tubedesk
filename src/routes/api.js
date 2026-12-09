@@ -239,6 +239,11 @@ api.get('/media/voiceover/quota', w(async (req, res) => res.json(voice.provider(
 api.get('/media/voiceover', w(async (req, res) => res.json(voice.listVoiceovers(Number(req.query.limit || 50)))));
 api.get('/media/voiceover/:id', w(async (req, res) => { const v = voice.getVoiceover(req.params.id); if (!v) return res.status(404).json({ error: 'not found' }); res.json(v); }));
 api.post('/media/voiceover', w(async (req, res) => res.json(await voice.speak(req.body || {}))));
+// HeyGen avatar videos (the owner's own avatar speaking a script, or lip-syncing to an audio file)
+api.get('/media/avatar/looks', w(async (req, res) => res.json(await (await import('../services/avatar.js')).looks({ ownership: req.query.ownership || 'private', type: req.query.type || null }))));
+api.get('/media/avatar', w(async (req, res) => res.json((await import('../services/avatar.js')).list(Number(req.query.limit || 20)))));
+api.get('/media/avatar/:id', w(async (req, res) => { const av = await import('../services/avatar.js'); res.json(req.query.refresh === '1' || req.query.wait === '1' ? (req.query.wait === '1' ? await av.poll(req.params.id) : await av.refresh(req.params.id)) : av.get(req.params.id) || { error: 'not found' }); }));
+api.post('/media/avatar', w(async (req, res) => res.json(await (await import('../services/avatar.js')).create({ ...(req.body || {}), wait: req.query.wait === '1' || req.body?.wait === true }))));
 api.post('/media/voiceover/short', w(async (req, res) => {
   const out = await voice.shortFromScript(req.body || {});
   if (req.body?.render) { const job = ren.render(out.timeline); out.job = req.query.wait === '1' ? await ren.waitForJob(job.id) : job; }
