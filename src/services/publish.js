@@ -247,6 +247,22 @@ export async function ig(pathname, { method = 'GET', params = {}, token: explici
   }
   return j;
 }
+/** Delete a post/reel/story from the connected Instagram account that owns it (DELETE /{ig-media-id}). Irreversible. */
+export async function deleteInstagramMedia(mediaId, { account = null } = {}) {
+  if (!/^\d{5,}$/.test(String(mediaId || ''))) throw Object.assign(new Error('mediaId must be the numeric Instagram media id'), { status: 400 });
+  const rows = account ? [accounts.resolve('instagram', account)].filter(Boolean) : accounts.rows('instagram');
+  if (!rows.length) throw Object.assign(new Error('No Instagram account connected.'), { status: 400 });
+  const errors = [];
+  for (const r of rows) {
+    if (!r.token) continue;
+    try {
+      const j = await ig(String(mediaId), { method: 'DELETE', token: r.token });
+      try { db.prepare("UPDATE igagent_runs SET status = 'deleted', updated_at = datetime('now') WHERE media_id = ?").run(String(mediaId)); } catch { /* no Instagram agent runs yet */ }
+      return { deleted: j.success !== false, mediaId: String(mediaId), account: r.username ? '@' + r.username : r.account_id };
+    } catch (e) { errors.push(`${r.username || r.account_id}: ${e.message}`); }
+  }
+  throw Object.assign(new Error(`Instagram did not delete ${mediaId}: ${errors.join(' | ')}`), { status: 502 });
+}
 /**
  * An Instagram token pasted into Settings the old way (no account id yet): ask Instagram who it is and make it an
  * account, so upgrading from a single-account setup needs nothing. Returns the account row or null.
