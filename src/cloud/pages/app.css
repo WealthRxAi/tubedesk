@@ -290,9 +290,9 @@ a.kpi:hover { border-color: var(--cobalt); }
 .meters .row, .rows.tight .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 16px; }
 .meters .row .pill { margin-left: 8px; }
 .meters b, .rows.tight b { font-variant-numeric: tabular-nums; }
-.meter { height: 8px; border-radius: 4px; background: var(--mist); margin-top: 6px; overflow: hidden; }
-.meter > span { display: block; height: 100%; background: var(--cobalt); border-radius: 4px; }
-.meter.warn > span { background: var(--series-2); }
+.gauge { height: 8px; border-radius: 4px; background: var(--mist); margin-top: 6px; overflow: hidden; }
+.gauge > span { display: block; height: 100%; background: var(--cobalt); border-radius: 4px; }
+.gauge.warn > span { background: var(--series-2); }
 .rows.tight { border-top: 0; }
 .rows.tight > li { padding: 10px 0; }
 .rows.tight > li:first-child { padding-top: 0; }

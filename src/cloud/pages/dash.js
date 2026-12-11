@@ -60,7 +60,7 @@ function scorePanel(home) {
     h('ul', { class: 'meters' }, PARTS.filter(([k]) => typeof sc.components[k] === 'number').map(([k, name]) => {
       const v = Math.round(sc.components[k]), weak = sc.weakest === k;
       return h('li', {}, h('div', { class: 'row' }, h('span', {}, name, weak ? h('span', { class: 'pill bad' }, 'Weakest') : null), h('b', {}, `${v}`)),
-        h('div', { class: 'meter', role: 'img', 'aria-label': `${name}: ${v} out of 100` }, h('span', { style: `width:${Math.max(2, v)}%` })));
+        h('div', { class: 'gauge', role: 'img', 'aria-label': `${name}: ${v} out of 100` }, h('span', { style: `width:${Math.max(2, v)}%` })));
     })),
     h('p', { class: 'chart-source' }, `Each part is scored 0 to 100 from your last ${sc.sample?.videos ?? ''} videos.`),
     h('a', { class: 'button small quiet', href: '#/growth' }, 'See the fixes'));
@@ -150,7 +150,7 @@ function todo(home) {
   const sig = home.ideaMaterial?.signals; const signals = (Array.isArray(sig) ? sig : Array.isArray(sig?.signals) ? sig.signals : []).slice(0, 4);
   return [
     h('section', { class: 'panel', 'aria-labelledby': 'p-fix' }, h('h3', { id: 'p-fix' }, 'Worth fixing'),
-      fixes.length ? h('ul', { class: 'rows tight' }, fixes.map(f => h('li', {}, h('div', { class: 'row' }, h('span', {}, f.problem), h('b', {}, `${f.videosAffected} of ${f.of}`)), h('div', { class: 'meter warn', role: 'img', 'aria-label': `${f.videosAffected} of ${f.of} videos` }, h('span', { style: `width:${Math.max(2, (f.videosAffected / Math.max(1, f.of)) * 100)}%` }))))) : h('p', { class: 'sub' }, 'Nothing stands out. Your titles, descriptions and tags are in order.'),
+      fixes.length ? h('ul', { class: 'rows tight' }, fixes.map(f => h('li', {}, h('div', { class: 'row' }, h('span', {}, f.problem), h('b', {}, `${f.videosAffected} of ${f.of}`)), h('div', { class: 'gauge warn', role: 'img', 'aria-label': `${f.videosAffected} of ${f.of} videos` }, h('span', { style: `width:${Math.max(2, (f.videosAffected / Math.max(1, f.of)) * 100)}%` }))))) : h('p', { class: 'sub' }, 'Nothing stands out. Your titles, descriptions and tags are in order.'),
       fixes.length ? h('a', { class: 'button small', href: '#/growth' }, 'Fix them') : null),
     h('section', { class: 'panel', 'aria-labelledby': 'p-idea' }, h('h3', { id: 'p-idea' }, 'Idea material'),
       signals.length ? h('ul', { class: 'rows tight' }, signals.map(x => h('li', {}, h('div', { class: 'meta' }, x.type || 'Signal'), String(x.text).slice(0, 150)))) : h('p', { class: 'sub' }, 'Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
