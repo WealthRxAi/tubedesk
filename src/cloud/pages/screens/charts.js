@@ -4,26 +4,26 @@
 import { h, fill, num, api, state, view, enc, notice, problem, loading, setTitle } from '../ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-function s(tag, attrs, ...kids) {
+export function s(tag, attrs, ...kids) {
   const e = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v);
   for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   return e;
 }
-const short = n => { const a = Math.abs(n); return a >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : a >= 1e4 ? `${Math.round(n / 1e3)}K` : a >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : String(Math.round(n * 10) / 10); };
-const dayLabel = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+export const short = n => { const a = Math.abs(n); return a >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : a >= 1e4 ? `${Math.round(n / 1e3)}K` : a >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : String(Math.round(n * 10) / 10); };
+export const dayLabel = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const today = () => new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 /** Round axis steps: 3 to 5 lines ending at or above the largest value. */
-function ticks(max) {
+export function ticks(max) {
   if (!(max > 0)) return [0, 1];
   const raw = max / 4, pow = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * pow).find(x => x >= raw);
   const out = []; for (let v = 0; v < max + step * 0.999; v += step) out.push(+v.toFixed(6));
   return out;
 }
-const clip = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+export const clip = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 
 /** The frame every chart sits in. draw(width) returns { svg, summary } or null when there is nothing to plot. */
-function card({ title, source, table, draw, note, legend }) {
+export function card({ title, source, table, draw, note, legend }) {
   const holder = h('div', { class: 'plot' });
   const fig = h('figure', { class: 'chart' },
     h('figcaption', {}, h('h3', {}, title)),
@@ -37,11 +37,11 @@ function card({ title, source, table, draw, note, legend }) {
   fig.redraw = () => { const w = Math.floor(holder.clientWidth); if (!w || w === last) return; last = w; fill(holder, draw(w)); };
   return fig;
 }
-const emptyCard = (title, text) => h('figure', { class: 'chart' }, h('figcaption', {}, h('h3', {}, title)), notice(text));
-const errorCard = (title, e) => h('figure', { class: 'chart' }, h('figcaption', {}, h('h3', {}, title)), problem(e));
+export const emptyCard = (title, text) => h('figure', { class: 'chart' }, h('figcaption', {}, h('h3', {}, title)), notice(text));
+export const errorCard = (title, e) => h('figure', { class: 'chart' }, h('figcaption', {}, h('h3', {}, title)), problem(e));
 
 /** One line over time (or over the length of a video), with a readout that follows the pointer. */
-function lineChart(w, { points, label, fmt = short, xTicks, height = 200, yMax = null, rest: restText = null }) {
+export function lineChart(w, { points, label, fmt = short, xTicks, height = 200, yMax = null, rest: restText = null }) {
   const m = { l: 46, r: 14, t: 32, b: 28 }, pw = w - m.l - m.r, ph = height - m.t - m.b;
   const ys = ticks(yMax ?? Math.max(...points.map(p => p.y))), top = ys.at(-1);
   const x = i => m.l + (points.length > 1 ? (i / (points.length - 1)) * pw : pw / 2), y = v => m.t + ph - (v / top) * ph;
@@ -67,7 +67,7 @@ function lineChart(w, { points, label, fmt = short, xTicks, height = 200, yMax =
     s('path', { class: 'line', d }), cross, dot, read, hit);
 }
 /** Horizontal bars, one row each: the name above its bar, the value at the end. An optional marker line (the typical result). */
-function barChart(w, { rows, fmt = short, marker = null, label }) {
+export function barChart(w, { rows, fmt = short, marker = null, label }) {
   const rowH = 46, m = { l: 2, r: 64, t: marker ? 26 : 6, b: 6 }, pw = w - m.l - m.r, height = m.t + rows.length * rowH + m.b;
   const top = Math.max(...rows.map(r => r.value), marker?.value || 0) || 1;
   const bw = v => Math.max(v > 0 ? 2 : 0, (v / top) * pw);
@@ -96,9 +96,9 @@ function upDownChart(w, { weeks, label }) {
       i % every === 0 ? s('text', { class: 'tick', x: x0 + bw / 2, y: height - 8, 'text-anchor': i === 0 ? 'start' : 'middle' }, k.from) : null); }));
 }
 
-const SOURCES = { YT_SEARCH: 'YouTube search', RELATED_VIDEO: 'Suggested next to other videos', SUBSCRIBER: 'Home and subscriptions feed', BROWSE: 'Home and subscriptions feed', EXT_URL: 'Other websites and apps', NO_LINK_OTHER: 'Direct links and unknown', PLAYLIST: 'Playlists', YT_CHANNEL: 'Channel pages', NOTIFICATION: 'Notifications', SHORTS: 'Shorts feed', END_SCREEN: 'End screens', ANNOTATION: 'Cards', YT_OTHER_PAGE: 'Other YouTube pages', ADVERTISING: 'Ads', HASHTAGS: 'Hashtag pages', YT_PLAYLIST_PAGE: 'Playlist pages', SOUND_PAGE: 'Sound pages', CAMPAIGN_CARD: 'Campaign cards', LIVE_REDIRECT: 'Live redirects' };
-const median = list => { const a = [...list].sort((x, y) => x - y); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : 0; };
-const dateTicks = days => w => { const n = Math.max(2, Math.min(5, Math.floor(w / 130))); return Array.from({ length: n }, (_, k) => { const i = Math.round((k / (n - 1)) * (days.length - 1)); return [i, dayLabel(days[i]), k === 0 ? 'start' : k === n - 1 ? 'end' : 'middle']; }); };
+export const SOURCES = { YT_SEARCH: 'YouTube search', RELATED_VIDEO: 'Suggested next to other videos', SUBSCRIBER: 'Home and subscriptions feed', BROWSE: 'Home and subscriptions feed', EXT_URL: 'Other websites and apps', NO_LINK_OTHER: 'Direct links and unknown', PLAYLIST: 'Playlists', YT_CHANNEL: 'Channel pages', NOTIFICATION: 'Notifications', SHORTS: 'Shorts feed', END_SCREEN: 'End screens', ANNOTATION: 'Cards', YT_OTHER_PAGE: 'Other YouTube pages', ADVERTISING: 'Ads', HASHTAGS: 'Hashtag pages', YT_PLAYLIST_PAGE: 'Playlist pages', SOUND_PAGE: 'Sound pages', CAMPAIGN_CARD: 'Campaign cards', LIVE_REDIRECT: 'Live redirects' };
+export const median = list => { const a = [...list].sort((x, y) => x - y); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : 0; };
+export const dateTicks = days => w => { const n = Math.max(2, Math.min(5, Math.floor(w / 130))); return Array.from({ length: n }, (_, k) => { const i = Math.round((k / (n - 1)) * (days.length - 1)); return [i, dayLabel(days[i]), k === 0 ? 'start' : k === n - 1 ? 'end' : 'middle']; }); };
 
 export default async function showCharts() {
   setTitle('Growth charts');

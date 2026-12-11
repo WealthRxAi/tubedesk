@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TubeDesk: ask ChatGPT why your channel isn't growing</title>
-<meta name="description" content="Ask ChatGPT or Claude why your YouTube channel isn't growing. TubeDesk shows you the fixes and makes them, and every change can be undone. Free while we launch.">
-<meta property="og:title" content="TubeDesk: ask ChatGPT why your channel isn't growing">
-<meta property="og:description" content="TubeDesk shows you the fixes and makes them, and every change can be undone. Free while we launch. Works inside ChatGPT and Claude.">
-<meta property="og:image" content="https://gettubedesk.com/media/fix.jpg">
+<title>TubeDesk: YouTube analytics that tell you what to fix</title>
+<meta name="description" content="A YouTube dashboard that shows your views, watch time and every video against your usual result, then fixes what is holding the channel back. Free while we launch.">
+<meta property="og:title" content="TubeDesk: YouTube analytics that tell you what to fix">
+<meta property="og:description" content="A YouTube dashboard that shows your views, watch time and every video against your usual result, then fixes what is holding the channel back. Free while we launch.">
+<meta property="og:image" content="https://gettubedesk.com/shots/dashboard.jpg">
+<link rel="canonical" href="https://gettubedesk.com/">
 <link rel="icon" href="tubedesk-icon.png">
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
@@ -16,227 +17,101 @@
 <div class="wrap">
   <header class="site">
     <a class="brand" href="./">TubeDesk</a>
-    <nav>
-      <a href="#tools">Tools</a>
-      <a href="#compare">Compare</a>
-      <a href="#free">Free</a>
-      <a href="#questions">Questions</a>
+    <nav aria-label="Site">
+      <button class="navbtn" type="button" aria-expanded="false" aria-controls="sitelinks">Menu</button>
+      <div class="links" id="sitelinks">
+        <a href="features.html">Features</a>
+        <a href="analytics.html">Analytics</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="compare.html">Compare</a>
+        <a href="tools.html">Free tools</a>
+        <a href="help.html">Help</a>
+        <a href="https://app.gettubedesk.com">Sign in</a>
+      </div>
       <a class="button" href="https://app.gettubedesk.com">Start free with Google</a>
     </nav>
   </header>
-
   <main>
+
   <div class="hero">
-    <h1>Ask ChatGPT why your channel isn't growing.</h1>
-    <p class="lead">TubeDesk shows you the fixes and makes them, and every change can be undone. It works inside ChatGPT and Claude, or on its own site.</p>
-    <div class="actions">
-      <a class="button" href="https://app.gettubedesk.com">Start free with Google</a>
-      <a class="button quiet" href="https://app.gettubedesk.com/check">Check any channel free</a>
-    </div>
-    <p class="status">Free while we launch. No card needed. The channel check needs no sign-up. Prefer to run it yourself? <a href="https://github.com/WealthRxAi/tubedesk">The open-source Mac version</a> is free too.</p>
+    <h1>YouTube analytics that tell you what to fix.</h1>
+    <p class="lead">TubeDesk reads your channel, shows every video against your own usual result, and lists what is holding you back. Then it makes the fixes, and each one can be undone.</p>
+    <div class="actions"><a class="button" href="https://app.gettubedesk.com">Start free with Google</a><a class="button quiet" href="https://app.gettubedesk.com/check">Check any channel free</a></div>
+    <p class="status">Free while we launch. No card needed. Works on its own site and inside ChatGPT and Claude.</p>
   </div>
-  </main>
-</div>
+  <figure class="shot"><img src="shots/dashboard.jpg" alt="The TubeDesk dashboard: views, hours watched, subscribers, average watched and channel score for the last 28 days, a daily views chart, and the four parts of the channel score." width="2040" height="1200" loading="lazy"><figcaption>The dashboard you see after signing in. Sample data.</figcaption></figure>
 
-<div class="desk-band">
-  <div class="wrap">
-    <div class="desk">
-      <div class="asks" role="tablist" aria-label="Three things you can ask TubeDesk">
-        <button class="ask" role="tab" aria-selected="true" data-clip="fix" data-say="TubeDesk lists what is holding the channel back, biggest problem first. You see each change before it reaches YouTube, and edits to titles, descriptions and tags can be undone in one click.">Why isn't my channel growing?<small>A report with a Fix it button</small><span class="fill"></span></button>
-        <button class="ask" role="tab" aria-selected="false" data-clip="ideas" data-say="Type a topic to see what people search for. In the hosted app the idea list comes from ChatGPT or Claude, using TubeDesk's data about your channel. The monthly search numbers and the built-in idea list in this clip are from the Mac version.">What should I make next?<small>Topics and ideas</small><span class="fill"></span></button>
-        <button class="ask" role="tab" aria-selected="false" data-clip="shorts" data-say="Upload a long video and TubeDesk cuts the best moments into vertical Shorts with captions. The scheduling in this clip is the Mac version. In the hosted app you download each Short and upload it yourself.">Do it for me<small>Shorts, cut with captions</small><span class="fill"></span></button>
-      </div>
-      <video id="clip" src="media/fix.mp4" poster="media/fix.jpg" muted playsinline autoplay preload="metadata" aria-label="Animated illustration of TubeDesk answering the selected question, with sample data"></video>
-    </div>
-    <p class="desk-say" id="say" aria-live="polite">TubeDesk lists what is holding the channel back, biggest problem first. You see each change before it reaches YouTube, and edits to titles, descriptions and tags can be undone in one click.</p>
-    <p class="desk-note">Pick a question. These clips are illustrations with sample data, not recordings of the hosted app. The channel, the numbers and the three fixes shown are examples.</p>
-  </div>
-</div>
-
-<div class="wrap">
-  <section class="block" id="tools">
-    <h2>In the hosted app today</h2>
-    <p class="intro">Sign in with Google at app.gettubedesk.com, or ask from ChatGPT or Claude. Every account gets all of this free while we launch.</p>
-    <div class="toolbox">
-      <div>
-        <h3>Find what to make</h3>
-        <ul>
-          <li><b>Topic research</b><span>What people type into YouTube search on a topic, the questions they ask, and an interest level.</span></li>
-          <li><b>Ideas in your own AI</b><span>Ask ChatGPT or Claude for ideas. It writes them from TubeDesk's data about your channel.</span></li>
-          <li><b>Channel lookup</b><span>Public numbers and recent videos for any channel.</span></li>
-          <li><b>Earnings estimates</b><span>A range, labelled as a TubeDesk estimate. Not a YouTube figure.</span></li>
-          <li><b>Title checker</b><span>Free, no sign-up: <a href="https://app.gettubedesk.com/title-checker">check a title</a>.</span></li>
-          <li><b>Outliers and niches</b><span>Coming after YouTube's review of the app.</span></li>
-        </ul>
-      </div>
-      <div>
-        <h3>Fix what's holding you back</h3>
-        <ul>
-          <li><b>Channel report</b><span>The biggest problems first, each with a Fix it button.</span></li>
-          <li><b>Preview, then apply</b><span>You see the before and after. Nothing changes until you press the button.</span></li>
-          <li><b>A/B title tests</b><span>Try a second title on a video and compare the results.</span></li>
-          <li><b>Chapters and translated titles</b><span>Add chapters to a video, and titles in other languages.</span></li>
-          <li><b>Reply to comments</b><span>Answer viewers without leaving TubeDesk.</span></li>
-          <li><b>Rank tracking</b><span>Where your videos sit in YouTube search for the keywords you pick.</span></li>
-        </ul>
-      </div>
-      <div>
-        <h3>Make and measure</h3>
-        <ul>
-          <li><b>Shorts cutter</b><span>Upload a video file. TubeDesk cuts vertical Shorts with captions for you to download.</span></li>
-          <li><b>Thumbnail maker</b><span>Thumbnails built from frames of your video.</span></li>
-          <li><b>Growth charts</b><span>Each chart shows where the numbers come from and their date.</span></li>
-          <li><b>Weekly summary</b><span>One email a week on how the channel did. Unsubscribe in one click.</span></li>
-          <li><b>Works in your AI</b><span>Use it from ChatGPT, Claude, or the TubeDesk site. Editing many videos at once is done through ChatGPT or Claude.</span></li>
-        </ul>
-      </div>
-    </div>
+  <section class="block" id="numbers">
+    <h2>Every number says where it comes from</h2>
+    <p class="intro">Most of the dashboard is your own YouTube Analytics, read with your permission. Where TubeDesk works something out itself, the screen says so and shows how.</p>
+    <div class="compare-scroll"><table class="spec"><caption>What is on the dashboard</caption><thead><tr><th scope="col">On the dashboard</th><th scope="col">What it tells you</th><th scope="col">Source</th></tr></thead><tbody>
+<tr><th scope="row">Views</th><td>How many times your videos were watched in the period, with the change on the period before.</td><td>YouTube Analytics</td></tr>
+<tr><th scope="row">Hours watched</th><td>Total watch time. YouTube asks for 4,000 public hours in 12 months before a channel can earn from ads.</td><td>YouTube Analytics</td></tr>
+<tr><th scope="row">Subscribers</th><td>Gained minus lost in the period, so a spike and a slump both show.</td><td>YouTube Analytics</td></tr>
+<tr><th scope="row">Average watched</th><td>The share of a video the typical viewer stays for, and the minutes per view.</td><td>YouTube Analytics</td></tr>
+<tr><th scope="row">Channel score</th><td>One number from 0 to 100, built from four parts you can open: titles and tags, upload rhythm, how many videos take off, and likes and comments.</td><td>TubeDesk, from your last videos</td></tr>
+<tr><th scope="row">Against your usual</th><td>Each video's views divided by the median of your own videos of the same kind. 3× means three times your usual result.</td><td>TubeDesk, from YouTube's public counts</td></tr>
+<tr><th scope="row">Where views come from</th><td>Search, suggested videos, the home feed, other websites and more, with the searches that found you.</td><td>YouTube Analytics</td></tr>
+<tr><th scope="row">When uploads do best</th><td>A week of three-hour blocks showing how your own uploads did by the time you published them.</td><td>TubeDesk, from your upload history</td></tr>
+</tbody></table></div>
+    <p class="more"><a href="analytics.html">See the whole analytics dashboard</a></p>
   </section>
 
-  <section class="block" id="undo">
-    <h2>What "can be undone" means</h2>
-    <p class="intro">TubeDesk keeps a list of every change it makes to your channel. Here is exactly what happens when you change your mind.</p>
-    <ol class="steps plainsteps">
-      <li><b>Titles, descriptions and tags</b><span>Undone in one click. TubeDesk puts back the text that was there before.</span></li>
-      <li><b>Thumbnails</b><span>TubeDesk keeps the previous image when it changes a thumbnail, so you can put it back.</span></li>
-      <li><b>Comment replies</b><span>A reply is public the moment you post it. TubeDesk cannot take it back. To remove a reply, delete it on YouTube.</span></li>
-    </ol>
+  <section class="block" id="tour">
+    <h2>From the numbers to the fix</h2>
+    <p class="intro">Four screens do most of the work.</p>
+    <div class="feature"><div class="say"><h3>Every video, ranked against your own usual</h3><p>Sort your whole library by views a day, likes per view, or how far each video landed from your median. The videos that took off and the ones that sank are obvious in one pass.</p><p><a href="analytics.html#videos">How the video table works</a></p></div><figure class="shot"><img src="shots/videos.jpg" alt="A sortable table of videos with views, views a day, a multiple against the channel's usual result, likes per view, comments and things to fix." width="1602" height="1355" loading="lazy"><figcaption>The video table. Sample data.</figcaption></figure></div>
+    <div class="feature flip"><div class="say"><h3>Where viewers find you, and when to publish</h3><p>See which share of views came from search, suggestions and the home feed, with the searches that found you. Next to it, a week of your own uploads shows which publishing times did best.</p><p><a href="analytics.html#traffic">Traffic and timing</a></p></div><figure class="shot"><img src="shots/traffic.jpg" alt="A bar chart of traffic sources beside a weekly grid of publishing times shaded by how well uploads did." width="1602" height="768" loading="lazy"><figcaption>Traffic sources and publishing times. Sample data.</figcaption></figure></div>
+    <div class="feature"><div class="say"><h3>A report with a Fix it button</h3><p>The channel report lists what is holding the channel back, biggest problem first: thin descriptions, too few tags, titles that get cut off on phones. You see the change before it reaches YouTube, and you can undo it.</p><p><a href="optimize.html">Fixes, A/B tests and translations</a></p></div><figure class="shot"><img src="shots/report.jpg" alt="The channel report listing problems across the channel's videos, each with a button to fix it." width="1686" height="1290" loading="lazy"><figcaption>The channel report. Sample data.</figcaption></figure></div>
+    <div class="feature flip"><div class="say"><h3>Research before you record</h3><p>Type a topic to see what people search for around it, the questions they ask, and how much interest there is. Look up any channel's public numbers, and see what your competitors changed on their videos.</p><p><a href="research.html">Research tools</a></p></div><figure class="shot"><img src="shots/research.jpg" alt="Topic research showing an interest level, related searches and the questions people ask." width="1686" height="1290" loading="lazy"><figcaption>Topic research. Sample data.</figcaption></figure></div>
   </section>
 
-  <section class="block" id="start">
-    <h2>Set up by signing in</h2>
-    <p class="intro">There are no API keys to copy and nothing to install.</p>
-    <ol class="steps">
-      <li><b>Start free with Google</b><span>Open <a href="https://app.gettubedesk.com">app.gettubedesk.com</a> and choose the YouTube channel you want help with.</span></li>
-      <li><b>Get your first report</b><span>You get a channel report with your top fixes, each with a preview.</span></li>
-      <li><b>Add it to ChatGPT or Claude</b><span>Optional. Add the TubeDesk connector, approve it on a TubeDesk screen, then ask for ideas and fixes in plain words. <a href="help.html#chatgpt">How to connect</a>.</span></li>
-    </ol>
-  </section>
-
-  <section class="block" id="free">
-    <h2>Free while we launch</h2>
-    <p class="intro">Every account gets every feature in the hosted app. There is nothing to pay and no card to enter.</p>
-    <div class="plans launch">
-      <div class="plan pick">
-        <h3>Every account</h3>
-        <div class="price">$0</div>
-        <p class="per">while we launch</p>
-        <a class="button" href="https://app.gettubedesk.com">Start free with Google</a>
-      </div>
-      <div class="plan">
-        <h3>Included</h3>
-        <ul><li>Channel report and fixes, with preview and undo</li><li>Reply to comments</li><li>Rank tracking</li><li>A/B title tests</li><li>Chapters and translated titles</li><li>Weekly summary by email</li></ul>
-      </div>
-      <div class="plan">
-        <h3>Also included</h3>
-        <ul><li>Shorts cut with captions from a video file you upload</li><li>Thumbnails from your video's frames</li><li>Growth charts</li><li>Channel lookup and earnings estimates</li><li>The ChatGPT and Claude connector</li></ul>
-      </div>
-    </div>
-    <p class="fine">Paid plans come later. Everyone who joins while TubeDesk is free gets 30 days' notice before anything changes, and a founding-member discount. Limits apply to keep the service fair for everyone: up to 5 channels on an account, up to 20 videos cut into Shorts a month, and a daily allowance of YouTube data.</p>
+  <section class="block" id="ai">
+    <h2>Or ask in ChatGPT or Claude</h2>
+    <p class="intro">Add TubeDesk as a connector and ask in your own words: "Why isn't my channel growing?" Your AI reads the same data and proposes the same fixes. Nothing changes until you approve it.</p>
+    <p class="more"><a href="ai.html">How the connector works</a></p>
   </section>
 
   <section class="block" id="compare">
-    <h2>Coming from vidIQ or TubeBuddy?</h2>
-    <p class="intro">Here is what each one charged for its full set of tools on the date below, next to TubeDesk during launch.</p>
-    <div class="compare-scroll">
-      <table class="compare">
-        <thead>
-          <tr><th></th><th class="us">TubeDesk<small>Free during launch</small></th><th>vidIQ Boost<small>22 Nov 2026</small></th><th>vidIQ Max<small>22 Nov 2026</small></th><th>TubeBuddy Legend<small>22 Nov 2026</small></th></tr>
-        </thead>
-        <tbody>
-          <tr><th>Paid monthly</th><td class="us">$0 during launch</td><td>$19</td><td>$49</td><td>Not listed</td></tr>
-          <tr><th>Paid yearly</th><td class="us">$0 during launch</td><td>$199</td><td>$468</td><td>$408, on sale at $204</td></tr>
-          <tr><th>Channels in that price</th><td class="us">5</td><td>1</td><td>1</td><td>Not listed</td></tr>
-          <tr><th>Monthly AI credit limit</th><td class="us">No credits. You use your own ChatGPT or Claude.</td><td>2,000 credits</td><td>6,000 credits</td><td>Not listed</td></tr>
-          <tr><th>Free to run on your own computer</th><td class="us">Yes, open source</td><td>No</td><td>No</td><td>No</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="fine">Competitor prices are US list prices taken from vidiq.com and tubebuddy.com on 22 November 2026, and they may have changed since. "Not listed" means the company's pricing page did not state it. TubeDesk will have paid plans later; see "Free while we launch" above. vidIQ and TubeBuddy are trademarks of their owners, and TubeDesk is not affiliated with either.</p>
+    <h2>What it costs next to vidIQ</h2>
+    <p class="intro">TubeDesk is free while we launch. Here is the short version; the full table has the dates and sources.</p>
+    <div class="compare-scroll"><table class="compare">
+      <thead><tr><th></th><th class="us">TubeDesk<small>Free during launch</small></th><th>vidIQ Boost<small>22 Nov 2026</small></th><th>vidIQ Max<small>22 Nov 2026</small></th></tr></thead>
+      <tbody>
+        <tr><th>Paid monthly</th><td class="us">$0 during launch</td><td>$19</td><td>$49</td></tr>
+        <tr><th>Channels in that price</th><td class="us">5</td><td>1</td><td>1</td></tr>
+        <tr><th>Monthly AI credit limit</th><td class="us">No credits. You use your own ChatGPT or Claude.</td><td>2,000 credits</td><td>6,000 credits</td></tr>
+      </tbody>
+    </table></div>
+    <p class="more"><a href="compare.html">Full comparison, with TubeBuddy</a> · <a href="pricing.html">What is included</a></p>
   </section>
 
-  <section class="block" id="mac">
-    <h2>Also in the free Mac version</h2>
-    <p class="intro">TubeDesk started as an open-source app you run on your own Mac. Some things live only there for now, and are not part of the hosted app.</p>
-    <ul class="plain cols">
-      <li><b>Posting and scheduling</b> to YouTube, Instagram and TikTok from TubeDesk. In the hosted app you download each Short and upload it yourself.</li>
-      <li><b>Voiceover</b> for Shorts and videos.</li>
-      <li><b>Autopilot</b>, which tests a new title or thumbnail on a slow video and reverts it if it does worse.</li>
-      <li><b>Built-in idea writing</b>, using an AI key you add yourself.</li>
-      <li><b>Browser extension</b> that shows stats on youtube.com.</li>
-      <li><b>Outlier and niche research</b>, which reaches the hosted app after YouTube's review.</li>
-    </ul>
-    <p class="fine">There is no TubeDesk mobile app. The Mac version is free and its code is public: <a href="https://github.com/WealthRxAi/tubedesk">github.com/WealthRxAi/tubedesk</a>.</p>
+  <section class="block" id="questions">
+    <h2>Questions</h2>
+    <details><summary>Where do the numbers come from?</summary><p>From YouTube. When you sign in, Google asks whether TubeDesk may read your channel and its analytics. Scores and comparisons that TubeDesk works out are labelled as TubeDesk's own.</p></details>
+    <details><summary>Will it change my channel without asking?</summary><p>No. TubeDesk shows you each change and waits for you to press the button. It does not post videos to YouTube.</p></details>
+    <details><summary>Can every change be undone?</summary><p>Edits to titles, descriptions and tags: yes, in one click. Thumbnails: the previous image is kept so you can put it back. A comment reply is public at once and can only be removed on YouTube.</p></details>
+    <details><summary>Do I need ChatGPT or Claude?</summary><p>No. The dashboard, report, fixes, Shorts and charts all work on the TubeDesk site. Written video ideas are the one thing that needs your own AI app.</p></details>
+    <details><summary>Is TubeDesk made by YouTube?</summary><p>No. TubeDesk is an independent tool from LLCreativity LLC. It is not affiliated with or endorsed by YouTube or Google.</p></details>
+    <details><summary>Will it stay free?</summary><p>It is free while we launch. Paid plans come later, and everyone who joins now gets 30 days' notice and a founding-member discount.</p></details>
   </section>
-
-  <div class="two">
-    <section class="block" id="data">
-      <h2>Your channel stays yours</h2>
-      <ul class="plain">
-        <li>TubeDesk shows you each change before it reaches your channel, and keeps a list of every change it made.</li>
-        <li>It asks Google only for the YouTube access it needs: your channel, videos, comments and analytics.</li>
-        <li>We do not sell your data, show ads, or use advertising or third-party tracking cookies.</li>
-        <li>"Download my data" and "Delete my account" are both on your account page. Disconnecting a channel deletes its stored data.</li>
-        <li>TubeDesk uses YouTube API Services. By using TubeDesk you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. See also the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
-      </ul>
-      <p>Full details: <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms of Service</a>.</p>
-    </section>
-
-    <section class="block" id="questions">
-      <h2>Questions</h2>
-      <details><summary>Can I use it today?</summary><p>Yes. The hosted app is open at app.gettubedesk.com and free while we launch. Sign in with Google and connect your channel.</p></details>
-      <details><summary>Is TubeDesk made by YouTube?</summary><p>No. TubeDesk is an independent tool from LLCreativity LLC. It is not affiliated with or endorsed by YouTube or Google.</p></details>
-      <details><summary>Do I need ChatGPT or Claude?</summary><p>No. The report, fixes, Shorts and charts all work on the TubeDesk site. Written video ideas are the one thing that needs your own AI app, because the hosted app has no AI of its own.</p></details>
-      <details><summary>Will it change my channel without asking?</summary><p>No. TubeDesk shows you each change and waits for you to press the button. It does not post videos to YouTube at all: you download a Short and upload it yourself.</p></details>
-      <details><summary>Can every change really be undone?</summary><p>Edits to titles, descriptions and tags: yes, in one click. Thumbnails: the previous image is kept so you can put it back. A comment reply is public at once and can only be removed on YouTube.</p></details>
-      <details><summary>Will it stay free?</summary><p>It is free while we launch. Paid plans come later, and everyone who joins now gets 30 days' notice and a founding-member discount.</p></details>
-      <details><summary>Where do I get help?</summary><p>The <a href="help.html">help page</a> covers connecting ChatGPT and Claude, undo, and deleting your data. Or email <a href="mailto:support@gettubedesk.com">support@gettubedesk.com</a>.</p></details>
-    </section>
-  </div>
-
   <div class="closing">
-    <h2>Find out what is holding your channel back.</h2>
+    <h2>See your own numbers in two minutes.</h2>
     <div class="actions hero">
       <a class="button" href="https://app.gettubedesk.com">Start free with Google</a>
       <a class="button quiet" href="https://app.gettubedesk.com/check">Check any channel free</a>
     </div>
   </div>
-
+  </main>
   <footer class="site">
-    <a href="help.html">Help</a>
-    <a href="privacy.html">Privacy Policy</a>
-    <a href="terms.html">Terms of Service</a>
-    <a href="https://github.com/WealthRxAi/tubedesk">GitHub</a>
-    <a href="mailto:support@gettubedesk.com">Contact</a>
+    <div class="foot-cols">
+      <div><b>Product</b><a href="features.html">All features</a><a href="analytics.html">Analytics dashboard</a><a href="research.html">Research</a><a href="optimize.html">Fixes and tests</a><a href="create.html">Shorts and thumbnails</a><a href="ai.html">ChatGPT and Claude</a></div>
+      <div><b>Plans</b><a href="pricing.html">Pricing</a><a href="compare.html">Compare with vidIQ and TubeBuddy</a><a href="tools.html">Free tools</a></div>
+      <div><b>Company</b><a href="help.html">Help</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="mailto:support@gettubedesk.com">Contact</a><a href="https://github.com/WealthRxAi/tubedesk">GitHub</a></div>
+    </div>
     <p>&copy; 2026 LLCreativity LLC. TubeDesk uses YouTube API Services. TubeDesk is not affiliated with or endorsed by YouTube, Google, OpenAI or Anthropic. YouTube is a trademark of Google LLC.</p>
   </footer>
+  <script>(function(){var b=document.querySelector('.navbtn');if(!b)return;b.addEventListener('click',function(){var o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));document.getElementById('sitelinks').classList.toggle('open',!o);});})();</script>
 </div>
-
-<script>
-(function () {
-  var video = document.getElementById('clip');
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('.ask'));
-  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var current = 0;
-  if (still) { video.removeAttribute('autoplay'); video.pause(); video.controls = true; }
-  function choose(i, play) {
-    current = i;
-    tabs.forEach(function (t, n) {
-      t.setAttribute('aria-selected', n === i ? 'true' : 'false');
-      t.querySelector('.fill').style.width = '0';
-    });
-    var name = tabs[i].getAttribute('data-clip');
-    video.poster = 'media/' + name + '.jpg';
-    video.src = 'media/' + name + '.mp4';
-    document.getElementById('say').textContent = tabs[i].getAttribute('data-say');
-    if (play) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
-  }
-  tabs.forEach(function (t, i) { t.addEventListener('click', function () { choose(i, true); }); });
-  video.addEventListener('timeupdate', function () {
-    if (video.duration) tabs[current].querySelector('.fill').style.width = (100 * video.currentTime / video.duration) + '%';
-  });
-  video.addEventListener('ended', function () { if (!still) choose((current + 1) % tabs.length, true); });
-})();
-</script>
 </body>
 </html>

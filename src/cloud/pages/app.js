@@ -47,10 +47,13 @@ async function showHome() {
     return;
   }
   $('#standing').textContent = standing(home);
-  const cards = todayCards(home);
   // the last refresh from YouTube did not work: say which day the numbers are from
   const dated = home.stale ? notice(`${home.reason === 'allowance' ? 'Today\'s YouTube data allowance is used up' : 'YouTube could not be reached'}, so these numbers are from ${home.asOf ? when(home.asOf) : 'the last update'}. TubeDesk will try again by itself.`, 'warn') : null;
-  fill(view, h('section', { class: 'view' }, dated, h('h2', {}, 'Today'), cards.length ? h('div', { class: 'today' }, cards) : h('p', { class: 'sub' }, 'Nothing needs your attention right now. Pick a question above.')));
+  const board = h('div', { class: 'dash' });
+  const slot = todayCards(home).find(c => /publish/i.test(c.querySelector('.kind')?.textContent || ''));
+  fill(view, h('section', { class: 'view' }, dated, board, slot ? h('div', { class: 'today' }, slot) : null));
+  const { drawDashboard } = await import('./dash.js');
+  drawDashboard(home, board);
 }
 
 // ---------- What should I make next? ----------
@@ -637,6 +640,7 @@ async function route() {
   $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false');
   $('#home').hidden = !(name === '' || TABS.includes(name)) || !state.me.channels.length && name !== '';
   for (const b of document.querySelectorAll('.ask')) { if (b.dataset.go === `#/${name}`) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  for (const a of document.querySelectorAll('.side a[href^="#/"]')) { if (a.getAttribute('href') === `#/${name}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (name !== '' && !state.me.channels.length && !open && !['plan', 'team', 'account', 'apps'].includes(name)) { location.hash = '#/'; return; }
   try {
     if (TABS.includes(name) && !$('#hello').textContent) { const hm = await loadHome(); $('#hello').textContent = hm.channel?.title || 'Your channel'; $('#standing').textContent = hm.stillLoading ? '' : standing(hm); }
@@ -674,12 +678,12 @@ async function boot() {
   $('#more').addEventListener('click', () => { const s = $('#sheet'); s.hidden = !s.hidden; $('#more').setAttribute('aria-expanded', String(!s.hidden)); });
   document.addEventListener('click', e => { if (!e.target.closest('.menu')) { $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) { $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); $('#more').focus(); } });
-  $('#signout').addEventListener('click', async () => { try { await api('/auth/signout', { method: 'POST', body: {} }); } finally { location.href = '/'; } });
+  for (const b of document.querySelectorAll('#signout, .signout')) b.addEventListener('click', async () => { try { await api('/auth/signout', { method: 'POST', body: {} }); } finally { location.href = '/'; } });
   for (const b of document.querySelectorAll('.ask')) b.addEventListener('click', () => { location.hash = b.dataset.go; });
   $('#channel').addEventListener('change', e => { state.channelId = e.target.value; store.set('td_channel', state.channelId); state.home = null; $('#hello').textContent = ''; route(); });
   view.tabIndex = -1;
   try { await loadMe(); } catch (e) { if (e.status !== 401) fill(view, problem(e)); return; }
-  if (state.me.admin) $('#signout').before(h('a', { href: '#/admin' }, 'Service status')); // only the people who run TubeDesk
+  if (state.me.admin) { $('#signout').before(h('a', { href: '#/admin' }, 'Service status')); $('.side .signout').before(h('a', { href: '#/admin' }, 'Service status')); } // only the people who run TubeDesk
   banner();
   window.addEventListener('hashchange', route);
   route();
