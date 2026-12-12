@@ -75,7 +75,7 @@ const DASH_SPEC = [
   ['Hours watched', 'Total watch time. YouTube asks for 4,000 public hours in 12 months before a channel can earn from ads.', 'YouTube Analytics'],
   ['Subscribers', 'Gained minus lost in the period, so a spike and a slump both show.', 'YouTube Analytics'],
   ['Average watched', 'The share of a video the typical viewer stays for, and the minutes per view.', 'YouTube Analytics'],
-  ['Channel score', 'One number from 0 to 100, built from four parts you can open: titles and tags, upload rhythm, how many videos take off, and likes and comments.', 'TubeDesk, from your last videos'],
+  ['Channel score', 'One number from 0 to 100, built from parts you can open: titles and tags, upload rhythm, how many videos take off, likes and comments, and subscriber growth.', 'TubeDesk, from your last videos'],
   ['Against your usual', 'Each video\'s views divided by the median of your own videos of the same kind. 3× means three times your usual result.', 'TubeDesk, from YouTube\'s public counts'],
   ['Where views come from', 'Search, suggested videos, the home feed, other websites and more, with the searches that found you.', 'YouTube Analytics'],
   ['When uploads do best', 'A week of three-hour blocks showing how your own uploads did by the time you published them.', 'TubeDesk, from your upload history'],
@@ -90,7 +90,7 @@ pages.push({ file: 'index.html', title: 'TubeDesk: YouTube analytics that tell y
     ${actions}
     <p class="status">Free while we launch. No card needed. Works on its own site and inside ChatGPT and Claude.</p>
   </div>
-  ${shot('dashboard', 'The TubeDesk dashboard: views, hours watched, subscribers, average watched and channel score for the last 28 days, a daily views chart, and the four parts of the channel score.', 'The dashboard you see after signing in.', 2040, 1200)}
+  ${shot('dashboard', 'The TubeDesk dashboard: views, hours watched, subscribers, average watched and channel score for the last 28 days, a daily views chart, and the parts of the channel score.', 'The dashboard you see after signing in.', 2040, 1200)}
 
   <section class="block" id="numbers">
     <h2>Every number says where it comes from</h2>
@@ -205,13 +205,15 @@ ${top('Find the problem, preview the fix, undo it if you change your mind.', 'Th
   ${shot('report', 'The channel report with a score and a list of problems, each with a Fix it button.', 'The channel report.', 1686, 1290)}
   <section class="block">
     <h2>What the report checks</h2>
-    ${spec('The four parts of the channel score', ['Part', 'What it looks at', 'Weight'], [
-      ['Titles, descriptions and tags', 'Titles too long for phones or too short to say anything, descriptions under a short paragraph, fewer than five tags, missing chapters.', '25%'],
-      ['How often you upload', 'Uploads a week over the last 30 days.', '25%'],
-      ['How many videos take off', 'The share of your videos that land well above your own median.', '30%'],
-      ['Likes and comments', 'Engagement per view across recent videos.', '20%'],
+    ${spec('The parts of the channel score', ['Part', 'What it looks at', 'Weight'], [
+      ['Titles, descriptions and tags', 'Titles too long for phones or too short to say anything, descriptions under a short paragraph, fewer than five tags, missing chapters.', '20%'],
+      ['How often you upload', 'Uploads a week over the last 90 days.', '20%'],
+      ['How many videos take off', 'The share of your long videos that land well above your own median.', '25%'],
+      ['Likes and comments', 'Likes and comments per view across recent videos.', '15%'],
+      ['Subscriber growth', 'The change in subscribers over the days TubeDesk has tracked the channel.', '20%'],
     ])}
-    ${shot('score', 'The daily views chart beside the four parts of the channel score, with the weakest part marked.', 'The score, opened up.', 1602, 601)}
+    <p class="fine">Subscriber growth joins the score after a week of history. Until then the other four parts are weighted 25%, 25%, 30% and 20%.</p>
+    ${shot('score', 'The daily views chart beside the parts of the channel score, with the weakest part marked.', 'The score, opened up.', 1602, 601)}
   </section>
   <section class="block">
     <h2>What "can be undone" means</h2>

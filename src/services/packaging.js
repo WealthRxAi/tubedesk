@@ -111,17 +111,45 @@ export function titleSeed(title = '') {
   return seed.split(/\s+/).length <= 6 ? seed : '';
 }
 
+/**
+ * Phrases worth searching for inside a title. The title is cut at punctuation and at joining words (is, are, not,
+ * in, why, uses…), filler is trimmed off each piece, and what is left is kept, longest first.
+ * "The Cloud of Unknowing in 50 Seconds" gives "cloud of unknowing", never "unknowing seconds".
+ */
+const FILLER = new Set([...STOP, 'how', 'why', 'what', 'when', 'not', 'no', 'vs', 'into', 'really', 'do', 'does', 'than', 'its', 'their', 'our', 'seconds', 'minutes', 'second', 'minute', 'part', 'final', 'short', 'shorts', 'video', 'full', 'new', 'complete', 'season', 'episode']);
+const BREAK = new Set(['is', 'are', 'was', 'were', 'not', 'vs', 'and', 'or', 'in', 'on', 'for', 'with', 'to', 'from', 'by', 'at', 'as', 'why', 'how', 'what', 'when', 'that', 'this', 'do', 'does', 'did', 'really', 'than', 'uses', 'use', 'needs', 'need', 'has', 'have', 'can', 'will', 'isn\'t', 'aren\'t', 'isn’t', 'aren’t', 'don\'t', 'don’t']);
+export function titlePhrases(title = '') {
+  const out = [];
+  for (const piece of String(title).toLowerCase().split(/[^\p{L}\p{N}\s'’-]+|\s[-–—]\s/u)) {
+    let run = [];
+    const flush = () => {
+      while (run.length && (FILLER.has(run[0]) || /^\d+$/.test(run[0]))) run.shift();
+      while (run.length && (FILLER.has(run.at(-1)) || /^\d+$/.test(run.at(-1)))) run.pop();
+      const phrase = run.join(' ');
+      if (run.length && run.length <= 4 && phrase.length > 3 && !run.some(w => /^\d+$/.test(w)) && !out.includes(phrase)) out.push(phrase);
+      run = [];
+    };
+    for (const w of piece.split(/\s+/).filter(Boolean)) { if (BREAK.has(w)) flush(); else run.push(w); }
+    flush();
+  }
+  return out.sort((x, y) => y.split(' ').length - x.split(' ').length);
+}
+
 export async function suggestTags({ title = '', description = '', keyword = '', country = 'US' }) {
-  const text = `${title} ${description}`.toLowerCase().replace(/[^\w\s]/g, ' ');
+  const text = `${title} ${description}`.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ');
   const freq = {};
-  for (const w of text.split(/\s+/)) if (w.length > 3 && !STOP.has(w)) freq[w] = (freq[w] || 0) + 1;
-  const topWords = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
-  const seeds = [keyword, titleSeed(title)].filter(Boolean).map(s => s.trim()).filter(Boolean);
-  const sugg = (await Promise.all(seeds.map(s => suggest(s, { country })))).flat();
-  const candidates = [...new Set([...seeds, ...sugg, ...topWords, ...topWords.slice(0, 3).map((w, i) => topWords[i + 1] ? `${w} ${topWords[i + 1]}` : null).filter(Boolean)])];
+  for (const w of text.split(/\s+/)) if (w.length > 3 && !FILLER.has(w) && !/^\d+$/.test(w)) freq[w] = (freq[w] || 0) + 1;
+  const topWords = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+  const phrases = titlePhrases(title).slice(0, 5);
+  // search for the whole title when it is short, otherwise for its two strongest phrases
+  const seeds = [...new Set([keyword, titleSeed(title).toLowerCase(), ...phrases.slice(0, 2)].map(s => String(s || '').trim()).filter(Boolean))].slice(0, 3);
+  const sugg = (await Promise.all(seeds.map(s => suggest(s, { country }).catch(() => [])))).map(list => list.slice(0, 5));
+  // one suggestion from each search in turn, so no single phrase crowds out the rest
+  const mixed = []; for (let i = 0; i < 5; i++) for (const list of sugg) if (list[i]) mixed.push(list[i]);
+  const candidates = [...new Set([...seeds, ...phrases, ...mixed, ...topWords])];
   const { kept, excluded } = filterTagCandidates(candidates, { channelNames: knownChannelNames() });
   let total = 0; const tags = [];
-  for (const c of kept) { if (total + c.length + 1 > 480) break; tags.push(c); total += c.length + 1; }
+  for (const c of kept) { if (tags.length >= 15 || total + c.length + 1 > 480) break; tags.push(c); total += c.length + 1; }
   return { tags, excluded, charactersUsed: total, limit: 500, note: 'Tags are a weak ranking signal; use them for misspellings and alternate phrasings. Suggestions naming other channels are removed (misleading metadata). The 500-character limit is enforced here.' };
 }
 

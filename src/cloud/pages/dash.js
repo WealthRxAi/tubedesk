@@ -51,7 +51,7 @@ function publicKpis(home) {
   ];
 }
 
-const PARTS = [['packaging', 'Titles, descriptions and tags'], ['consistency', 'How often you upload'], ['hitRate', 'How many videos take off'], ['engagement', 'Likes and comments']];
+const PARTS = [['packaging', 'Titles, descriptions and tags'], ['consistency', 'Uploads in the last 90 days'], ['hitRate', 'How many videos take off'], ['engagement', 'Likes and comments'], ['growth', 'Subscriber growth']];
 function scorePanel(home) {
   const sc = home.report?.score;
   if (!sc?.components) return null;
@@ -126,7 +126,9 @@ function slotGrid(slots) {
     const d = new Date(Date.UTC(2024, 0, 7 + c.dow, c.hourUTC)); // 7 Jan 2024 was a Sunday
     const g = grid[d.getDay()][Math.floor(d.getHours() / 3)]; g.n += c.n; g.sum += c.index * c.n;
   }
-  const step = v => (v >= 1.6 ? 5 : v >= 1.2 ? 4 : v >= 0.9 ? 3 : v >= 0.6 ? 2 : 1);
+  // shade by where a square sits among this channel's own squares, so the best times stand out on any channel
+  const seen = grid.flat().filter(g => g.n).map(g => g.sum / g.n).sort((a, b) => a - b);
+  const step = v => { const below = seen.filter(x => x < v).length; return seen.length < 5 ? (v >= 1 ? 4 : 2) : 1 + Math.min(4, Math.floor((below / seen.length) * 5)); };
   const hourName = b => { const hh = b * 3; return new Date(2024, 0, 7, hh).toLocaleTimeString(undefined, { hour: 'numeric' }); };
   let best = null;
   grid.forEach((row, d) => row.forEach((g, b) => { if (g.n >= 2 && (!best || g.sum / g.n > best.v)) best = { v: g.sum / g.n, d, b, n: g.n }; }));

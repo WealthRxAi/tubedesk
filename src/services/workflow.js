@@ -135,6 +135,18 @@ export async function bulkPreview({ channelId, videoIds = null, q = '', format =
 }
 
 /**
+ * Is what YouTube holds now the same as what TubeDesk last saw or wrote? YouTube hands tags back in its own order
+ * and trims text, so a strict comparison called every tag edit "changed outside TubeDesk" and refused to undo it.
+ */
+const text = v => String(v ?? '').replace(/\r\n/g, '\n').trim();
+const tagSet = v => [...new Set((v || []).map(x => String(x).trim()).filter(Boolean))].sort();
+export function sameOnYouTube(field, live, seen) {
+  if (field === 'tags') return JSON.stringify(tagSet(live)) === JSON.stringify(tagSet(seen));
+  if (field === 'title' || field === 'description') return text(live) === text(seen);
+  return JSON.stringify(live) === JSON.stringify(seen);
+}
+
+/**
  * Write one video's bulk change straight to YouTube — only the fields this batch changes, never the owner's other
  * staged edits — and only if YouTube still holds the values the preview was made from (an edit made in Studio since
  * the last sync is never overwritten).
@@ -147,7 +159,7 @@ async function writeChange(channelId, c, { from = 'before', to = 'after' } = {})
   const all = cur.items[0].localizations || {};
   const live = { title: sn.title || '', description: sn.description || '', tags: sn.tags || [] };
   if (loc) live.localizations = Object.fromEntries(Object.keys(c[from].localizations).map(k => [k, all[k] ? { title: all[k].title || '', description: all[k].description || '' } : null]));
-  const drift = c.fields.filter(f => JSON.stringify(live[f]) !== JSON.stringify(c[from][f]));
+  const drift = c.fields.filter(f => !sameOnYouTube(f, live[f], c[from][f]));
   if (drift.length) return { skipped: `changed on YouTube since the preview (${drift.join(', ')}) — preview again` };
   const next = { ...live }; for (const f of c.fields) next[f] = c[to][f];
   const snippetChanged = c.fields.some(f => f !== 'localizations');

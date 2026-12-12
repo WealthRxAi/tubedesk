@@ -10,7 +10,7 @@ export function s(tag, attrs, ...kids) {
   for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   return e;
 }
-export const short = n => { const a = Math.abs(n); return a >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : a >= 1e4 ? `${Math.round(n / 1e3)}K` : a >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : String(Math.round(n * 10) / 10); };
+export const short = n => { const a = Math.abs(n); return a >= 999500 ? `${+(n / 1e6).toFixed(1)}M` : a >= 1e4 ? `${Math.round(n / 1e3)}K` : a >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : String(Math.round(n * 10) / 10); };
 export const dayLabel = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const today = () => new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 /** Round axis steps: 3 to 5 lines ending at or above the largest value. */
