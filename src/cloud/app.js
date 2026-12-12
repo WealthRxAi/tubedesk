@@ -13,7 +13,7 @@ import { connectGoogleChannels } from '../youtube/connect.js';
 import { listChannels, getChannel } from '../services/channels.js';
 import * as control from './control.js';
 import { hostedRules } from './guard.js';
-import { limitsOf, launchFree, LAUNCH_NOTE } from './plans.js';
+import { limitsOf, launchFree, launchNote } from './plans.js';
 import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady } from './billing.js';
 import { purgeChannel } from './retention.js';
 import { weeklySummary } from '../services/weekly.js';
@@ -354,7 +354,7 @@ export function createCloudApp() {
   app.get('/api/billing', requireAccount, (req, res) => res.json(billingSummary(req.account, usageOf(req.account))));
   const needBilling = (req, res, next) => (billingReady() ? next() : res.status(503).json({ error: 'Paid plans are not open yet.' }));
   // Free launch mode: nothing is for sale, so checkout says so plainly instead of opening a payment page.
-  const notInLaunch = (req, res, next) => (launchFree() ? res.status(409).json({ error: `TubeDesk is free while we launch, so there is nothing to pay for yet. ${LAUNCH_NOTE}`, launchFree: true }) : next());
+  const notInLaunch = (req, res, next) => (launchFree() ? res.status(409).json({ error: `TubeDesk is free while we launch, so there is nothing to pay for yet. ${launchNote()}`, launchFree: true }) : next());
   app.post('/api/billing/checkout', requireAccount, requireOwner, notInLaunch, needBilling, apiLimit, w(async (req, res) => res.json(await createCheckout(req.account, req.body || {}))));
   app.post('/api/billing/portal', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await createPortal(req.account))));
 

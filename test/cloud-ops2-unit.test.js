@@ -347,3 +347,57 @@ test('upgrading and cancelling are recorded from Stripe events', async () => {
   assert.equal(count('cancelled'), 1, 'and not a second time when the plan actually ends');
   assert.equal(control.getAccount(a.id).plan, 'free');
 });
+
+test('a paid date ends free launch by itself; accounts made before it are founding members', () => {
+  const early = account(); // created now, before the paid date set below
+  process.env.TUBEDESK_LAUNCH_PLAN = 'creator';
+  const paid = Date.now() + 30 * DAY;
+  process.env.TUBEDESK_PAID_FROM = new Date(paid).toISOString();
+  try {
+    assert.equal(plans.launchFree(), true, 'still free before the paid date');
+    assert.equal(plans.launchFree(paid + 1000), false, 'free launch ends on the paid date with no redeploy');
+    assert.equal(plans.effectivePlan(early, paid + 1000).id, 'free', 'after the date an unpaid account is on Free');
+    assert.equal(plans.foundingMember(early), true);
+    assert.equal(plans.foundingMember({ created_at: new Date(paid + DAY).toISOString() }), false, 'joining after the date is not founding');
+    assert.match(plans.launchNote(), /Paid plans open on .+ 20\d\d\. Creator will be \$9 a month\. As a founding member you keep it at \$6 a month/);
+  } finally { delete process.env.TUBEDESK_LAUNCH_PLAN; delete process.env.TUBEDESK_PAID_FROM; }
+  assert.equal(plans.foundingMember(early), false, 'no paid date: nobody is a founding member yet');
+  assert.match(plans.launchNote(), /30 days' notice/);
+});
+
+test('the paid-plans notice goes once to every account (even unsubscribed), then a reminder 3 days before', async () => {
+  const before = mail.length;
+  const a = account();
+  email.setOptOut(a.id, true);
+  process.env.TUBEDESK_RESEND_API_KEY = 're_test';
+  const paid = Date.now() + 30 * DAY;
+  process.env.TUBEDESK_PAID_FROM = new Date(paid).toISOString();
+  try {
+    const first = await email.paidNoticeFor(a);
+    assert.equal(first.kind, 'paid_notice'); assert.equal(first.sent, true);
+    const sent = mail.at(-1).body;
+    assert.match(sent.subject, /paid plans open on .+: your founding price/);
+    assert.match(sent.text, /30 days' notice/); assert.match(sent.text, /\$6 a month/); assert.match(sent.text, /Nothing is deleted/);
+    assert.ok(!/Unsubscribe/.test(sent.text), 'a service notice has no unsubscribe link');
+    assert.equal(await email.paidNoticeFor(a), null, 'not sent twice');
+    const late = await email.paidNoticeFor(a, { now: paid - 2 * DAY });
+    assert.equal(late.kind, 'paid_reminder'); assert.match(mail.at(-1).body.subject, /3 days left/);
+    assert.equal(await email.paidNoticeFor(a, { now: paid - DAY }), null, 'the reminder goes once');
+    assert.equal(await email.paidNoticeFor(a, { now: paid + DAY }), null, 'nothing after the date');
+    assert.equal(mail.length - before, 2);
+  } finally { delete process.env.TUBEDESK_RESEND_API_KEY; delete process.env.TUBEDESK_PAID_FROM; }
+});
+
+test('checkout gives a founding member the founding coupon on Creator only', async () => {
+  const { foundingDiscount } = await import('../src/cloud/billing.js');
+  const a = account();
+  process.env.TUBEDESK_PAID_FROM = new Date(Date.now() + 30 * DAY).toISOString();
+  process.env.TUBEDESK_STRIPE_FOUNDING_COUPON = 'tubedesk_founding';
+  try {
+    assert.equal(foundingDiscount(a, 'creator'), 'tubedesk_founding');
+    assert.equal(foundingDiscount(a, 'agency'), '', 'the founding price is for Creator');
+    assert.equal(foundingDiscount({ created_at: new Date(Date.now() + 40 * DAY).toISOString() }, 'creator'), '', 'not for accounts made after the paid date');
+    delete process.env.TUBEDESK_STRIPE_FOUNDING_COUPON;
+    assert.equal(foundingDiscount(a, 'creator'), '', 'no coupon configured: nothing applied');
+  } finally { delete process.env.TUBEDESK_PAID_FROM; delete process.env.TUBEDESK_STRIPE_FOUNDING_COUPON; }
+});
