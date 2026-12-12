@@ -8,7 +8,7 @@ process.env.TUBEDESK_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'td-unit-'
 
 const { parseDuration, isShort } = await import('../src/youtube/client.js');
 const { analyzeTitle, analyzeDescription, validateChapters } = await import('../src/services/packaging.js');
-const { median, pct } = await import('../src/services/stats.js');
+const { median, pct, fmtNum } = await import('../src/services/stats.js');
 const { parseCsv, importStudioCsv, earningsScenario, toCsv } = await import('../src/services/misc.js');
 const { titlePatterns, formatLabel, scoreOutliers } = await import('../src/services/discovery.js');
 const { parseSrt } = await import('../src/services/coach.js');
@@ -150,4 +150,28 @@ test('tag filter drops other creators and title fragments', async () => {
 test('power words include horror vocabulary', () => {
   const a = analyzeTitle('Lizzie Borden House: 4 Terrifying Signs in 1 Night', { keyword: 'lizzie borden house' });
   assert.ok(a.checks.find(c => c.name.startsWith('Uses 1–2 emotional/power words')).pass);
+});
+
+test('a change still counts as TubeDesk\'s own when YouTube reorders the tags or trims the text', async () => {
+  const { sameOnYouTube } = await import('../src/services/workflow.js');
+  assert.equal(sameOnYouTube('tags', ['b tag', 'a tag'], ['a tag', 'b tag']), true);
+  assert.equal(sameOnYouTube('tags', ['a tag'], ['a tag', 'b tag']), false);
+  assert.equal(sameOnYouTube('tags', [], undefined), true);
+  assert.equal(sameOnYouTube('description', 'Line one\r\nLine two', 'Line one\nLine two\n'), true);
+  assert.equal(sameOnYouTube('title', 'New title', 'Old title'), false);
+});
+
+test('tag suggestions are phrases people search for, not words chopped out of the title', async () => {
+  const { titlePhrases } = await import('../src/services/packaging.js');
+  assert.deepEqual(titlePhrases('The Cloud of Unknowing in 50 Seconds'), ['cloud of unknowing']);
+  assert.deepEqual(titlePhrases('Why Christian Mysticism Uses Divine Darkness'), ['christian mysticism', 'divine darkness']);
+  assert.deepEqual(titlePhrases('Ajna Is Not the Pineal Gland'), ['pineal gland', 'ajna']);
+  assert.deepEqual(titlePhrases('TUM Short 31 FINAL'), []);
+});
+
+test('big counts roll up at the rounding boundary: 999,950 is 1.0M, never 1000.0K', () => {
+  assert.equal(fmtNum(999_949), '999.9K');
+  assert.equal(fmtNum(999_950), '1.0M');
+  assert.equal(fmtNum(999_950_000), '1.0B');
+  assert.equal(fmtNum(1_500), '1.5K');
 });

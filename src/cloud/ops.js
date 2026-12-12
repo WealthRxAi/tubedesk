@@ -84,7 +84,8 @@ export function adminStatus() {
   const accounts = control.listAccounts();
   const weekAgo = Date.now() - 7 * 86400_000;
   const paid = {};
-  for (const a of accounts) { const p = effectivePlan(a); if (p.id !== 'free') paid[p.id] = (paid[p.id] || 0) + 1; }
+  // an account is paid when its own stored plan is a paid one; the free-launch upgrade everyone gets does not count
+  for (const a of accounts) { const p = effectivePlan(a); if (p.id !== 'free' && a.plan && a.plan !== 'free' && a.plan === p.id) paid[p.id] = (paid[p.id] || 0) + 1; }
   const q = platformQuota();
   const disk = diskSpace();
   const runs = db.prepare(`SELECT r.job, r.started_at, r.finished_at, r.accounts, r.failed FROM platform_runs r

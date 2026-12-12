@@ -227,7 +227,7 @@ export function startMock(port = 0) {
         if (j.localizations && NO_LANGUAGE.has(j.id) && !j.snippet?.defaultLanguage) return json({ error: { message: 'The request is trying to add localized video metadata without specifying the default language of the video metadata.', errors: [{ reason: 'defaultLanguageNotSet' }] } }, 400);
         if (j.snippet?.defaultLanguage) NO_LANGUAGE.delete(j.id);
         if (j.localizations) LOCALIZATIONS[j.id] = j.localizations;
-        if (j.snippet?.title) TITLE_OVERRIDES[j.id] = j.snippet.title; if (j.snippet) SNIPPET_OVERRIDES[j.id] = { description: j.snippet.description, tags: j.snippet.tags, defaultLanguage: j.snippet.defaultLanguage }; if (j.status && UPLOADED[j.id]) UPLOADED[j.id] = { ...j.status, uploadStatus: 'processed' }; json(j); }); }
+        if (j.snippet?.title) TITLE_OVERRIDES[j.id] = j.snippet.title; if (j.snippet) SNIPPET_OVERRIDES[j.id] = { description: typeof j.snippet.description === 'string' ? j.snippet.description.trim() : j.snippet.description, tags: Array.isArray(j.snippet.tags) ? [...j.snippet.tags].sort() : j.snippet.tags, defaultLanguage: j.snippet.defaultLanguage }; if (j.status && UPLOADED[j.id]) UPLOADED[j.id] = { ...j.status, uploadStatus: 'processed' }; json(j); }); }
       if (q.id && UPLOADED[q.id]) return json({ items: [{ id: q.id, status: UPLOADED[q.id] }] });
       if (q.chart) {
         // "most popular" charts: one category has no chart (as on YouTube in some countries), Education lists another channel
