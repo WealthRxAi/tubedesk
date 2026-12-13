@@ -90,7 +90,16 @@ export function knownChannelNames() {
   } catch {}
   return [...names];
 }
-const normTag = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** Plain lowercase form of a text: links removed, accents folded (Nirvāṇa gives nirvana), apostrophes straightened. */
+export const fold = s => String(s || '').replace(/https?:\/\/\S+|www\.\S+/gi, ' ').normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[’‘ʼ]/g, "'").toLowerCase();
+/** A working file name left in place of a title: "TUM Short 31 FINAL", "IMG_2041", "episode export v3.mp4". */
+export function isPlaceholderTitle(title = '') {
+  const t = String(title).trim();
+  if (/\.(mp4|mov|m4v|avi|mkv|webm)$/i.test(t)) return true;
+  if (/^(img|vid|mov|dsc|pxl|gopr|untitled)[ _-]?\d+$/i.test(t)) return true;
+  return /\d/.test(t) && /\b(final|draft|export|render|copy)(\s*v?\d+)?$/i.test(t);
+}
+const normTag = s => fold(s).replace(/'/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 export function filterTagCandidates(candidates, { channelNames = [], maxWords = 6, maxChars = 60 } = {}) {
   const names = channelNames.map(normTag).filter(n => n.length >= 4);
   const kept = [], excluded = [];
@@ -116,11 +125,15 @@ export function titleSeed(title = '') {
  * in, why, uses…), filler is trimmed off each piece, and what is left is kept, longest first.
  * "The Cloud of Unknowing in 50 Seconds" gives "cloud of unknowing", never "unknowing seconds".
  */
-const FILLER = new Set([...STOP, 'how', 'why', 'what', 'when', 'not', 'no', 'vs', 'into', 'really', 'do', 'does', 'than', 'its', 'their', 'our', 'seconds', 'minutes', 'second', 'minute', 'part', 'final', 'short', 'shorts', 'video', 'full', 'new', 'complete', 'season', 'episode']);
-const BREAK = new Set(['is', 'are', 'was', 'were', 'not', 'vs', 'and', 'or', 'in', 'on', 'for', 'with', 'to', 'from', 'by', 'at', 'as', 'why', 'how', 'what', 'when', 'that', 'this', 'do', 'does', 'did', 'really', 'than', 'uses', 'use', 'needs', 'need', 'has', 'have', 'can', 'will', 'isn\'t', 'aren\'t', 'isn’t', 'aren’t', 'don\'t', 'don’t']);
+const FILLER = new Set([...STOP, 'how', 'why', 'what', 'when', 'not', 'no', 'vs', 'into', 'really', 'do', 'does', 'than', 'its', 'their', 'our', 'seconds', 'minutes', 'second', 'minute', 'part', 'final', 'short', 'shorts', 'video', 'full', 'new', 'complete', 'season', 'episode',
+  'there', 'these', 'those', 'then', 'more', 'most', 'just', 'same', 'always', 'never', 'ever', 'actually', 'every', 'also', 'only', 'still', 'even', 'here', 'about', 'like',
+  'have', 'has', 'had', 'been', 'was', 'were', 'will', 'would', 'could', 'should', 'can', 'they', 'them', 'very', 'much', 'many', 'some', 'such', 'each', 'both', 'any', 'all',
+  'mean', 'means', 'meant', 'made', 'make', 'before', 'after', 'first', 'last', 'begin', 'simply', 'did', 'but', 'if', 'so', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
+  'eight', 'nine', 'ten', 'isn\'t', 'aren\'t', 'wasn\'t', 'weren\'t', 'don\'t', 'doesn\'t', 'didn\'t', 'can\'t', 'won\'t']);
+const BREAK = new Set(['is', 'are', 'was', 'were', 'not', 'vs', 'and', 'or', 'in', 'on', 'for', 'with', 'to', 'from', 'by', 'at', 'as', 'why', 'how', 'what', 'when', 'that', 'this', 'do', 'does', 'did', 'really', 'than', 'uses', 'use', 'needs', 'need', 'has', 'have', 'can', 'will', 'isn\'t', 'aren\'t', 'wasn\'t', 'weren\'t', 'don\'t', 'doesn\'t', 'didn\'t', 'can\'t', 'won\'t']);
 export function titlePhrases(title = '') {
   const out = [];
-  for (const piece of String(title).toLowerCase().split(/[^\p{L}\p{N}\s'’-]+|\s[-–—]\s/u)) {
+  for (const piece of fold(title).split(/[^\p{L}\p{N}\s'-]+|\s[-–—]\s/u)) {
     let run = [];
     const flush = () => {
       while (run.length && (FILLER.has(run[0]) || /^\d+$/.test(run[0]))) run.shift();
@@ -137,7 +150,9 @@ export function titlePhrases(title = '') {
 
 /** Words that fit almost any topic, so a search completion that only adds one of these is still on topic. */
 const GENERIC = new Set(['explained', 'explanation', 'meaning', 'summary', 'history', 'documentary', 'analysis', 'guide', 'tutorial', 'review', 'beginners', 'introduction', 'intro', 'lecture', 'basics', 'definition', 'overview', 'examples', 'facts', 'origin', 'origins']);
-const wordsOf = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2);
+const PLAIN_FILLER = new Set([...FILLER].map(w => w.replace(/'/g, '')));
+// words of a text with apostrophes dropped (wasn't gives wasnt), filler included; callers filter with PLAIN_FILLER
+const wordsOf = s => fold(s).replace(/'/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2);
 /** Every word this channel already uses in its titles and tags, plus the words of the video in hand. */
 function channelVocabulary(text) {
   const vocab = new Set(wordsOf(text));
@@ -149,20 +164,23 @@ function channelVocabulary(text) {
  * are both real searches, but only words this channel uses (or a generic one like "explained") keep a completion.
  */
 export function onTopic(completion, seeds, vocab) {
-  const seedWords = new Set(seeds.flatMap(wordsOf));
-  const extra = wordsOf(completion).filter(w => !seedWords.has(w) && !FILLER.has(w));
-  return extra.every(w => GENERIC.has(w) || vocab.has(w));
+  const seedWords = new Set(seeds.flatMap(wordsOf).filter(w => !PLAIN_FILLER.has(w)));
+  const words = wordsOf(completion).filter(w => !PLAIN_FILLER.has(w));
+  if (!words.some(w => seedWords.has(w))) return false; // shares nothing but filler with what was searched
+  return words.filter(w => !seedWords.has(w)).every(w => GENERIC.has(w) || vocab.has(w));
 }
 
 export async function suggestTags({ title = '', description = '', keyword = '', country = 'US' }) {
-  const text = `${title} ${description}`.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ');
-  const freq = {};
-  for (const w of text.split(/\s+/)) if (w.length > 3 && !FILLER.has(w) && !/^\d+$/.test(w)) freq[w] = (freq[w] || 0) + 1;
-  const topWords = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+  // a file name left as the title says nothing about the video, so read its first line of description instead
+  if (isPlaceholderTitle(title)) title = String(description).split(/\n|(?<=[.!?])\s/)[0].slice(0, 100);
+  // single words: only the subject words of the title, the ones the description repeats first
+  const said = wordsOf(description);
+  const topWords = [...new Set(wordsOf(title).filter(w => w.length > 3 && !PLAIN_FILLER.has(w) && !/^\d+$/.test(w)))]
+    .map(w => [w, said.filter(x => x === w).length]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
   const phrases = titlePhrases(title).slice(0, 5);
   const vocab = channelVocabulary(`${title} ${description}`);
   // search for the whole title when it is short, otherwise for its two strongest phrases
-  const seeds = [...new Set([keyword, titleSeed(title).toLowerCase(), ...phrases.slice(0, 2)].map(s => String(s || '').trim()).filter(Boolean))].slice(0, 3);
+  const seeds = [...new Set([keyword, fold(titleSeed(title)), ...phrases.slice(0, 2)].map(s => String(s || '').trim()).filter(Boolean))].slice(0, 3);
   const sugg = (await Promise.all(seeds.map(s => suggest(s, { country }).catch(() => [])))).map(list => list.slice(0, 5));
   // one suggestion from each search in turn, so no single phrase crowds out the rest
   const mixed = []; for (let i = 0; i < 5; i++) for (const list of sugg) if (list[i] && onTopic(list[i], seeds, vocab)) mixed.push(list[i]);
@@ -206,7 +224,8 @@ export function channelHealth(channelId) {
     if (tags.length < 5) problems.push('few tags');
     if (!v.default_language) problems.push('no language');
     if (v.title.length > 70) problems.push('title too long');
-    if (v.title.length < 20) problems.push('title too short');
+    if (isPlaceholderTitle(v.title)) problems.push('file name as title');
+    else if (v.title.length < 20) problems.push('title too short');
     if (problems.length) issues.push({ id: v.id, title: v.title, published_at: v.published_at, view_count: v.view_count, problems });
   }
   const summary = {};
