@@ -175,3 +175,12 @@ test('big counts roll up at the rounding boundary: 999,950 is 1.0M, never 1000.0
   assert.equal(fmtNum(999_950_000), '1.0B');
   assert.equal(fmtNum(1_500), '1.5K');
 });
+
+test('search completions that drift off the channel\'s subject are dropped from tag suggestions', async () => {
+  const { onTopic } = await import('../src/services/packaging.js');
+  const vocab = new Set(['christian', 'mysticism', 'prayer', 'cloud', 'unknowing']);
+  assert.equal(onTopic('cloud of unknowing gorillaz', ['cloud of unknowing'], vocab), false);
+  assert.equal(onTopic('cloud of unknowing explained', ['cloud of unknowing'], vocab), true);
+  assert.equal(onTopic('cloud of unknowing prayer', ['cloud of unknowing'], vocab), true);
+  assert.equal(onTopic('cloud of unknowing', ['cloud of unknowing'], vocab), true);
+});

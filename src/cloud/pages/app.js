@@ -471,7 +471,7 @@ async function showChanges() {
       }));
       return h('li', {}, h('div', { class: 'head' },
         h('div', {}, c.summary,
-          h('div', { class: 'meta' }, `${stamp(c.at)} · ${whoDid(c.actor)}`, c.videoId ? [' · ', h('a', { href: `https://www.youtube.com/watch?v=${enc(c.videoId)}`, target: '_blank', rel: 'noopener' }, `Video ${c.videoId}`)] : null),
+          h('div', { class: 'meta' }, `${stamp(c.at)} · ${whoDid(c.actor)}`, c.videoId ? [' · ', h('a', { href: `https://www.youtube.com/watch?v=${enc(c.videoId)}`, target: '_blank', rel: 'noopener' }, c.videoTitle || `Video ${c.videoId}`)] : null),
           c.undoneAt ? h('div', { class: 'meta' }, `Put back on ${stamp(c.undoneAt)}`) : c.undo.available || /_undo$/.test(c.kind) ? null : h('div', { class: 'meta' }, `Cannot be undone here. ${c.undo.reason}`)),
         c.undoneAt ? h('span', { class: 'pill' }, 'Put back') : c.undo.available ? undo : null));
     })) : h('p', { class: 'sub' }, 'TubeDesk has not changed anything on your channel.'),

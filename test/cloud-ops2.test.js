@@ -96,7 +96,8 @@ test('every other change on YouTube is logged too, without titles or comment tex
   assert.deepEqual(changes.map(c => [c.kind, c.summary, c.videoId]), [['bulk_edit', 'Title and description changed on 2 videos', null], ['playlist', 'Playlist created', null], ['comment_reply', 'Reply posted to 1 comment', null]]);
   assert.equal(changes[1].undo.available, false); assert.match(changes[1].undo.reason, /YouTube Studio/);
   assert.match(changes[2].undo.reason, /delete it on YouTube/);
-  const all = JSON.stringify((await s.call('/api/changes')).changes);
+  // the stored summaries never hold YouTube text; the video's current title is looked up when the list is shown, not stored
+  const all = JSON.stringify((await s.call('/api/changes')).changes.map(c => [c.kind, c.summary, c.undo]));
   assert.ok(!/private reply|hidden playlist|updated\)|example\.com/.test(all), 'summaries hold no titles, descriptions or comment text');
   await s.call(`/api/bulk/${two.batchId}/undo`, { method: 'POST', body: {} });
 });

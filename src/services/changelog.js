@@ -120,5 +120,6 @@ export function listChanges({ limit = 100, channelId = null } = {}) {
   const rows = channelId
     ? db.prepare('SELECT * FROM change_log WHERE channel_id = ? OR channel_id IS NULL ORDER BY at DESC, id DESC LIMIT ?').all(String(channelId), n)
     : db.prepare('SELECT * FROM change_log ORDER BY at DESC, id DESC LIMIT ?').all(n);
-  return rows.map(r => ({ id: r.id, at: r.at, actor: r.actor, kind: r.kind, videoId: r.video_id, channelId: r.channel_id, summary: r.summary, undoRef: r.undo_ref, undoneAt: r.undone_at, undo: undoOf(r) }));
+  const titleOf = db.prepare('SELECT title FROM videos WHERE id = ?');
+  return rows.map(r => ({ id: r.id, at: r.at, actor: r.actor, kind: r.kind, videoId: r.video_id, videoTitle: r.video_id ? titleOf.get(r.video_id)?.title || null : null, channelId: r.channel_id, summary: r.summary, undoRef: r.undo_ref, undoneAt: r.undone_at, undo: undoOf(r) }));
 }
