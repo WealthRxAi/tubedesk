@@ -135,17 +135,37 @@ export function titlePhrases(title = '') {
   return out.sort((x, y) => y.split(' ').length - x.split(' ').length);
 }
 
+/** Words that fit almost any topic, so a search completion that only adds one of these is still on topic. */
+const GENERIC = new Set(['explained', 'explanation', 'meaning', 'summary', 'history', 'documentary', 'analysis', 'guide', 'tutorial', 'review', 'beginners', 'introduction', 'intro', 'lecture', 'basics', 'definition', 'overview', 'examples', 'facts', 'origin', 'origins']);
+const wordsOf = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2);
+/** Every word this channel already uses in its titles and tags, plus the words of the video in hand. */
+function channelVocabulary(text) {
+  const vocab = new Set(wordsOf(text));
+  try { for (const r of db.prepare('SELECT title, tags_json FROM videos LIMIT 2000').all()) { for (const w of wordsOf(r.title)) vocab.add(w); for (const tag of JSON.parse(r.tags_json || '[]')) for (const w of wordsOf(tag)) vocab.add(w); } } catch { /* no videos yet */ }
+  return vocab;
+}
+/**
+ * Does a search completion belong with this video? "cloud of unknowing audiobook" and "cloud of unknowing gorillaz"
+ * are both real searches, but only words this channel uses (or a generic one like "explained") keep a completion.
+ */
+export function onTopic(completion, seeds, vocab) {
+  const seedWords = new Set(seeds.flatMap(wordsOf));
+  const extra = wordsOf(completion).filter(w => !seedWords.has(w) && !FILLER.has(w));
+  return extra.every(w => GENERIC.has(w) || vocab.has(w));
+}
+
 export async function suggestTags({ title = '', description = '', keyword = '', country = 'US' }) {
   const text = `${title} ${description}`.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ');
   const freq = {};
   for (const w of text.split(/\s+/)) if (w.length > 3 && !FILLER.has(w) && !/^\d+$/.test(w)) freq[w] = (freq[w] || 0) + 1;
   const topWords = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
   const phrases = titlePhrases(title).slice(0, 5);
+  const vocab = channelVocabulary(`${title} ${description}`);
   // search for the whole title when it is short, otherwise for its two strongest phrases
   const seeds = [...new Set([keyword, titleSeed(title).toLowerCase(), ...phrases.slice(0, 2)].map(s => String(s || '').trim()).filter(Boolean))].slice(0, 3);
   const sugg = (await Promise.all(seeds.map(s => suggest(s, { country }).catch(() => [])))).map(list => list.slice(0, 5));
   // one suggestion from each search in turn, so no single phrase crowds out the rest
-  const mixed = []; for (let i = 0; i < 5; i++) for (const list of sugg) if (list[i]) mixed.push(list[i]);
+  const mixed = []; for (let i = 0; i < 5; i++) for (const list of sugg) if (list[i] && onTopic(list[i], seeds, vocab)) mixed.push(list[i]);
   const candidates = [...new Set([...seeds, ...phrases, ...mixed, ...topWords])];
   const { kept, excluded } = filterTagCandidates(candidates, { channelNames: knownChannelNames() });
   let total = 0; const tags = [];
@@ -181,7 +201,8 @@ export function channelHealth(channelId) {
     const d = v.description || '';
     const problems = [];
     if (!v.is_short && !(d.match(/^(\d{1,2}:)?\d{1,2}:\d{2}\s/gm) || []).length) problems.push('no chapters');
-    if (d.split(/\s+/).filter(Boolean).length < 100) problems.push('thin description');
+    // a Short needs a sentence or two; a long video needs a real description
+    if (d.split(/\s+/).filter(Boolean).length < (v.is_short ? 20 : 100)) problems.push('thin description');
     if (tags.length < 5) problems.push('few tags');
     if (!v.default_language) problems.push('no language');
     if (v.title.length > 70) problems.push('title too long');

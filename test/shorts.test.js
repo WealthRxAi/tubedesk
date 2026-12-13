@@ -125,14 +125,17 @@ test('best publish times: learned from history, spaced, daytime, avoid taken slo
   for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= 20 * 3600e3, 'spaced ≥ 20 h');
   assert.ok(s.next.every(x => { const h = Number(new Date(x.at).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false })); return h >= 6; }), 'never midnight–6 am local');
   assert.ok(s.grid.blocks.length && s.grid.weekdays.length);
+  // "best" takes the single strongest slot, which is not always the earliest of the top three listed above.
+  const top = (await ok(`/slots/${OWNER}?format=long&count=1`)).next[0];
+  assert.ok(s.next.some(x => x.at === top.at), 'the strongest slot is one of the listed ones');
   const job = await ok('/publish/youtube?wait=1', { method: 'POST', body: { file: SRC, title: 'Scheduled for the best slot', publishAt: 'best', format: 'long', channelId: OWNER } });
   assert.equal(job.status, 'done', job.error);
-  assert.equal(job.slot.at, s.next[0].at, 'used the next best slot');
-  assert.equal(job.params.privacy, 'private'); assert.equal(job.params.publishAt, s.next[0].at);
+  assert.equal(job.slot.at, top.at, 'used the best slot');
+  assert.equal(job.params.privacy, 'private'); assert.equal(job.params.publishAt, top.at);
   const ins = calls.filter(c => c.path.endsWith('/upload/youtube/v3/videos') || (c.method === 'POST' && /\/upload\/.*videos/.test(c.path) && c.body)).at(-1);
-  assert.equal(ins.body.status.publishAt, s.next[0].at, 'YouTube told to publish at the slot');
+  assert.equal(ins.body.status.publishAt, top.at, 'YouTube told to publish at the slot');
   const s2 = await ok(`/slots/${OWNER}?format=long&count=1`);
-  assert.notEqual(s2.next[0].at, s.next[0].at, 'a scheduled upload holds its slot');
+  assert.notEqual(s2.next[0].at, top.at, 'a scheduled upload holds its slot');
 });
 
 test('schedule clips into the best Shorts slots, then publish now to YouTube + Instagram', { skip: !FFMPEG }, async () => {
