@@ -184,3 +184,15 @@ test('search completions that drift off the channel\'s subject are dropped from 
   assert.equal(onTopic('cloud of unknowing prayer', ['cloud of unknowing'], vocab), true);
   assert.equal(onTopic('cloud of unknowing', ['cloud of unknowing'], vocab), true);
 });
+
+test('tag suggestions read accents, links, filler and file-name titles properly', async () => {
+  const { fold, isPlaceholderTitle, titlePhrases, filterTagCandidates, onTopic } = await import('../src/services/packaging.js');
+  assert.equal(fold('Nirvāṇa and Ājñā https://youtu.be/abc Jhānas'), 'nirvana and ajna   jhanas');
+  assert.deepEqual(filterTagCandidates(['Nirvāṇa', 'Yoga Sūtra', 'Teresa’s Seven Mansions']).kept, ['nirvana', 'yoga sutra', 'teresas seven mansions']);
+  assert.deepEqual(titlePhrases('Nirvāṇa and Ultimate Self Are Not the Same'), ['ultimate self', 'nirvana']);
+  assert.deepEqual(titlePhrases('Kundalini Wasn’t Just “Energy”'), ['kundalini', 'energy']);
+  assert.deepEqual(titlePhrases('Four Jhānas, Then Four More?'), ['jhanas']);
+  for (const t of ['TUM Short 31 FINAL', 'IMG_2041', 'episode 4 export v3.mp4', 'intro draft 2']) assert.equal(isPlaceholderTitle(t), true, t);
+  for (const t of ['The Final 3 Minutes of Apollo 13', 'Ajna Is Not the Pineal Gland', 'My Final Draft']) assert.equal(isPlaceholderTitle(t), false, t);
+  assert.equal(onTopic('just mean it', ['just mean ego', 'nafs'], new Set(['nafs', 'ego'])), false, 'shares only filler with the search');
+});

@@ -103,6 +103,7 @@ async function showNext() {
 const EDITS = {
   'title too long': { field: 'title', label: 'New title', hint: 'Keep it to 70 characters or fewer so phones show all of it.', max: 100 },
   'title too short': { field: 'title', label: 'New title', hint: 'Say what the video is about in 20 characters or more.', max: 100 },
+  'file name as title': { field: 'title', label: 'New title', hint: 'This is a file name, not a title. Say what the video is about.', max: 100 },
   'few tags': { field: 'tags', label: 'Tags, separated by commas', hint: 'Use at least five that match what people search for.' },
   'thin description': { field: 'description', label: 'Description', hint: 'A short paragraph is enough. Put the key phrases in the first two lines.' },
   'no chapters': { field: 'description', label: 'Description', hint: 'Add lines like "0:00 Intro" and "1:30 The first step" to make chapters.' },

@@ -11,6 +11,7 @@ const DAY = 86400000;
 const STEPS = {
   'title too long': ['Titles get cut off on phones', 'Shorten these titles to 70 characters or fewer.'],
   'title too short': ['Titles are too short to say what the video is', 'Lengthen these titles so the topic is clear.'],
+  'file name as title': ['Videos still carry a working file name as their title', 'Give these videos a real title that says what they are about.'],
   'few tags': ['Videos have fewer than five tags', 'Add tags that match what people search for.'],
   'thin description': ['Descriptions are too thin', 'Write at least a short paragraph with the key phrases in the first two lines.'],
   'no chapters': ['Long videos have no chapters', 'Add timestamped chapters to the description.'],
