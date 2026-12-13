@@ -6,7 +6,7 @@ import express, { Router } from 'express';
 import { getSetting } from '../db.js';
 import { fetchRetry } from '../lib/http.js';
 import * as control from './control.js';
-import { PLANS, GRACE_DAYS, limitsOf, effectivePlan, launchFree, LAUNCH_NOTE } from './plans.js';
+import { PLANS, GRACE_DAYS, limitsOf, effectivePlan, launchFree, launchNote, foundingMember, paidFrom, FOUNDING } from './plans.js';
 import { track } from './events.js';
 
 const env = n => (process.env[n] || '').trim();
@@ -47,6 +47,8 @@ async function stripe(path, body, { idempotencyKey } = {}) {
   return json;
 }
 
+/** The Stripe coupon for a founding member's Creator plan, or '' when it does not apply. */
+export const foundingDiscount = (account, plan) => (plan === 'creator' && foundingMember(account) ? env('TUBEDESK_STRIPE_FOUNDING_COUPON') : '');
 /** A Stripe Checkout page for this account to start a plan. */
 export async function createCheckout(account, { plan, interval = 'month', quantity = 1 }) {
   if (!PLANS[plan] || plan === 'free') throw Object.assign(new Error('Choose the Creator, Agency or Managed plan.'), { status: 400 });
@@ -59,7 +61,8 @@ export async function createCheckout(account, { plan, interval = 'month', quanti
     line_items: { 0: { price, quantity: qty } },
     ...(account.stripe_customer_id ? { customer: account.stripe_customer_id } : { customer_email: account.email || undefined }),
     subscription_data: { metadata: { account_id: account.id } }, metadata: { account_id: account.id },
-    allow_promotion_codes: true,
+    // Founding members get the founding price on Creator automatically; Stripe allows a discount or a promotion-code box, not both.
+    ...(foundingDiscount(account, plan) ? { discounts: { 0: { coupon: foundingDiscount(account, plan) } } } : { allow_promotion_codes: true }),
     success_url: `${publicUrl()}/?billing=success`, cancel_url: `${publicUrl()}/?billing=cancelled`,
   }, { idempotencyKey: `co_${account.id}_${plan}_${interval}_${qty}_${Math.floor(Date.now() / 60_000)}` });
   if (!session.url) throw Object.assign(new Error('The payment page could not be created.'), { status: 502 });
@@ -170,6 +173,8 @@ export function billingSummary(account, usage = {}) {
     endsAtPeriodEnd: !!account.cancel_at_period_end, graceUntil: account.grace_until ? new Date(account.grace_until).toISOString() : null,
     limits: { channels: l.channels, seats: l.seats, competitors: l.competitors, dailyYouTubeUnits: l.quota }, usage,
     canManage: !!account.stripe_customer_id, available: billingReady() && !launchFree() ? offers() : [],
-    launchFree: launchFree(), ...(launchFree() ? { launchNote: LAUNCH_NOTE, includes: { shortsPerMonth: l.shortsPerMonth, uploadGb: Math.round(l.uploadMb / 1024), aiPerMonth: l.aiPerMonth } } : {}),
+    launchFree: launchFree(), ...(launchFree() ? { launchNote: launchNote(), includes: { shortsPerMonth: l.shortsPerMonth, uploadGb: Math.round(l.uploadMb / 1024), aiPerMonth: l.aiPerMonth } } : {}),
+    paidFrom: paidFrom() !== null ? new Date(paidFrom()).toISOString() : null,
+    founding: foundingMember(account) ? { creatorMonth: FOUNDING.creatorMonth, creatorYear: FOUNDING.creatorYear, automatic: !!env('TUBEDESK_STRIPE_FOUNDING_COUPON') } : null,
   };
 }

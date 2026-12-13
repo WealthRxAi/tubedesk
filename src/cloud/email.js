@@ -9,6 +9,7 @@ import { getSetting, runAs } from '../db.js';
 import { sign, verify } from '../lib/secretbox.js';
 import * as control from './control.js';
 import { hasEvent } from './events.js';
+import { paidFrom, FOUNDING } from './plans.js';
 
 const cdb = control.control;
 cdb.exec(`
@@ -135,6 +136,46 @@ export function sendTeamInvite(owner, toEmail) {
 }
 
 const DAY = 86400_000;
+const longDate = t => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
+/**
+ * A service notice about the account's own plan (the 30 days' notice before paid plans open, and a reminder 3 days
+ * before). Sent even to people who unsubscribed from product emails, because it changes what their account includes;
+ * it carries the postal address but no unsubscribe link. Sent once per kind.
+ */
+async function sendServiceEmail(account, kind, { subject, lines, button }, { now = Date.now() } = {}) {
+  if (!validEmail(account?.email)) return { skipped: 'no valid address' };
+  if (!emailReady()) { stats.skipped++; return { skipped: 'no email key' }; }
+  if (!claim(account.id, kind, { now })) return { skipped: 'already sent' };
+  const body = compose({ greeting: hello(account), lines, button, footer: ['You get this because it changes what your TubeDesk account includes.', POSTAL_ADDRESS] });
+  return sendEmail({ to: account.email, subject, text: body.text, html: body.html, kind });
+}
+/** The paid-plans notice for one account, if one is due now. Accounts made before the paid date are founding members. */
+export async function paidNoticeFor(account, { now = Date.now() } = {}) {
+  const p = paidFrom();
+  if (p === null || now >= p || !(Date.parse(account.created_at) < p)) return null;
+  const day = longDate(p), plan = `${publicUrl()}/#/plan`;
+  const what = [
+    `On ${day} paid plans open. Your channel report, research, the free channel check and the open-source Mac version stay free.`,
+    'Applying fixes on YouTube, replying to comments, rank tracking, Shorts, thumbnails and more than one channel move to the Creator plan: $9 a month or $79 a year.',
+    `Because you joined during the launch, you keep Creator at ${FOUNDING.creatorMonth} a month (${FOUNDING.creatorYear} a year) for as long as you stay subscribed. The discount is applied for you at checkout, with no code to remember.`,
+    `If you do nothing, your account moves to the Free plan on ${day}. Nothing is deleted, and you can download your data from the Account screen at any time.`,
+  ];
+  if (!sentRow(account.id, 'paid_notice')) {
+    return { kind: 'paid_notice', ...(await sendServiceEmail(account, 'paid_notice', {
+      subject: `TubeDesk paid plans open on ${day}: your founding price`,
+      lines: [p - now >= 25 * DAY ? 'Thank you for being one of TubeDesk\'s first creators. As promised, here is your 30 days\' notice.' : 'Thank you for joining TubeDesk during its launch. Here is what changes soon.', ...what],
+      button: { label: 'See the plans', url: plan },
+    }, { now })) };
+  }
+  if (now >= p - 3 * DAY && !sentRow(account.id, 'paid_reminder')) {
+    return { kind: 'paid_reminder', ...(await sendServiceEmail(account, 'paid_reminder', {
+      subject: `3 days left: keep TubeDesk Creator at ${FOUNDING.creatorMonth} a month`,
+      lines: [`A reminder: paid plans open on ${day}.`, ...what.slice(1)],
+      button: { label: 'Keep my founding price', url: plan },
+    }, { now })) };
+  }
+  return null;
+}
 /** The weekly summary's words: from services/weekly.js when that file exists, otherwise a short general note. */
 async function weeklyContent(account, channelId) {
   const generic = { subject: 'Your week on TubeDesk', lines: ['Your channel report has been refreshed with this week\'s numbers.', 'Open TubeDesk to see how the week went, the next fix worth making and fresh video ideas.'] };
@@ -166,7 +207,10 @@ async function weeklyContent(account, channelId) {
  *   day 7 and every 7 days after: the weekly summary (only for an account with a channel)
  */
 export async function lifecycleFor(account, { now = Date.now() } = {}) {
-  if (!emailReady() || !validEmail(account.email) || optedOut(account.id)) return null;
+  if (!emailReady() || !validEmail(account.email)) return null;
+  const notice = await paidNoticeFor(account, { now });
+  if (notice) return notice;
+  if (optedOut(account.id)) return null;
   const age = now - Date.parse(account.created_at);
   if (!(age >= DAY)) return null;
   const base = publicUrl();

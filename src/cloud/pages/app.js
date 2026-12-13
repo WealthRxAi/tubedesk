@@ -523,6 +523,13 @@ async function showPlan() {
         [`Up to ${b.limits.channels} channels`, `Track up to ${b.limits.competitors} competitors`, 'Apply fixes to your videos on YouTube, with undo', 'Reply to comments', 'Track search rankings',
           inc.shortsPerMonth ? `Cut Shorts from ${inc.shortsPerMonth} videos a month${inc.uploadGb ? `, from files up to ${inc.uploadGb} GB` : ''}` : null, 'Make thumbnails from your own video', 'Use TubeDesk inside ChatGPT or Claude'].filter(Boolean).map(x => h('li', {}, x)))),
       notice(b.launchNote || 'When paid plans open, everyone who joined free gets 30 days\' notice and a founding-member discount.'),
+      b.paidFrom ? h('div', { class: 'plans' }, ['creator', 'agency', 'managed'].map(p => {
+        const c = PLAN_COPY[p], f = p === 'creator' && b.founding;
+        return h('div', { class: 'card' }, h('h3', {}, p[0].toUpperCase() + p.slice(1)),
+          h('div', { class: 'price' }, f ? b.founding.creatorMonth : c.price),
+          h('p', {}, f ? `a month, or ${b.founding.creatorYear} a year: your founding price, kept for as long as you stay subscribed (others pay ${c.price})` : c.per),
+          h('ul', {}, c.points.map(x => h('li', {}, x))));
+      })) : null,
       h('h2', {}, 'What you have used'), usage, quotaNote,
     ));
     return;
