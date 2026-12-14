@@ -1,6 +1,7 @@
 // The dashboard on the home screen: the creator's own numbers first, then what to do about them.
 // Every figure is the account's own data from YouTube; nothing here is estimated unless it says so.
 import { h, fill, num, when, api, state, enc, notice, problem, loading, store } from './ui.js';
+import { readChannel } from './brief.js';
 import { s, short, dayLabel, lineChart, barChart, dateTicks, card, emptyCard, errorCard, SOURCES, median } from './screens/charts.js';
 
 const PERIODS = [[7, '7 days'], [28, '28 days'], [90, '90 days']];
@@ -161,10 +162,25 @@ function todo(home) {
 }
 
 /** Draw the dashboard into `mount`. Each block loads by itself, so one slow or failed request never blanks the page. */
+/** The channel read at the top of the home screen: what is happening, in sentences, and the one thing to do first. */
+function briefPanel(got, days) {
+  const r = readChannel({ ...got, days });
+  if (!r.headline && !r.lines.length && !r.first) return loading('Reading your channel…');
+  return h('section', { class: 'read', 'aria-labelledby': 'read-h' },
+    h('div', { class: 'read-text' },
+      h('p', { class: 'kind', id: 'read-h' }, 'What is happening on your channel'),
+      r.headline ? h('p', { class: 'headline' }, r.headline) : null,
+      r.lines.length ? h('dl', { class: 'read-lines' }, r.lines.flatMap(l => [h('dt', { class: l.tone }, l.topic), h('dd', {}, l.text, l.href && l.href.startsWith('#/') ? ' ' : null, l.href && l.href.startsWith('#/') ? h('a', { class: 'link', href: l.href }, 'See ideas') : null)])) : null),
+    r.first ? h('div', { class: 'read-first' },
+      h('p', { class: 'kind' }, 'Do this first'), h('h3', {}, r.first.title), h('p', {}, r.first.why),
+      h('a', { class: 'button', href: r.first.href }, r.first.label)) : null);
+}
+
 export function drawDashboard(home, mount) {
   const id = state.channelId || home.channel?.id;
   let days = Number(store.get('td_days')) || 28; if (!PERIODS.some(([d]) => d === days)) days = 28;
-  const slot = { kpi: h('div', { class: 'kpis' }, loading('Reading your numbers…')), trend: h('div', {}), videos: h('div', {}, loading()), traffic: h('div', {}), slots: h('div', {}) };
+  const got = {}; // what has loaded so far; the channel read fills in as each piece arrives
+  const slot = { read: h('div', { class: 'read-slot' }, loading('Reading your channel…')), kpi: h('div', { class: 'kpis' }, loading('Reading your numbers…')), trend: h('div', {}), videos: h('div', {}, loading()), traffic: h('div', {}), slots: h('div', {}) };
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Period' }, PERIODS.map(([d, label]) => {
     const b = h('button', { type: 'button', 'aria-pressed': String(d === days) }, label);
     b.addEventListener('click', () => { days = d; store.set('td_days', String(d)); for (const x of seg.children) x.setAttribute('aria-pressed', String(x === b)); period(); });
@@ -172,29 +188,35 @@ export function drawDashboard(home, mount) {
   }));
   const asOf = h('span', { class: 'count' });
   fill(mount,
-    h('div', { class: 'dash-head' }, h('h2', {}, 'Dashboard'), seg, asOf),
+    h('div', { class: 'dash-head' }, h('h2', {}, 'Your channel'), seg, asOf),
+    slot.read,
+    h('h2', { class: 'evidence' }, 'The numbers behind it'),
     slot.kpi,
     h('div', { class: 'cols two-one' }, slot.trend, scorePanel(home)),
     slot.videos,
     h('div', { class: 'cols' }, slot.traffic, slot.slots),
     h('div', { class: 'cols' }, todo(home)));
   const here = () => mount.contains(slot.kpi);
+  const read = () => { if (here()) fill(slot.read, briefPanel(got, days)); };
   const redraw = () => { for (const f of mount.querySelectorAll('figure.chart')) f.redraw?.(); };
   if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => (here() ? redraw() : ro.disconnect())); ro.observe(mount); }
 
   let turn = 0;
   function period() {
     const mine = ++turn, ok = () => here() && mine === turn;
+    got.overview = null; got.traffic = null;
     const T = `Views each day over the last ${days} days`;
     if (!home.channel?.analyticsConnected) {
       fill(slot.kpi, publicKpis(home));
       fill(slot.trend, emptyCard(T, 'Daily numbers need YouTube Analytics access, which this channel has not granted. Sign in again and tick the analytics box to see them.'));
       fill(slot.traffic, emptyCard('Where your views come from', 'This also needs YouTube Analytics access.'));
+      read();
       return;
     }
     api(`/api/analytics/${enc(id)}/overview?days=${days}`).then(o => {
       if (!ok()) return;
       fill(slot.kpi, kpis(o, days, home));
+      got.overview = o; read();
       asOf.textContent = o.period?.endDate ? `Up to ${dayLabel(o.period.endDate)}. YouTube runs about three days behind.` : '';
       const daily = (o.daily || []).filter(d => d.day);
       if (!daily.length) return fill(slot.trend, emptyCard(T, 'YouTube has no daily numbers for this channel yet. New channels take a few days to show up.'));
@@ -208,6 +230,7 @@ export function drawDashboard(home, mount) {
     const TT = `Where your views came from in the last ${days} days`;
     api(`/api/analytics/${enc(id)}/traffic?days=${days}`).then(t => {
       if (!ok()) return;
+      got.traffic = t; read();
       const merged = new Map();
       for (const x of t.types || []) { const name = SOURCES[x.insightTrafficSourceType] || 'Other'; merged.set(name, (merged.get(name) || 0) + x.views); }
       const all = [...merged.values()].reduce((a, b) => a + b, 0);
@@ -227,6 +250,7 @@ export function drawDashboard(home, mount) {
     if (!here()) return;
     const issues = new Map((health.issues || []).map(i => [i.id, i.problems || []]));
     const list = (v.videos || []).filter(x => !x.is_live && x.published_at);
+    got.videos = list; got.health = health; read();
     fill(slot.videos, list.length ? videoTable(list, issues) : notice('No public videos yet.'));
   }).catch(e => { if (here()) fill(slot.videos, problem(e)); });
   api(`/api/channels/${enc(id)}/publish-slots`).then(p => { if (here()) fill(slot.slots, slotGrid(p)); }).catch(e => { if (here()) fill(slot.slots, problem(e)); });
