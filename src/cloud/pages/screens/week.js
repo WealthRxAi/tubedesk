@@ -1,5 +1,6 @@
 // #/week: what TubeDesk changed this week, how subscribers and views moved, and one suggested next step.
 import { h, fill, num, when, api, state, view, enc, loading, setTitle } from '../ui.js';
+import { readWeek } from '../brief.js';
 
 const stat = (label, value, note) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), note ? h('div', { class: 'meta' }, note) : null);
 const signed = n => (n > 0 ? '+' : '') + num(n);
@@ -11,6 +12,7 @@ export default async function () {
   const g = w.growth, step = w.nextStep;
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'This week'),
+    h('p', { class: 'headline week' }, readWeek(w)),
     h('p', { class: 'sub' }, `${w.channel.title}, ${when(w.week.from)} to ${when(w.week.to)}.`),
     h('div', { class: 'stats' },
       g.available ? stat('Subscribers', signed(g.subscribers), `now ${num(g.subscribersNow)}`) : stat('Subscribers', num(g.subscribersNow), 'change shows after two days'),

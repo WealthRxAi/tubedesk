@@ -266,3 +266,10 @@ test('the home read uses the server ranking of the best video when it is given o
   assert.equal(readChannel({ now, videos, best: null }).lines.find(l => l.topic === 'What worked'), undefined, 'the server named none, so none is claimed');
   assert.match(readChannel({ now, videos }).lines.find(l => l.topic === 'What worked').text, /"Video 0"/, 'no server ranking: ranked against the channel median');
 });
+
+test('the week is read in a sentence', async () => {
+  const { readWeek } = await import('../src/cloud/pages/brief.js');
+  assert.equal(readWeek({ growth: { available: true, subscribers: 12, views: 3400, days: 7 }, uploadsThisWeek: 1, changes: [{}, {}] }), 'You gained 12 subscribers and added 3,400 views over the last 7 days. You uploaded 1 video and TubeDesk made 2 changes for you.');
+  assert.equal(readWeek({ growth: { available: true, subscribers: 0, views: 0, days: 7 }, uploadsThisWeek: 0, changes: [] }), 'Subscribers and views did not move over the last 7 days. You did not upload. A week with no upload rarely grows a channel this size.');
+  assert.equal(readWeek({ growth: { available: false }, uploadsThisWeek: 0, changes: [] }), 'You did not upload this week. Subscriber and view changes show here once TubeDesk has two days of readings.');
+});
