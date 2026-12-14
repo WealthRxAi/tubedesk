@@ -28,7 +28,7 @@ const SOURCE_READ = {
  *   videos:   list from /api/channels/:id/videos   health: /api/channels/:id/health
  * Returns { headline, lines: [{ topic, text, tone, href }], first: { title, why, label, href } | null }.
  */
-export function readChannel({ overview = null, traffic = null, videos = null, health = null, days = 28, now = Date.now() } = {}) {
+export function readChannel({ overview = null, traffic = null, videos = null, health = null, results = null, days = 28, now = Date.now() } = {}) {
   const lines = [];
   let headline = null;
 
@@ -83,13 +83,17 @@ export function readChannel({ overview = null, traffic = null, videos = null, he
       if (same.length < 4 || usual < 5) continue;
       for (const v of same) { const x = (v.view_count || 0) / usual; if (x >= 3 && (!hit || x > hit.x)) hit = { v, x, kind }; }
     }
-    if (hit) lines.push({ topic: 'What worked', tone: 'good', href: '#/next', text: `"${clip(hit.v.title)}" has ${n(hit.v.view_count)} views, ${hit.x >= 10 ? Math.round(hit.x) : hit.x.toFixed(1)} times your usual ${hit.kind ? 'Short' : 'video'}. Your next upload should stay on that subject.` });
+    if (hit) lines.push({ topic: 'What worked', tone: 'good', href: '#/next', link: 'See ideas', text: `"${clip(hit.v.title)}" has ${n(hit.v.view_count)} views, ${hit.x >= 10 ? Math.round(hit.x) : hit.x.toFixed(1)} times your usual ${hit.kind ? 'Short' : 'video'}. Your next upload should stay on that subject.` });
   }
 
   // 5. Rhythm: when the last upload was.
   const last = list.map(v => Date.parse(v.published_at)).filter(Number.isFinite).sort((a, b) => b - a)[0];
   const gap = last ? Math.floor((now - last) / DAY) : null;
   if (gap !== null && gap >= 14) lines.push({ topic: 'Rhythm', tone: 'bad', text: `Your last upload was ${gap} days ago. Channels this size grow in steps with each upload, so a gap this long stalls growth.` });
+
+  // 6. The last fix made through TubeDesk, and whether it worked.
+  const fix = (results || [])[0];
+  if (fix) lines.push({ topic: 'Your last fix', tone: fix.state === 'worked' ? 'good' : fix.state === 'worse' ? 'bad' : 'plain', href: '#/changes', link: 'See every fix', text: `${fix.what[0].toUpperCase()}${fix.what.slice(1)}. ${fix.text}` });
 
   // The one thing to do first: the highest-value open problem, in this order.
   const sum = health?.summary || {}, issues = health?.issues || [];

@@ -222,3 +222,29 @@ test('the channel read turns numbers into plain sentences and one first step', a
   assert.equal(quiet.first.title, 'Publish your next video');
   assert.match(quiet.lines.find(l => l.topic === 'Rhythm').text, /30 days ago/);
 });
+
+test('did the fix work: verdicts are held back until the numbers can carry them', async () => {
+  const { judge, describeFields, fixDays, fixResults } = await import('../src/services/results.js');
+  const { db } = await import('../src/db.js');
+  assert.equal(describeFields({ tags: 26, title: 9 }), 'tags on 26 videos and new titles on 9');
+  assert.equal(judge({ before: 4, after: 9, restBefore: 500, restAfter: 500, days: 7 }).state, 'too-small');
+  const up = judge({ before: 100, after: 180, restBefore: 1000, restAfter: 1050, days: 7 });
+  assert.equal(up.state, 'worked'); assert.match(up.text, /^It worked\. The changed videos rose 80%, from 100 views to 180 in the 7 days after\. The rest of the channel rose 5% over the same days\.$/);
+  assert.equal(judge({ before: 100, after: 180, restBefore: 1000, restAfter: 1800, days: 7 }).state, 'no-change', 'the whole channel rose the same');
+  assert.equal(judge({ before: 200, after: 120, restBefore: 1000, restAfter: 1000, days: 14 }).state, 'worse');
+  const CH = 'UCresults0000000000000001';
+  const ins = db.prepare("INSERT INTO bulk_batches (channel_id, ops_json, changes_json, status, results_json, undo_of, applied_at) VALUES (?, '[]', ?, 'applied', ?, ?, ?)");
+  const batch = (ids, fields, at, undoOf = null) => ins.run(CH, JSON.stringify(ids.map(videoId => ({ videoId, fields }))), JSON.stringify(ids.map(videoId => ({ videoId, applied: fields }))), undoOf, at).lastInsertRowid;
+  batch(['a', 'b'], ['title', 'tags'], '2026-11-20 10:00:00'); batch(['c'], ['tags'], '2026-11-20 11:00:00');
+  const gone = batch(['z'], ['description'], '2026-11-25 09:00:00'); batch(['z'], ['description'], '2026-11-25 09:05:00', gone); // undone: not counted
+  batch(['d'], ['title'], '2026-12-10 09:00:00');
+  const days = fixDays(CH);
+  assert.deepEqual(days.map(d => [d.day, d.videoIds.length, d.fields]), [['2026-12-10', 1, { title: 1 }], ['2026-11-20', 3, { title: 2, tags: 3 }]]);
+  const asked = [];
+  const query = async (_c, p) => { asked.push(p); const rows = []; for (let t = Date.parse(p.startDate); t <= Date.parse(p.endDate); t += 86400000) { const day = new Date(t).toISOString().slice(0, 10); rows.push({ day, views: p.filters ? (day > '2026-11-20' ? 20 : 10) : 110 }); } return { rows }; };
+  const res = await fixResults(CH, { now: Date.parse('2026-12-14T12:00:00Z'), query });
+  assert.equal(res[0].state, 'waiting'); assert.match(res[0].text, /December 20/);
+  assert.equal(res[1].state, 'worked'); assert.equal(res[1].days, 14); assert.equal(res[1].before, 140); assert.equal(res[1].after, 280);
+  assert.equal(asked[0].filters, 'video==a,b,c');
+  db.prepare('DELETE FROM bulk_batches WHERE channel_id = ?').run(CH);
+});

@@ -462,9 +462,19 @@ async function showChanges() {
   fill(view, loading());
   const { changes } = await api(`/api/changes?channelId=${enc(state.channelId)}&limit=200`);
   const out = h('div', {});
+  const worked = h('div', {});
+  if (state.channelId) api(`/api/analytics/${enc(state.channelId)}/fix-results`).then(({ results }) => {
+    if (!results.length || !view.contains(worked)) return;
+    const tone = { worked: 'good', worse: 'bad' };
+    fill(worked, h('h3', {}, 'Did it work?'),
+      h('p', { class: 'sub' }, 'For each day you made fixes: the changed videos in the days after, against the same days before and against the rest of your channel.'),
+      h('ul', { class: 'rows results' }, results.map(r => h('li', {},
+        h('div', { class: 'meta' }, `${when(r.day)} · ${r.what}`),
+        h('div', { class: tone[r.state] || '' }, r.text)))));
+  }).catch(() => { /* the list below still shows */ });
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Recent changes'),
-    h('p', { class: 'sub' }, 'Every change TubeDesk made on YouTube for you, newest first: who made it, what changed and when. Undo puts back what was there before.'), out,
+    h('p', { class: 'sub' }, 'Every change TubeDesk made on YouTube for you, newest first: who made it, what changed and when. Undo puts back what was there before.'), out, worked,
     changes.length ? h('ul', { class: 'rows changes' }, changes.map(c => {
       const undo = h('button', { class: 'button small quiet', type: 'button' }, 'Undo');
       undo.addEventListener('click', busy(undo, async () => {

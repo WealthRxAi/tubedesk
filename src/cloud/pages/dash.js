@@ -170,7 +170,7 @@ function briefPanel(got, days) {
     h('div', { class: 'read-text' },
       h('p', { class: 'kind', id: 'read-h' }, 'What is happening on your channel'),
       r.headline ? h('p', { class: 'headline' }, r.headline) : null,
-      r.lines.length ? h('dl', { class: 'read-lines' }, r.lines.flatMap(l => [h('dt', { class: l.tone }, l.topic), h('dd', {}, l.text, l.href && l.href.startsWith('#/') ? ' ' : null, l.href && l.href.startsWith('#/') ? h('a', { class: 'link', href: l.href }, 'See ideas') : null)])) : null),
+      r.lines.length ? h('dl', { class: 'read-lines' }, r.lines.flatMap(l => [h('dt', { class: l.tone }, l.topic), h('dd', {}, l.text, l.href && l.href.startsWith('#/') ? ' ' : null, l.href && l.href.startsWith('#/') ? h('a', { class: 'link', href: l.href }, l.link || 'Open') : null)])) : null),
     r.first ? h('div', { class: 'read-first' },
       h('p', { class: 'kind' }, 'Do this first'), h('h3', {}, r.first.title), h('p', {}, r.first.why),
       h('a', { class: 'button', href: r.first.href }, r.first.label)) : null);
@@ -253,5 +253,6 @@ export function drawDashboard(home, mount) {
     got.videos = list; got.health = health; read();
     fill(slot.videos, list.length ? videoTable(list, issues) : notice('No public videos yet.'));
   }).catch(e => { if (here()) fill(slot.videos, problem(e)); });
+  if (home.channel?.analyticsConnected) api(`/api/analytics/${enc(id)}/fix-results`).then(r => { got.results = r.results; read(); }).catch(() => { /* the read stands without it */ });
   api(`/api/channels/${enc(id)}/publish-slots`).then(p => { if (here()) fill(slot.slots, slotGrid(p)); }).catch(e => { if (here()) fill(slot.slots, problem(e)); });
 }
