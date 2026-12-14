@@ -2,6 +2,7 @@
 // Every chart has a sentence for a title, its source and fetch date, a text summary for screen readers (role=img
 // with aria-label) and the same numbers as a table behind "Show the numbers".
 import { h, fill, num, api, state, view, enc, notice, problem, loading, setTitle } from '../ui.js';
+import { readTrend } from '../brief.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 export function s(tag, attrs, ...kids) {
@@ -106,7 +107,7 @@ export default async function showCharts() {
   const slots = { daily: h('div', {}, loading('Reading 90 days of numbers…')), videos: h('div', {}, loading()), traffic: h('div', {}, loading()), retention: h('div', {}, loading()) };
   fill(view, h('section', { class: 'view charts' },
     h('h2', {}, 'Growth charts'),
-    h('p', { class: 'sub' }, 'Your own numbers, drawn. Move over a line to read a day. Every chart has its numbers as a table underneath.'),
+    h('p', { class: 'sub' }, 'Each chart starts with what it shows, in a sentence. Move over a line to read a day; the numbers are in a table underneath.'),
     slots.daily, slots.videos, slots.traffic,
     h('h2', {}, 'Where viewers stop watching'), slots.retention,
     h('p', { class: 'sub' }, h('a', { href: '#/growth' }, 'Back to your channel report')),
@@ -126,7 +127,7 @@ export default async function showCharts() {
     for (let i = daily.length % 7; i < daily.length; i += 7) { /* whole weeks only, ending on the latest day */ const part = daily.slice(i, i + 7); weeks.push({ from: dayLabel(part[0].day), gained: part.reduce((a, d) => a + (d.subscribersGained || 0), 0), lost: part.reduce((a, d) => a + (d.subscribersLost || 0), 0) }); }
     const gained = sum('subscribersGained'), lost = sum('subscribersLost');
     put(slots.daily,
-      card({ title: T[0], source: 'YouTube Analytics', note: `${num(sum('views'))} views in total. YouTube's numbers run about three days behind.`,
+      card({ title: T[0], source: 'YouTube Analytics', note: `${readTrend(daily)} ${num(sum('views'))} views in total. YouTube's numbers run about three days behind.`.trim(),
         table: { head: ['Day', 'Views'], rows: daily.map(d => [dayLabel(d.day), num(d.views)]) },
         draw: w => lineChart(w, { label: 'Views a day', points: daily.map(d => ({ x: dayLabel(d.day), y: Number(d.views) || 0 })), xTicks: dateTicks(days) }) }),
       card({ title: T[1], source: 'YouTube Analytics', note: `${num(Math.round(sum('estimatedMinutesWatched') / 60))} hours in total.`,
