@@ -302,6 +302,7 @@ api.get('/videos/lookup/:id', w(async (req, res) => { const [v] = await ch.fetch
 
 // ---------- owner analytics ----------
 api.get('/analytics/:id/overview', w(async (req, res) => res.json(await an.overview(req.params.id, Number(req.query.days || 28)))));
+api.get('/analytics/:id/fix-results', w(async (req, res) => res.json({ results: await (await import('../services/results.js')).fixResults(req.params.id) })));
 api.get('/analytics/:id/revenue', w(async (req, res) => res.json(await an.revenue(req.params.id, Number(req.query.days || 28)))));
 api.get('/analytics/:id/top', w(async (req, res) => res.json(await an.topVideos(req.params.id, Number(req.query.days || 28)))));
 api.get('/analytics/:id/retention/:vid', w(async (req, res) => res.json(await an.retention(req.params.id, req.params.vid))));

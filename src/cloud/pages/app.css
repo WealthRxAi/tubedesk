@@ -341,3 +341,6 @@ table.heat td.none { background: repeating-linear-gradient(135deg, var(--mist) 0
 .read-first .button { background: #fff; color: var(--ink); align-self: flex-start; margin-top: auto; }
 h2.evidence { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 0 12px; letter-spacing: 0; }
 @media (max-width: 860px) { .read { grid-template-columns: minmax(0, 1fr); } .read-lines { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } .read-lines dd { margin-bottom: 10px; } .read .headline { max-width: none; } }
+
+.results .good { color: #064e31; } .results .bad { color: #7a1f10; }
+.results { margin-bottom: 28px; }
