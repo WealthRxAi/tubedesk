@@ -115,3 +115,29 @@ export function readChannel({ overview = null, traffic = null, videos = null, he
 
   return { headline, lines, first };
 }
+
+const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+/**
+ * One or two sentences on a run of daily views: which way the last four weeks went, the best day, and the
+ * strongest weekday when one stands clear. daily: [{ day: 'YYYY-MM-DD', views }], oldest first.
+ */
+export function readTrend(daily = []) {
+  const d = daily.filter(x => x && x.day).map(x => ({ day: x.day, v: Number(x.views) || 0 }));
+  if (d.length < 14) return '';
+  const avg = list => list.reduce((a, x) => a + x.v, 0) / (list.length || 1);
+  const out = [];
+  const span = Math.min(28, Math.floor(d.length / 2)), last = d.slice(-span), prev = d.slice(-2 * span, -span);
+  const a = avg(last), b = avg(prev), label = span === 28 ? 'four weeks' : `${span} days`;
+  if (!a && !b) return 'No views were recorded in this period.';
+  if (b > 0) { const ch = (a - b) / b; out.push(Math.abs(ch) < 0.05 ? `The last ${label} averaged ${n(a)} views a day, level with the ${label} before.` : `The last ${label} averaged ${n(a)} views a day, ${ch > 0 ? 'up' : 'down'} ${pct(Math.abs(ch))} on the ${label} before.`); }
+  else out.push(`The last ${label} averaged ${n(a)} views a day, from none in the ${label} before.`);
+  const best = d.reduce((m, x) => (x.v > m.v ? x : m), d[0]);
+  if (best.v > 0) out.push(`Your best day was ${new Date(best.day + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}, with ${n(best.v)}.`);
+  if (d.length >= 28) {
+    const by = Array.from({ length: 7 }, () => []);
+    for (const x of d) by[new Date(x.day + 'T00:00:00Z').getUTCDay()].push(x);
+    const means = by.map(avg), all = avg(d), top = means.indexOf(Math.max(...means));
+    if (all >= 10 && means[top] >= all * 1.2) out.push(`${WEEKDAYS[top]} are your strongest day, ${pct(means[top] / all - 1)} above an average day.`);
+  }
+  return out.join(' ');
+}

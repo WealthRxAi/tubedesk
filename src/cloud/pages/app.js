@@ -83,16 +83,25 @@ async function showNext() {
   }
   const signals = signalsOf(home);
   const slots = Array.isArray(home.ideaMaterial?.bestTimesToPublish) ? home.ideaMaterial.bestTimesToPublish : [];
+  // Winners first: the videos that beat this channel's usual result are the strongest evidence of what to make.
+  const isWin = s => /winner/i.test(s.type || '');
+  const wins = signals.filter(isWin).slice(0, 3), rest = signals.filter(s => !isWin(s));
+  const topicOf = text => (String(text).match(/^[“"](.+?)[”"]/)?.[1] || String(text)).replace(/#\w+/g, '').replace(/\s+/g, ' ').trim();
   fill(view, h('section', { class: 'view' },
-    h('h2', {}, 'Research a topic'),
+    h('h2', {}, 'What should I make next?'),
+    wins.length
+      ? [h('p', { class: 'sub' }, 'Start from what already worked. These videos beat your usual result, so your viewers have told you what they want more of.'),
+        h('ul', { class: 'rows picks' }, wins.map(s => { const t = topicOf(s.text); const b = h('button', { class: 'button small', type: 'button' }, 'Research this subject'); b.addEventListener('click', () => { search(t); input.scrollIntoView?.({ block: 'center' }); }); return h('li', {}, h('div', {}, String(s.text)), h('div', { class: 'acts' }, b)); }))]
+      : h('p', { class: 'sub' }, 'None of your videos stands clear of the rest yet, so start from a subject you want to cover and see what people search for around it.'),
+    h('h2', {}, wins.length ? 'Or research any subject' : 'Research a subject'),
     h('p', { class: 'sub' }, 'Type what your next video might be about. Research is free and unlimited.'),
     h('form', { class: 'search', onsubmit: ev => { ev.preventDefault(); search(input.value); } }, input, go),
     results,
-    h('p', { class: 'sub' }, h('a', { href: '#/research' }, 'See videos that beat their channel\'s usual views, and the titles they used')),
-    h('h2', {}, 'Idea material from your channel'),
-    signals.length
-      ? h('ul', { class: 'rows' }, signals.slice(0, 12).map(s => h('li', {}, h('div', { class: 'meta' }, s.type || 'Signal'), String(s.text))))
-      : h('p', { class: 'sub' }, 'Nothing yet. Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
+    state.researchOn ? h('p', { class: 'sub' }, h('a', { href: '#/research' }, 'See videos that beat their channel\'s usual views, and the titles they used')) : null,
+    rest.length ? h('h2', {}, 'More material from your channel') : null,
+    rest.length
+      ? h('ul', { class: 'rows' }, rest.slice(0, 12).map(s => h('li', {}, h('div', { class: 'meta' }, s.type || 'Signal'), String(s.text))))
+      : wins.length ? null : h('p', { class: 'sub' }, 'Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
     h('p', {}, h('a', { href: '#/changes-seen' }, 'See what your competitors changed on their videos')),
     slots.length ? h('div', {}, h('h2', {}, 'Good times to publish'), h('ul', { class: 'rows' }, slots.map(s => h('li', {}, slotWhen(s))))) : null,
     h('div', { class: 'notice' }, 'Want finished video ideas, not just material? Connect TubeDesk to ChatGPT or Claude and ask "what should I make next?".', h('div', { class: 'acts' }, h('a', { class: 'button small quiet', href: '#/apps' }, 'Connect your AI'))),
@@ -704,6 +713,10 @@ async function boot() {
   if (state.me.admin) { $('#signout').before(h('a', { href: '#/admin' }, 'Service status')); $('.side .signout').before(h('a', { href: '#/admin' }, 'Service status')); } // only the people who run TubeDesk
   banner();
   window.addEventListener('hashchange', route);
+  // Research across YouTube is a dead end until its index is switched on, so it stays out of the menus until then.
+  const researchLinks = on => { state.researchOn = on; for (const a of document.querySelectorAll('nav a[href="#/research"], .sheet a[href="#/research"]')) a.hidden = !on; };
+  researchLinks(false);
+  api('/api/research/outliers?q=&limit=1').then(o => researchLinks(!!(o.on && o.ready))).catch(() => {});
   route();
 }
 boot();

@@ -344,3 +344,7 @@ h2.evidence { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 
 
 .results .good { color: #064e31; } .results .bad { color: #7a1f10; }
 .results { margin-bottom: 28px; }
+
+nav a[hidden], .sheet a[hidden] { display: none; }
+.rows.picks > li { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.rows.picks > li > div:first-child { flex: 1 1 320px; min-width: 0; font-weight: 600; }
