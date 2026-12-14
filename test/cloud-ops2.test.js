@@ -199,7 +199,7 @@ test('events were recorded along the way, with no account data in them', async (
 test('the welcome email went out on sign-up, and its link unsubscribes in one click', async () => {
   const [welcome] = await waitFor(() => (mailTo('alice@example.com', 'welcome').length ? mailTo('alice@example.com', 'welcome') : null));
   assert.equal(welcome.auth, 'Bearer re_live_test');
-  assert.equal(welcome.body.from, 'TubeDesk <hello@gettubedesk.com>');
+  assert.equal(welcome.body.from, 'TubeDesk <support@gettubedesk.com>');
   assert.match(welcome.body.text, /LLCreativity LLC, 11185 Egeria Dr, Odessa, Florida 33556/);
   const link = /<(.+)>/.exec(welcome.body.headers['List-Unsubscribe'])[1];
   assert.ok(link.startsWith(s.base + '/email/unsubscribe?t=')); assert.ok(welcome.body.text.includes(link));
@@ -226,7 +226,7 @@ test('a channel connected to one account cannot be connected to another', async 
   assert.match(bob.location, /channels=taken/);
   const me = await bob.call('/api/me');
   assert.equal(me.user.email, 'bob@example.com'); assert.deepEqual(me.channels, [], 'nothing was connected to the second account');
-  assert.equal(me.support, 'hello@gettubedesk.com');
+  assert.equal(me.support, 'support@gettubedesk.com');
   const links = ctl(c => c.prepare('SELECT a.email FROM account_channels ac JOIN accounts a ON a.id = ac.account_id WHERE ac.channel_id = ?').all(CH));
   assert.deepEqual(links.map(l => l.email), ['alice@example.com']);
   assert.equal((await s.call('/api/me')).channels.length, 1, 'the first account is untouched');
