@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 const DOCS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs');
 const APP = 'https://app.gettubedesk.com';
 
-const NAV = [['features.html', 'Features'], ['analytics.html', 'Analytics'], ['pricing.html', 'Pricing'], ['compare.html', 'Compare'], ['tools.html', 'Free tools'], ['help.html', 'Help']];
+const NAV = [['features.html', 'What it does'], ['pricing.html', 'Pricing'], ['help.html', 'Help']];
 const header = here => `  <header class="site">
     <a class="brand" href="./">TubeDesk</a>
     <nav aria-label="Site">
@@ -83,61 +83,25 @@ const DASH_SPEC = [
 
 const pages = [];
 
-pages.push({ file: 'index.html', title: 'TubeDesk: YouTube analytics that tell you what to fix', desc: 'A YouTube dashboard that shows your views, watch time and every video against your usual result, then fixes what is holding the channel back. Free until January 12, 2027, then $9 a month.', body: `
+pages.push({ file: 'index.html', title: 'TubeDesk: your YouTube channel, read for you', desc: 'Sign in with Google and TubeDesk tells you what is happening on your channel, what to do first, and does it when you say yes. Free until January 12, 2027, then $9 a month.', body: `
   <div class="hero">
-    <h1>YouTube analytics that tell you what to fix.</h1>
-    <p class="lead">TubeDesk reads your channel, shows every video against your own usual result, and lists what is holding you back. Then it makes the fixes, and each one can be undone.</p>
-    ${actions}
-    <p class="status">Free until January 12. Join now and keep Creator at $6 a month. Works on its own site and inside ChatGPT and Claude.</p>
+    <h1>Your YouTube channel, read for you.</h1>
+    <p class="lead">Sign in with Google. A minute later TubeDesk tells you what is happening on your channel and the one thing to do first. Say yes and it does it.</p>
+    <div class="actions"><a class="button" href="${APP}">Start free with Google</a></div>
+    <p class="status">Free until January 12, then $9 a month. Join now and keep it at $6. <a href="${APP}/check">Or check any channel without signing in.</a></p>
   </div>
-  ${shot('dashboard', 'The TubeDesk dashboard: views, hours watched, subscribers, average watched and channel score for the last 28 days, a daily views chart, and the parts of the channel score.', 'The dashboard you see after signing in.', 2040, 1200)}
+  ${shot('read', 'The first thing TubeDesk shows after sign-in: a headline saying views are up 18 percent, three sentences on how people find the channel, how long they watch and which video did best, and a card naming the one thing to do first with a button.', 'What you see a minute after signing in.', 1968, 731)}
 
-  <section class="block" id="numbers">
-    <h2>Every number says where it comes from</h2>
-    <p class="intro">Most of the dashboard is your own YouTube Analytics, read with your permission. Where TubeDesk works something out itself, the screen says so and shows how.</p>
-    ${spec('What is on the dashboard', ['On the dashboard', 'What it tells you', 'Source'], DASH_SPEC)}
-    <p class="more"><a href="analytics.html">See the whole analytics dashboard</a></p>
+  <section class="block" id="how">
+    <h2>Three things, in this order</h2>
+    <ol class="steps">
+      <li><b>It reads your channel</b><span>Your own YouTube numbers, turned into sentences: where viewers find you, whether they stay, and which video beat your usual.</span></li>
+      <li><b>It names one thing to do</b><span>Not a list of scores. The single fix or the next video most likely to move your channel.</span></li>
+      <li><b>It does it, and checks</b><span>You see every change before it reaches YouTube, each one can be undone, and a week later it tells you whether it worked.</span></li>
+    </ol>
+    <p class="more"><a href="features.html">Everything it does</a> · <a href="ai.html">Use it inside ChatGPT or Claude</a> · <a href="compare.html">Compare with vidIQ</a></p>
   </section>
-
-  <section class="block" id="tour">
-    <h2>From the numbers to the fix</h2>
-    <p class="intro">Four screens do most of the work.</p>
-    ${row('Every video, ranked against your own usual', '<p>Sort your whole library by views a day, likes per view, or how far each video landed from your median. The videos that took off and the ones that sank are obvious in one pass.</p><p><a href="analytics.html#videos">How the video table works</a></p>', shot('videos', 'A sortable table of videos with views, views a day, a multiple against the channel\'s usual result, likes per view, comments and things to fix.', 'The video table.', 1602, 1355))}
-    ${row('Where viewers find you, and when to publish', '<p>See which share of views came from search, suggestions and the home feed, with the searches that found you. Next to it, a week of your own uploads shows which publishing times did best.</p><p><a href="analytics.html#traffic">Traffic and timing</a></p>', shot('traffic', 'A bar chart of traffic sources beside a weekly grid of publishing times shaded by how well uploads did.', 'Traffic sources and publishing times.', 1602, 768), true)}
-    ${row('A report with a Fix it button', '<p>The channel report lists what is holding the channel back, biggest problem first: thin descriptions, too few tags, titles that get cut off on phones. You see the change before it reaches YouTube, and you can undo it.</p><p><a href="optimize.html">Fixes, A/B tests and translations</a></p>', shot('report', 'The channel report listing problems across the channel\'s videos, each with a button to fix it.', 'The channel report.', 1686, 1290))}
-    ${row('Research before you record', '<p>Type a topic to see what people search for around it, the questions they ask, and how much interest there is. Look up any channel\'s public numbers, and see what your competitors changed on their videos.</p><p><a href="research.html">Research tools</a></p>', shot('research', 'Topic research showing an interest level, related searches and the questions people ask.', 'Topic research.', 1686, 1290), true)}
-  </section>
-
-  <section class="block" id="ai">
-    <h2>Or ask in ChatGPT or Claude</h2>
-    <p class="intro">Add TubeDesk as a connector and ask in your own words: "Why isn't my channel growing?" Your AI reads the same data and proposes the same fixes. Nothing changes until you approve it.</p>
-    <p class="more"><a href="ai.html">How the connector works</a></p>
-  </section>
-
-  <section class="block" id="compare">
-    <h2>What it costs next to vidIQ</h2>
-    <p class="intro">TubeDesk is free until January 12, 2027, then $9 a month for Creator ($6 for founding members). Here is the short version; the full table has the dates and sources.</p>
-    <div class="compare-scroll"><table class="compare">
-      <thead><tr><th></th><th class="us">TubeDesk Creator<small>From 12 Jan 2027</small></th><th>vidIQ Boost<small>22 Nov 2026</small></th><th>vidIQ Max<small>22 Nov 2026</small></th></tr></thead>
-      <tbody>
-        <tr><th>Paid monthly</th><td class="us">$9 ($6 founding)</td><td>$19</td><td>$49</td></tr>
-        <tr><th>Channels in that price</th><td class="us">5</td><td>1</td><td>1</td></tr>
-        <tr><th>Monthly AI credit limit</th><td class="us">No credits. You use your own ChatGPT or Claude.</td><td>2,000 credits</td><td>6,000 credits</td></tr>
-      </tbody>
-    </table></div>
-    <p class="more"><a href="compare.html">Full comparison, with TubeBuddy</a> · <a href="pricing.html">What is included</a></p>
-  </section>
-
-  <section class="block" id="questions">
-    <h2>Questions</h2>
-    <details><summary>Where do the numbers come from?</summary><p>From YouTube. When you sign in, Google asks whether TubeDesk may read your channel and its analytics. Scores and comparisons that TubeDesk works out are labelled as TubeDesk's own.</p></details>
-    <details><summary>Will it change my channel without asking?</summary><p>No. TubeDesk shows you each change and waits for you to press the button. It does not post videos to YouTube.</p></details>
-    <details><summary>Can every change be undone?</summary><p>Edits to titles, descriptions and tags: yes, in one click. Thumbnails: the previous image is kept so you can put it back. A comment reply is public at once and can only be removed on YouTube.</p></details>
-    <details><summary>Do I need ChatGPT or Claude?</summary><p>No. The dashboard, report, fixes, Shorts and charts all work on the TubeDesk site. Written video ideas are the one thing that needs your own AI app.</p></details>
-    <details><summary>Is TubeDesk made by YouTube?</summary><p>No. TubeDesk is an independent tool from LLCreativity LLC. It is not affiliated with or endorsed by YouTube or Google.</p></details>
-    <details><summary>Will it stay free?</summary><p>Every feature is free until January 12, 2027. After that the Free plan stays free (1 channel, the report and research), Creator is $9 a month, and everyone who joined before January 12 keeps Creator at $6 a month.</p></details>
-  </section>
-${cta()}` });
+${cta('See your own channel read in a minute.')}` });
 
 pages.push({ file: 'analytics.html', title: 'YouTube analytics dashboard | TubeDesk', desc: 'Views, watch time, subscribers, traffic sources, publishing times and every video against your channel\'s usual result, on one dashboard.', body: `
 ${top('One dashboard for the whole channel.', 'Pick 7, 28 or 90 days. Five numbers come first, each with its change on the period before. Everything below explains them.', actions)}
