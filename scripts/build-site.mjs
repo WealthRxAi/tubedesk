@@ -83,12 +83,12 @@ const DASH_SPEC = [
 
 const pages = [];
 
-pages.push({ file: 'index.html', title: 'TubeDesk: YouTube analytics that tell you what to fix', desc: 'A YouTube dashboard that shows your views, watch time and every video against your usual result, then fixes what is holding the channel back. Free while we launch.', body: `
+pages.push({ file: 'index.html', title: 'TubeDesk: YouTube analytics that tell you what to fix', desc: 'A YouTube dashboard that shows your views, watch time and every video against your usual result, then fixes what is holding the channel back. Free until January 12, 2027, then $9 a month.', body: `
   <div class="hero">
     <h1>YouTube analytics that tell you what to fix.</h1>
     <p class="lead">TubeDesk reads your channel, shows every video against your own usual result, and lists what is holding you back. Then it makes the fixes, and each one can be undone.</p>
     ${actions}
-    <p class="status">Free while we launch. No card needed. Works on its own site and inside ChatGPT and Claude.</p>
+    <p class="status">Free until January 12. Join now and keep Creator at $6 a month. Works on its own site and inside ChatGPT and Claude.</p>
   </div>
   ${shot('dashboard', 'The TubeDesk dashboard: views, hours watched, subscribers, average watched and channel score for the last 28 days, a daily views chart, and the parts of the channel score.', 'The dashboard you see after signing in.', 2040, 1200)}
 
@@ -116,11 +116,11 @@ pages.push({ file: 'index.html', title: 'TubeDesk: YouTube analytics that tell y
 
   <section class="block" id="compare">
     <h2>What it costs next to vidIQ</h2>
-    <p class="intro">TubeDesk is free while we launch. Here is the short version; the full table has the dates and sources.</p>
+    <p class="intro">TubeDesk is free until January 12, 2027, then $9 a month for Creator ($6 for founding members). Here is the short version; the full table has the dates and sources.</p>
     <div class="compare-scroll"><table class="compare">
-      <thead><tr><th></th><th class="us">TubeDesk<small>Free during launch</small></th><th>vidIQ Boost<small>22 Nov 2026</small></th><th>vidIQ Max<small>22 Nov 2026</small></th></tr></thead>
+      <thead><tr><th></th><th class="us">TubeDesk Creator<small>From 12 Jan 2027</small></th><th>vidIQ Boost<small>22 Nov 2026</small></th><th>vidIQ Max<small>22 Nov 2026</small></th></tr></thead>
       <tbody>
-        <tr><th>Paid monthly</th><td class="us">$0 during launch</td><td>$19</td><td>$49</td></tr>
+        <tr><th>Paid monthly</th><td class="us">$9 ($6 founding)</td><td>$19</td><td>$49</td></tr>
         <tr><th>Channels in that price</th><td class="us">5</td><td>1</td><td>1</td></tr>
         <tr><th>Monthly AI credit limit</th><td class="us">No credits. You use your own ChatGPT or Claude.</td><td>2,000 credits</td><td>6,000 credits</td></tr>
       </tbody>
@@ -135,7 +135,7 @@ pages.push({ file: 'index.html', title: 'TubeDesk: YouTube analytics that tell y
     <details><summary>Can every change be undone?</summary><p>Edits to titles, descriptions and tags: yes, in one click. Thumbnails: the previous image is kept so you can put it back. A comment reply is public at once and can only be removed on YouTube.</p></details>
     <details><summary>Do I need ChatGPT or Claude?</summary><p>No. The dashboard, report, fixes, Shorts and charts all work on the TubeDesk site. Written video ideas are the one thing that needs your own AI app.</p></details>
     <details><summary>Is TubeDesk made by YouTube?</summary><p>No. TubeDesk is an independent tool from LLCreativity LLC. It is not affiliated with or endorsed by YouTube or Google.</p></details>
-    <details><summary>Will it stay free?</summary><p>It is free while we launch. Paid plans come later, and everyone who joins now gets 30 days' notice and a founding-member discount.</p></details>
+    <details><summary>Will it stay free?</summary><p>Every feature is free until January 12, 2027. After that the Free plan stays free (1 channel, the report and research), Creator is $9 a month, and everyone who joined before January 12 keeps Creator at $6 a month.</p></details>
   </section>
 ${cta()}` });
 
@@ -277,7 +277,7 @@ ${top('Ask about your channel in plain words.', 'TubeDesk plugs into ChatGPT and
 ${cta('Connect your channel, then your AI.')}` });
 
 pages.push({ file: 'features.html', title: 'All features | TubeDesk', desc: 'Everything in the TubeDesk hosted app: analytics dashboard, research, channel report with fixes, A/B tests, Shorts, thumbnails and the ChatGPT and Claude connector.', body: `
-${top('Everything in TubeDesk.', 'Every account gets all of it free while we launch.', actions)}
+${top('Everything in TubeDesk.', 'Every account gets all of it free until January 12, 2027. After that, Creator is $9 a month and founding members keep $6.', actions)}
   <section class="block">
     <h2>In the hosted app today</h2>
     ${spec('Features in the hosted app', ['Feature', 'What it does', 'More'], [
@@ -319,33 +319,44 @@ ${top('Everything in TubeDesk.', 'Every account gets all of it free while we lau
   </section>
 ${cta()}` });
 
-pages.push({ file: 'pricing.html', title: 'Pricing | TubeDesk', desc: 'TubeDesk is free while we launch: every feature in the hosted app, no card needed. Paid plans come later with 30 days\' notice.', body: `
-${top('Free while we launch.', 'Every account gets every feature in the hosted app. There is nothing to pay and no card to enter.')}
-  <div class="plans launch">
-    <div class="plan pick"><h3>Every account</h3><div class="price">$0</div><p class="per">while we launch</p><a class="button" href="${APP}">Start free with Google</a></div>
-    <div class="plan"><h3>Included</h3><ul><li>Analytics dashboard and growth charts</li><li>Channel report and fixes, with preview and undo</li><li>Topic research and channel lookup</li><li>A/B title tests, chapters and translated titles</li><li>Reply to comments and rank tracking</li></ul></div>
-    <div class="plan"><h3>Also included</h3><ul><li>Shorts cut with captions from a file you upload</li><li>Thumbnails from your video's frames</li><li>Monetization forecast and media kit</li><li>Weekly summary by email</li><li>The ChatGPT and Claude connector</li></ul></div>
+pages.push({ file: 'pricing.html', title: 'Pricing | TubeDesk', desc: 'TubeDesk is free until January 12, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.', body: `
+${top('Free now. $9 a month from January 12.', 'Every feature is free while we launch. On January 12, 2027 paid plans open. The channel report, research and the open-source Mac version stay free.')}
+  <div class="plans">
+    <div class="plan"><h3>Free</h3><div class="price">$0</div><p class="per">forever</p><ul><li>1 YouTube channel</li><li>Analytics dashboard and growth charts</li><li>Channel report: what to fix first</li><li>Topic research and channel lookup</li><li>Track 3 competitors</li><li>The ChatGPT and Claude connector</li></ul><a class="button quiet" href="${APP}">Start free with Google</a></div>
+    <div class="plan pick"><h3>Creator</h3><div class="price">$9</div><p class="per">a month, or $79 a year</p><ul><li>Up to 5 channels</li><li>Apply fixes on YouTube, with undo</li><li>Reply to comments and track rankings</li><li>A/B title and thumbnail tests</li><li>Shorts and thumbnails from your own video</li><li>Track 15 competitors</li></ul><a class="button" href="${APP}">Start free with Google</a><p class="per">Join before January 12 and keep Creator at $6 a month ($52.67 a year) for as long as you stay subscribed.</p></div>
+    <div class="plan"><h3>Agency</h3><div class="price">$49</div><p class="per">a month</p><ul><li>Up to 25 channels</li><li>10 team seats</li><li>Track 100 competitors</li><li>Everything in Creator</li></ul><a class="button quiet" href="${APP}">Start free with Google</a></div>
   </div>
   <section class="block">
-    <h2>Limits that keep it fair</h2>
-    ${spec('Limits during launch', ['What', 'Limit on an account'], [['YouTube channels', 'Up to 5'], ['Competitors you track', 'Up to 15'], ['Videos cut into Shorts', 'Up to 20 a month'], ['YouTube data', 'A daily allowance. If it runs out, TubeDesk shows the last numbers it has and says which day they are from.']])}
+    <h2>Founding members</h2>
+    <p class="intro">Everyone who signs up before January 12, 2027 is a founding member. When you choose Creator, the founding price is applied at checkout for you: $6 a month instead of $9, for as long as you stay subscribed. There is no code to remember, and you got an email 30 days before anything changed.</p>
   </section>
   <section class="block">
-    <h2>What happens later</h2>
-    <p class="intro">Paid plans will come. Everyone who joins while TubeDesk is free gets 30 days' notice before anything changes, and a founding-member discount.</p>
-    <details><summary>Will I lose my data if I do not pay?</summary><p>No. You can download your data or delete your account from the Account screen at any time.</p></details>
+    <h2>Limits that keep it fair</h2>
+    <div class="compare-scroll"><table class="spec"><caption>What each plan includes</caption><thead><tr><th scope="col">What</th><th scope="col">Free</th><th scope="col">Creator</th><th scope="col">Agency</th></tr></thead><tbody>
+<tr><th scope="row">YouTube channels</th><td>1</td><td>5</td><td>25</td></tr>
+<tr><th scope="row">Team seats</th><td>1</td><td>1</td><td>10</td></tr>
+<tr><th scope="row">Competitors you track</th><td>3</td><td>15</td><td>100</td></tr>
+<tr><th scope="row">Videos cut into Shorts</th><td>None</td><td>20 a month</td><td>100 a month</td></tr>
+<tr><th scope="row">YouTube data</th><td colspan="3">A daily allowance on every plan. If it runs out, TubeDesk shows the last numbers it has and says which day they are from.</td></tr>
+</tbody></table></div>
+    <p class="intro">Need TubeDesk to run a channel's routine for you, with your approval on what goes out? Managed is $199 a month per channel. <a href="mailto:salman@llcreativityllc.com?subject=TubeDesk%20Managed">Ask about Managed</a>.</p>
+  </section>
+  <section class="block">
+    <h2>Questions</h2>
+    <details><summary>What happens to my account on January 12 if I do not pay?</summary><p>It moves to the Free plan. Nothing is deleted: your report, research and history stay, and you can download your data or delete your account from the Account screen at any time.</p></details>
+    <details><summary>Can I cancel any time?</summary><p>Yes. Cancel from Plan and billing in the app. Your plan runs to the end of the period you paid for, then returns to Free.</p></details>
     <details><summary>Do I need to pay for AI credits?</summary><p>No. The hosted app has no AI of its own. If you want written ideas, you use the ChatGPT or Claude plan you already have.</p></details>
     <details><summary>Is there a version I can run myself?</summary><p>Yes. The Mac version is open source and free: <a href="https://github.com/WealthRxAi/tubedesk">github.com/WealthRxAi/tubedesk</a>.</p></details>
   </section>
 ${cta()}` });
 
 pages.push({ file: 'compare.html', title: 'TubeDesk compared with vidIQ and TubeBuddy', desc: 'Prices, channels and AI limits for TubeDesk, vidIQ and TubeBuddy, with the date each price was checked.', body: `
-${top('Coming from vidIQ or TubeBuddy?', 'Here is what each one charged for its full set of tools on the date shown, next to TubeDesk during launch.')}
+${top('Coming from vidIQ or TubeBuddy?', 'Here is what each one charged for its full set of tools on the date shown, next to TubeDesk Creator from January 12, 2027.')}
   <div class="compare-scroll"><table class="compare">
-    <thead><tr><th></th><th class="us">TubeDesk<small>Free during launch</small></th><th>vidIQ Boost<small>22 Nov 2026</small></th><th>vidIQ Max<small>22 Nov 2026</small></th><th>TubeBuddy Legend<small>22 Nov 2026</small></th></tr></thead>
+    <thead><tr><th></th><th class="us">TubeDesk Creator<small>From 12 Jan 2027</small></th><th>vidIQ Boost<small>22 Nov 2026</small></th><th>vidIQ Max<small>22 Nov 2026</small></th><th>TubeBuddy Legend<small>22 Nov 2026</small></th></tr></thead>
     <tbody>
-      <tr><th>Paid monthly</th><td class="us">$0 during launch</td><td>$19</td><td>$49</td><td>Not listed</td></tr>
-      <tr><th>Paid yearly</th><td class="us">$0 during launch</td><td>$199</td><td>$468</td><td>$408, on sale at $204</td></tr>
+      <tr><th>Paid monthly</th><td class="us">$9 ($6 for founding members)</td><td>$19</td><td>$49</td><td>Not listed</td></tr>
+      <tr><th>Paid yearly</th><td class="us">$79 ($52.67 for founding members)</td><td>$199</td><td>$468</td><td>$408, on sale at $204</td></tr>
       <tr><th>Channels in that price</th><td class="us">5</td><td>1</td><td>1</td><td>Not listed</td></tr>
       <tr><th>Monthly AI credit limit</th><td class="us">No credits. You use your own ChatGPT or Claude.</td><td>2,000 credits</td><td>6,000 credits</td><td>Not listed</td></tr>
       <tr><th>Free to run on your own computer</th><td class="us">Yes, open source</td><td>No</td><td>No</td><td>No</td></tr>
