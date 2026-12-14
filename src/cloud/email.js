@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS email_sent (
 export const POSTAL_ADDRESS = 'LLCreativity LLC, 11185 Egeria Dr, Odessa, Florida 33556';
 const env = n => (process.env[n] || '').trim();
 const API = () => (env('RESEND_API_BASE') || 'https://api.resend.com').replace(/\/$/, '');
-const from = () => env('TUBEDESK_EMAIL_FROM') || 'TubeDesk <hello@gettubedesk.com>';
+const from = () => env('TUBEDESK_EMAIL_FROM') || 'TubeDesk <support@gettubedesk.com>';
 const publicUrl = () => (getSetting('public_base_url', '') || '').replace(/\/$/, '');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const validEmail = e => typeof e === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 200;

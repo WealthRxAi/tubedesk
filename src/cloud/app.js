@@ -36,7 +36,7 @@ const PAGES = path.join(__dirname, 'pages');
 const SESSION_COOKIE = 'td_session', STATE_COOKIE = 'td_oauth', NEXT_COOKIE = 'td_next', ADD_COOKIE = 'td_add';
 const REQUIRED_SCOPES = ['https://www.googleapis.com/auth/youtube.force-ssl', 'https://www.googleapis.com/auth/yt-analytics.readonly'];
 const FILE_KINDS = new Set(['thumbs', 'clips', 'voiceovers', 'renders', 'made']);
-const SUPPORT_EMAIL = () => (process.env.TUBEDESK_SUPPORT_EMAIL || 'hello@gettubedesk.com').trim();
+const SUPPORT_EMAIL = () => (process.env.TUBEDESK_SUPPORT_EMAIL || 'support@gettubedesk.com').trim();
 // A product API call that has not answered in this long gets a plain "took too long" instead of a hanging screen.
 const API_TIMEOUT_MS = () => { const v = Number(process.env.TUBEDESK_API_TIMEOUT_MS); return Number.isFinite(v) && v > 0 ? v : 120_000; };
 const page = (title, text) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | TubeDesk</title><link rel="stylesheet" href="/app.css"></head><body><main class="signin"><div class="brand">TubeDesk</div><h1>${title}</h1><p>${text}</p><p><a class="button quiet" href="/">Open TubeDesk</a></p></main></body></html>`;

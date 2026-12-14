@@ -221,7 +221,7 @@ test('email: no key means skipped and counted; with a key it goes to Resend', as
   assert.equal(r.sent, true);
   const m = mail.at(-1);
   assert.equal(m.url, '/emails'); assert.equal(m.auth, 'Bearer re_test_key');
-  assert.equal(m.body.from, 'TubeDesk <hello@gettubedesk.com>');
+  assert.equal(m.body.from, 'TubeDesk <support@gettubedesk.com>');
   assert.deepEqual(m.body.to, [a.email]);
   const link = /https:\/\/tubedesk\.test\/email\/unsubscribe\?t=\S+/.exec(m.body.text)[0];
   assert.equal(m.body.headers['List-Unsubscribe'], `<${link}>`);
