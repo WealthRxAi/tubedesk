@@ -196,3 +196,29 @@ test('tag suggestions read accents, links, filler and file-name titles properly'
   for (const t of ['The Final 3 Minutes of Apollo 13', 'Ajna Is Not the Pineal Gland', 'My Final Draft']) assert.equal(isPlaceholderTitle(t), false, t);
   assert.equal(onTopic('just mean it', ['just mean ego', 'nafs'], new Set(['nafs', 'ego'])), false, 'shares only filler with the search');
 });
+
+test('the channel read turns numbers into plain sentences and one first step', async () => {
+  const { readChannel } = await import('../src/cloud/pages/brief.js');
+  const now = Date.parse('2026-12-14T00:00:00Z');
+  const vid = (i, views, short = true, daysAgo = 3 + i) => ({ id: 'v' + i, title: 'Video ' + i, is_short: short, view_count: views, published_at: new Date(now - daysAgo * 86400000).toISOString() });
+  const videos = [vid(1, 881), vid(2, 60), vid(3, 55), vid(4, 64), vid(5, 57), vid(6, 40), vid(7, 52)];
+  const r = readChannel({ now, days: 28, videos,
+    overview: { totals: { views: 73, averageViewPercentage: 27, averageViewDuration: 39 }, delta: { views: 0.28 } },
+    traffic: { types: [{ insightTrafficSourceType: 'YT_SEARCH', views: 67 }, { insightTrafficSourceType: 'BROWSE', views: 6 }], searchTerms: [{ insightTrafficSourceDetail: 'nafs meaning' }] },
+    health: { total: 7, summary: { 'file name as title': 2, 'few tags': 7 }, issues: [{ id: 'v1', view_count: 881, problems: ['file name as title', 'few tags'] }, { id: 'v2', view_count: 60, problems: ['file name as title'] }] } });
+  assert.match(r.headline, /^Views are up 28% on the 28 days before: 73 in all, a few views a day\.$/);
+  const by = Object.fromEntries(r.lines.map(l => [l.topic, l]));
+  assert.match(by['How people find you'].text, /^92% of your views come from YouTube search\./);
+  assert.match(by['How people find you'].text, /They typed: nafs meaning\./);
+  assert.equal(by['Watching'].tone, 'bad');
+  assert.match(by['What worked'].text, /"Video 1" has 881 views, 15 times your usual Short/);
+  assert.equal(by['Rhythm'], undefined, 'uploaded three days ago');
+  assert.equal(r.first.title, 'Give 2 videos real titles');
+  assert.match(r.first.why, /941 views/);
+  // nothing loaded yet: nothing claimed
+  assert.deepEqual(readChannel({}), { headline: null, lines: [], first: null });
+  // a quiet channel with nothing to fix is pointed at its next video, and told about the gap
+  const quiet = readChannel({ now, videos: videos.map(v => ({ ...v, view_count: 50, published_at: new Date(now - 30 * 86400000).toISOString() })), health: { total: 7, summary: {}, issues: [] } });
+  assert.equal(quiet.first.title, 'Publish your next video');
+  assert.match(quiet.lines.find(l => l.topic === 'Rhythm').text, /30 days ago/);
+});
