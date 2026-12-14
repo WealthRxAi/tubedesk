@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TubeDesk: your YouTube channel, read for you</title>
-<meta name="description" content="Sign in with Google and TubeDesk tells you what is happening on your channel, what to do first, and does it when you say yes. Free until January 12, 2027, then $9 a month.">
+<meta name="description" content="Sign in with Google. TubeDesk tells you what is happening on your channel and the one thing to do first, then does it when you say yes.">
 <meta property="og:title" content="TubeDesk: your YouTube channel, read for you">
-<meta property="og:description" content="Sign in with Google and TubeDesk tells you what is happening on your channel, what to do first, and does it when you say yes. Free until January 12, 2027, then $9 a month.">
+<meta property="og:description" content="Sign in with Google. TubeDesk tells you what is happening on your channel and the one thing to do first, then does it when you say yes.">
 <meta property="og:image" content="https://gettubedesk.com/shots/dashboard.jpg">
 <link rel="canonical" href="https://gettubedesk.com/">
 <link rel="icon" href="tubedesk-icon.png">
@@ -20,9 +20,8 @@
     <nav aria-label="Site">
       <button class="navbtn" type="button" aria-expanded="false" aria-controls="sitelinks">Menu</button>
       <div class="links" id="sitelinks">
-        <a href="features.html">What it does</a>
+        <a href="features.html">Features</a>
         <a href="pricing.html">Pricing</a>
-        <a href="help.html">Help</a>
         <a href="https://app.gettubedesk.com">Sign in</a>
       </div>
       <a class="button" href="https://app.gettubedesk.com">Start free with Google</a>
@@ -30,30 +29,59 @@
   </header>
   <main>
 
-  <div class="hero">
-    <h1>Your YouTube channel, read for you.</h1>
-    <p class="lead">Sign in with Google. A minute later TubeDesk tells you what is happening on your channel and the one thing to do first. Say yes and it does it.</p>
-    <div class="actions"><a class="button" href="https://app.gettubedesk.com">Start free with Google</a></div>
-    <p class="status">Free until January 12, then $9 a month. Join now and keep it at $6. <a href="https://app.gettubedesk.com/check">Or check any channel without signing in.</a></p>
-  </div>
-  <figure class="shot"><img src="shots/read.jpg" alt="The first thing TubeDesk shows after sign-in: a headline saying views are up 18 percent, three sentences on how people find the channel, how long they watch and which video did best, and a card naming the one thing to do first with a button." width="1968" height="731" loading="lazy"><figcaption>What you see a minute after signing in. Sample data.</figcaption></figure>
-
-  <section class="block" id="how">
-    <h2>Three things, in this order</h2>
-    <ol class="steps">
-      <li><b>It reads your channel</b><span>Your own YouTube numbers, turned into sentences: where viewers find you, whether they stay, and which video beat your usual.</span></li>
-      <li><b>It names one thing to do</b><span>Not a list of scores. The single fix or the next video most likely to move your channel.</span></li>
-      <li><b>It does it, and checks</b><span>You see every change before it reaches YouTube, each one can be undone, and a week later it tells you whether it worked.</span></li>
-    </ol>
-    <p class="more"><a href="features.html">Everything it does</a> · <a href="ai.html">Use it inside ChatGPT or Claude</a> · <a href="compare.html">Compare with vidIQ</a></p>
-  </section>
-  <div class="closing">
-    <h2>See your own channel read in a minute.</h2>
-    <div class="actions hero">
-      <a class="button" href="https://app.gettubedesk.com">Start free with Google</a>
-      <a class="button quiet" href="https://app.gettubedesk.com/check">Check any channel free</a>
+  <section class="stage first">
+    <h1>Your channel, read for you.</h1>
+    <p class="say">Sign in. Get the answer.</p>
+    <a class="button big" href="https://app.gettubedesk.com">Start free with Google</a>
+    <p class="tiny">Free until January 12.</p>
+    <div class="ui read" role="img" aria-label="TubeDesk after sign-in: a headline saying views are up 18 percent this month, with a short reading of how people find the channel and which video did best.">
+      <div class="ui-main">
+        <span class="k">What is happening on your channel</span>
+        <p class="h">Views are up 18% this month.</p>
+        <dl>
+          <dt>How people find you</dt><dd>71% come from YouTube search. Your titles decide who sees you.</dd>
+          <dt class="good">What worked</dt><dd>"Is a Trust Worth It?" did 5 times your usual.</dd>
+        </dl>
+      </div>
+      <div class="ui-side"><span class="k">Do this first</span><p class="h">Give 9 videos real titles</p><span class="btn">Fix the titles</span></div>
     </div>
-  </div>
+  </section>
+
+  <section class="stage dark">
+    <h2>One thing to do.</h2>
+    <p class="say">Not a hundred scores.</p>
+    <div class="ui one" role="img" aria-label="A single card: do this first, give 9 videos real titles, with one button.">
+      <span class="k">Do this first</span>
+      <p class="h">Give 9 videos real titles</p>
+      <p class="why">They still carry a file name. Nobody searches for a file name.</p>
+      <span class="btn">Fix the titles</span>
+    </div>
+  </section>
+
+  <section class="stage">
+    <h2>It does the work.</h2>
+    <p class="say">You say yes. Undo any time.</p>
+    <div class="ui swap" role="img" aria-label="Three videos with their old file-name titles crossed out and new titles beside them, each with an undo button.">
+      <div><s>Short 31 FINAL</s><b>Nafs Does Not Just Mean Ego</b><span class="chip">Undo</span></div>
+      <div><s>Short 32 FINAL</s><b>Qalb and R&#363;&#7717; Are Not Energy Centers</b><span class="chip">Undo</span></div>
+      <div><s>Short 28 FINAL</s><b>Dantian Are Fields, Not Chakras</b><span class="chip">Undo</span></div>
+    </div>
+  </section>
+
+  <section class="stage mist">
+    <h2>Then it proves it.</h2>
+    <p class="say">A week later, the result.</p>
+    <div class="ui proof" role="img" aria-label="A result card: it worked. The changed videos rose 80 percent, from 100 views to 180. The rest of the channel rose 5 percent.">
+      <p class="h">It worked.</p>
+      <p class="why">The changed videos rose 80%, from 100 views to 180. The rest of the channel rose 5%.</p>
+    </div>
+  </section>
+
+  <section class="stage last">
+    <h2>See yours.</h2>
+    <a class="button big" href="https://app.gettubedesk.com">Start free with Google</a>
+    <p class="tiny"><a href="https://app.gettubedesk.com/check">Or check any channel without signing in</a> · Screens show sample data.</p>
+  </section>
   </main>
   <footer class="site">
     <div class="foot-cols">
