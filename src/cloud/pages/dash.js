@@ -163,8 +163,16 @@ function todo(home) {
 
 /** Draw the dashboard into `mount`. Each block loads by itself, so one slow or failed request never blanks the page. */
 /** The channel read at the top of the home screen: what is happening, in sentences, and the one thing to do first. */
-function briefPanel(got, days) {
-  const r = readChannel({ ...got, days });
+function briefPanel(got, days, home) {
+  // one measure of "best video" everywhere: the server's ranking, the same one What should I make next uses
+  const sig = home.ideaMaterial?.signals, list = Array.isArray(sig) ? sig : Array.isArray(sig?.signals) ? sig.signals : null;
+  let best;
+  if (list) {
+    const w = list.find(x => /winner/i.test(x.type || '')), m = w && String(w.text).match(/^[“"](.+)[”"] — ([\d.]+)×/);
+    const v = w && (got.videos || []).find(x => x.id === w.ref);
+    best = m ? { title: m[1], x: Number(m[2]), views: v?.view_count, short: v?.is_short } : null;
+  }
+  const r = readChannel({ ...got, best, days });
   if (!r.headline && !r.lines.length && !r.first) return loading('Reading your channel…');
   return h('section', { class: 'read', 'aria-labelledby': 'read-h' },
     h('div', { class: 'read-text' },
@@ -197,7 +205,7 @@ export function drawDashboard(home, mount) {
     h('div', { class: 'cols' }, slot.traffic, slot.slots),
     h('div', { class: 'cols' }, todo(home)));
   const here = () => mount.contains(slot.kpi);
-  const read = () => { if (here()) fill(slot.read, briefPanel(got, days)); };
+  const read = () => { if (here()) fill(slot.read, briefPanel(got, days, home)); };
   const redraw = () => { for (const f of mount.querySelectorAll('figure.chart')) f.redraw?.(); };
   if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => (here() ? redraw() : ro.disconnect())); ro.observe(mount); }
 
