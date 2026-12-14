@@ -232,3 +232,54 @@ code { font-size: 0.92em; background: var(--mist); padding: 2px 6px; border-radi
 .feature.flip .shot { order: 1; }
 .hero h1 { max-width: 17ch; }
 @media (max-width: 900px) { .feature.flip { grid-template-columns: 1fr; } .feature.flip .shot { order: 0; } }
+
+
+/* Home: one statement a screen, the product as the picture */
+html { overflow-x: clip; }
+.stage { text-align: center; padding: clamp(84px, 13vw, 168px) 0; }
+.stage.first { padding-top: clamp(48px, 8vw, 104px); }
+.stage h1, .stage h2 { font-family: var(--display); font-weight: 800; letter-spacing: -0.045em; line-height: 0.96; margin: 0 auto; max-width: 14ch; text-wrap: balance; }
+.stage h1 { font-size: clamp(52px, 9.6vw, 128px); }
+.stage h2 { font-size: clamp(44px, 7.4vw, 96px); }
+.stage .say { font-size: clamp(20px, 2.3vw, 28px); color: var(--muted); margin: 22px 0 0; letter-spacing: -0.01em; }
+.stage .button.big { margin-top: 34px; font-size: 19px; padding: 17px 30px; border-radius: 999px; }
+.stage .tiny { font-size: 14.5px; color: var(--muted); margin: 16px 0 0; }
+.stage .tiny a { color: inherit; }
+.stage.dark, .stage.mist { width: 100vw; margin-left: calc(50% - 50vw); padding-left: 24px; padding-right: 24px; }
+.stage.dark { background: var(--ink); color: #fff; }
+.stage.dark .say { color: #b9b5d3; }
+.stage.mist { background: var(--mist); }
+.stage.last { padding-bottom: clamp(64px, 9vw, 120px); }
+
+.ui { text-align: left; margin: clamp(44px, 6vw, 76px) auto 0; background: #fff; color: var(--ink); border-radius: 26px; box-shadow: 0 50px 90px -50px rgba(22, 19, 43, 0.5), 0 0 0 1.5px var(--ink); }
+.ui .k { display: block; font-size: 14.5px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+.ui .h { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; line-height: 1.12; margin: 0; }
+.ui .why { color: var(--muted); margin: 12px 0 0; font-size: 18px; }
+.ui .btn { display: inline-block; background: var(--cobalt); color: #fff; font-weight: 600; border-radius: 999px; padding: 12px 22px; margin-top: 24px; }
+.ui.read { max-width: 980px; display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); overflow: hidden; }
+.ui.read .ui-main { padding: clamp(24px, 3.4vw, 44px); }
+.ui.read .ui-main .h { font-size: clamp(26px, 3.6vw, 44px); }
+.ui.read dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px 22px; margin: 26px 0 0; font-size: 18px; }
+.ui.read dt { font-size: 14.5px; font-weight: 600; color: var(--muted); padding-top: 4px; }
+.ui.read dt.good { color: var(--go); }
+.ui.read dd { margin: 0; }
+.ui.read .ui-side { background: var(--ink); color: #fff; padding: clamp(24px, 3.4vw, 44px); display: flex; flex-direction: column; gap: 22px; }
+.ui.read .ui-side .k { color: #b9b5d3; margin-bottom: -12px; }
+.ui.read .ui-side .h { font-size: clamp(22px, 2.4vw, 30px); }
+.ui.read .ui-side .btn { background: #fff; color: var(--ink); align-self: flex-start; margin-top: auto; }
+.ui.one { max-width: 560px; padding: clamp(28px, 4vw, 48px); box-shadow: 0 60px 120px -40px rgba(0, 0, 0, 0.7); }
+.ui.one .h { font-size: clamp(30px, 4vw, 46px); }
+.ui.swap { max-width: 860px; padding: 8px clamp(18px, 3vw, 36px); }
+.ui.swap > div { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.5fr) auto; gap: 20px; align-items: center; padding: 22px 0; border-bottom: 1px solid var(--line); font-size: clamp(17px, 1.8vw, 21px); }
+.ui.swap > div:last-child { border-bottom: 0; }
+.ui.swap s { color: var(--muted); text-decoration-thickness: 1.5px; }
+.ui.swap b { font-weight: 600; }
+.ui.swap .chip { font-size: 14.5px; font-weight: 600; border-radius: 999px; padding: 6px 14px; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ui.proof { max-width: 640px; padding: clamp(28px, 4vw, 52px); }
+.ui.proof .h { font-size: clamp(40px, 6vw, 72px); color: var(--go); }
+.ui.proof .why { font-size: clamp(18px, 2vw, 22px); color: var(--ink); margin-top: 16px; }
+@media (max-width: 720px) {
+  .ui.read { grid-template-columns: minmax(0, 1fr); }
+  .ui.read dl { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } .ui.read dd { margin-bottom: 12px; }
+  .ui.swap > div { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; } .ui.swap s { grid-column: 1 / -1; font-size: 15px; }
+}
