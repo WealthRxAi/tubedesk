@@ -144,3 +144,16 @@ export function readTrend(daily = []) {
   }
   return out.join(' ');
 }
+
+/** The week in one or two sentences, from the weekly summary (/api/app/weekly). */
+export function readWeek(w) {
+  if (!w) return '';
+  const g = w.growth || {}, ups = Number(w.uploadsThisWeek) || 0, fixes = (w.changes || []).length;
+  const made = ups ? `You uploaded ${ups} video${ups === 1 ? '' : 's'}` : 'You did not upload';
+  const did = fixes ? ` and TubeDesk made ${fixes} change${fixes === 1 ? '' : 's'} for you` : '';
+  if (!g.available) return `${made} this week${did}. Subscriber and view changes show here once TubeDesk has two days of readings.`;
+  const subs = Number(g.subscribers) || 0, views = Number(g.views) || 0;
+  const moved = !subs && !views ? 'Subscribers and views did not move' : `You ${subs >= 0 ? 'gained' : 'lost'} ${n(Math.abs(subs))} subscriber${Math.abs(subs) === 1 ? '' : 's'} and ${views >= 0 ? 'added' : 'lost'} ${n(Math.abs(views))} views`;
+  const tail = !ups && subs <= 0 ? ' A week with no upload rarely grows a channel this size.' : '';
+  return `${moved} over the last ${g.days} day${g.days === 1 ? '' : 's'}. ${made}${did}.${tail}`;
+}
