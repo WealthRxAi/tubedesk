@@ -26,9 +26,11 @@ const SOURCE_READ = {
  * Read a channel. Any input may be missing (still loading, or analytics not granted).
  *   overview: /api/analytics/:id/overview   traffic: /api/analytics/:id/traffic
  *   videos:   list from /api/channels/:id/videos   health: /api/channels/:id/health
+ *   best:     { title, views, x, short } from the server's own ranking (each video against the uploads around it),
+ *             or null when it names none; leave undefined to rank here against the channel's median instead
  * Returns { headline, lines: [{ topic, text, tone, href }], first: { title, why, label, href } | null }.
  */
-export function readChannel({ overview = null, traffic = null, videos = null, health = null, results = null, days = 28, now = Date.now() } = {}) {
+export function readChannel({ overview = null, traffic = null, videos = null, health = null, results = null, best, days = 28, now = Date.now() } = {}) {
   const lines = [];
   let headline = null;
 
@@ -76,15 +78,16 @@ export function readChannel({ overview = null, traffic = null, videos = null, he
   // 4. What worked: the video furthest above this channel's usual result, among recent uploads.
   const list = (videos || []).filter(v => v.published_at && !v.is_live);
   let hit = null;
-  if (list.length >= 6) {
+  if (best) hit = { v: { title: best.title, view_count: best.views }, x: best.x, kind: !!best.short };
+  else if (best === undefined && list.length >= 6) {
     for (const kind of [true, false]) {
       const same = list.filter(v => !!v.is_short === kind);
       const usual = median(same.map(v => v.view_count || 0));
       if (same.length < 4 || usual < 5) continue;
       for (const v of same) { const x = (v.view_count || 0) / usual; if (x >= 3 && (!hit || x > hit.x)) hit = { v, x, kind }; }
     }
-    if (hit) lines.push({ topic: 'What worked', tone: 'good', href: '#/next', link: 'See ideas', text: `"${clip(hit.v.title)}" has ${n(hit.v.view_count)} views, ${hit.x >= 10 ? Math.round(hit.x) : hit.x.toFixed(1)} times your usual ${hit.kind ? 'Short' : 'video'}. Your next upload should stay on that subject.` });
   }
+  if (hit) lines.push({ topic: 'What worked', tone: 'good', href: '#/next', link: 'See ideas', text: `"${clip(hit.v.title)}"${Number.isFinite(hit.v.view_count) ? ` has ${n(hit.v.view_count)} views,` : ' did'} ${hit.x >= 10 ? Math.round(hit.x) : hit.x.toFixed(1)} times your usual ${hit.kind ? 'Short' : 'video'}. Your next upload should stay on that subject.` });
 
   // 5. Rhythm: when the last upload was.
   const last = list.map(v => Date.parse(v.published_at)).filter(Number.isFinite).sort((a, b) => b - a)[0];

@@ -256,3 +256,13 @@ test('a run of daily views is read as a trend, a best day and a strongest weekda
   assert.equal(readTrend(days.slice(0, 10)), '', 'too short to read');
   assert.equal(readTrend(days.map(d => ({ ...d, views: 0 }))), 'No views were recorded in this period.');
 });
+
+test('the home read uses the server ranking of the best video when it is given one', async () => {
+  const { readChannel } = await import('../src/cloud/pages/brief.js');
+  const now = Date.parse('2026-12-14T00:00:00Z');
+  const videos = Array.from({ length: 8 }, (_, i) => ({ id: 'v' + i, title: 'Video ' + i, is_short: true, view_count: i === 0 ? 900 : 50, published_at: new Date(now - (i + 2) * 86400000).toISOString() }));
+  const given = readChannel({ now, videos, best: { title: 'Ajna Is Not the Pineal Gland', x: 14, views: 357, short: true } });
+  assert.match(given.lines.find(l => l.topic === 'What worked').text, /^"Ajna Is Not the Pineal Gland" has 357 views, 14 times your usual Short/);
+  assert.equal(readChannel({ now, videos, best: null }).lines.find(l => l.topic === 'What worked'), undefined, 'the server named none, so none is claimed');
+  assert.match(readChannel({ now, videos }).lines.find(l => l.topic === 'What worked').text, /"Video 0"/, 'no server ranking: ranked against the channel median');
+});
