@@ -18,6 +18,11 @@ CREATE TABLE IF NOT EXISTS email_prefs (
   email_opt_out INTEGER NOT NULL DEFAULT 0,
   changed_at TEXT
 );
+CREATE TABLE IF NOT EXISTS email_contact (
+  account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,             -- where account emails go when the sign-in address cannot get mail
+  changed_at TEXT
+);
 CREATE TABLE IF NOT EXISTS email_sent (
   account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   kind TEXT NOT NULL,              -- welcome | day1 | day3 | weekly
@@ -36,6 +41,24 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const validEmail = e => typeof e === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 200;
 
 const stats = { sent: 0, skipped: 0, failed: 0 };
+// A YouTube Brand Account signs in with a made-up address at pages.plusgoogle.com that does not receive mail.
+export const isRelayAddress = e => /@pages\.plusgoogle\.com$/i.test(String(e || '').trim());
+export function contactEmail(accountId) { return cdb.prepare('SELECT email FROM email_contact WHERE account_id = ?').get(accountId)?.email || null; }
+/** Set (or, with an empty value, clear) the address account emails go to. Returns the address, null when cleared, or false when it is not a usable address. */
+export function setContactEmail(accountId, email) {
+  const e = String(email ?? '').trim().toLowerCase();
+  if (!e) { cdb.prepare('DELETE FROM email_contact WHERE account_id = ?').run(accountId); return null; }
+  if (!validEmail(e) || isRelayAddress(e)) return false;
+  cdb.prepare('INSERT INTO email_contact (account_id, email, changed_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET email = excluded.email, changed_at = excluded.changed_at').run(accountId, e, new Date().toISOString());
+  return e;
+}
+/** Where this account's emails go: the address the person gave, else the sign-in address if it can get mail, else null. */
+export function mailTo(account) {
+  if (!account) return null;
+  const given = contactEmail(account.id);
+  if (given) return given;
+  return validEmail(account.email) && !isRelayAddress(account.email) ? account.email : null;
+}
 export const emailReady = () => !!env('TUBEDESK_RESEND_API_KEY');
 export const emailStats = () => ({ ...stats, ready: emailReady() });
 
@@ -105,7 +128,8 @@ const hello = account => `Hi ${String(account.name || '').trim().split(/\s+/)[0]
  * is no address. kind is the sent marker (welcome, day1, day3, weekly).
  */
 export async function sendProductEmail(account, kind, { subject, lines, button = null }, { now = Date.now(), repeatAfterMs = null } = {}) {
-  if (!validEmail(account?.email)) return { skipped: 'no valid address' };
+  const to = mailTo(account);
+  if (!to) return { skipped: 'no valid address' };
   if (optedOut(account.id)) return { skipped: 'unsubscribed' };
   if (!emailReady()) { stats.skipped++; return { skipped: 'no email key' }; } // not marked as sent: it goes out once email is set up, if still due
   if (!claim(account.id, kind, { now, repeatAfterMs })) return { skipped: 'already sent' };
@@ -113,7 +137,7 @@ export async function sendProductEmail(account, kind, { subject, lines, button =
   const footerText = [`You get this because you have a TubeDesk account. Unsubscribe: ${unsub}`, POSTAL_ADDRESS];
   const body = compose({ greeting: hello(account), lines, button, footer: footerText });
   const html = body.html.replace(esc(footerText[0]), `You get this because you have a TubeDesk account. <a href="${esc(unsub)}" style="color:#5b6472">Unsubscribe</a>`);
-  return sendEmail({ to: account.email, subject, text: body.text, html, kind, headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
+  return sendEmail({ to, subject, text: body.text, html, kind, headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }
 
 export function sendWelcome(account, opts) {
@@ -143,11 +167,12 @@ const longDate = t => new Date(t).toLocaleDateString('en-US', { timeZone: 'Ameri
  * it carries the postal address but no unsubscribe link. Sent once per kind.
  */
 async function sendServiceEmail(account, kind, { subject, lines, button }, { now = Date.now() } = {}) {
-  if (!validEmail(account?.email)) return { skipped: 'no valid address' };
+  const to = mailTo(account);
+  if (!to) return { skipped: 'no valid address' };
   if (!emailReady()) { stats.skipped++; return { skipped: 'no email key' }; }
   if (!claim(account.id, kind, { now })) return { skipped: 'already sent' };
   const body = compose({ greeting: hello(account), lines, button, footer: ['You get this because it changes what your TubeDesk account includes.', POSTAL_ADDRESS] });
-  return sendEmail({ to: account.email, subject, text: body.text, html: body.html, kind });
+  return sendEmail({ to, subject, text: body.text, html: body.html, kind });
 }
 /** The paid-plans notice for one account, if one is due now. Accounts made before the paid date are founding members. */
 export async function paidNoticeFor(account, { now = Date.now() } = {}) {
@@ -207,7 +232,7 @@ async function weeklyContent(account, channelId) {
  *   day 7 and every 7 days after: the weekly summary (only for an account with a channel)
  */
 export async function lifecycleFor(account, { now = Date.now() } = {}) {
-  if (!emailReady() || !validEmail(account.email)) return null;
+  if (!emailReady() || !mailTo(account)) return null;
   const notice = await paidNoticeFor(account, { now });
   if (notice) return notice;
   if (optedOut(account.id)) return null;

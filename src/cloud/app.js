@@ -26,7 +26,7 @@ import { hostedApi } from './research-routes.js';
 import { publicTools } from './public-tools.js';
 import { track, trackOnce, touch, forgetAccount } from './events.js';
 import { featuresOff, isOff, OFF_MESSAGE, hit } from './limits.js';
-import { sendWelcome, sendTeamInvite, readUnsubscribeToken, setOptOut, optedOut } from './email.js';
+import { sendWelcome, sendTeamInvite, readUnsubscribeToken, setOptOut, optedOut, mailTo, setContactEmail } from './email.js';
 import { buildExport } from './export.js';
 import { withActor, changeHooks } from '../services/changelog.js';
 import * as ops from './ops.js';
@@ -305,7 +305,7 @@ export function createCloudApp() {
       limits: { channels: l.channels, seats: l.seats, competitors: l.competitors, uploadMb: l.uploadMb, shortsPerMonth: l.shortsPerMonth },
       usage: { shorts: control.usageGet(req.account.id, 'shorts') },
       features: { postToYouTube: hostedPublishOn(), off: featuresOff() },
-      launchFree: launchFree(), support: SUPPORT_EMAIL(), emails: { product: !optedOut(req.user.id) }, ...(ops.isAdmin(req.user) ? { admin: true } : {}),
+      launchFree: launchFree(), support: SUPPORT_EMAIL(), emails: { product: !optedOut(req.user.id), to: mailTo(req.account), needsAddress: !mailTo(req.account) }, ...(ops.isAdmin(req.user) ? { admin: true } : {}),
       channels: channels.map(c => ({ id: c.id, title: c.title, handle: c.handle, thumbnail: c.thumbnail, authorized: c.authorized, subscribers: c.subscriber_count })),
     });
   });
@@ -428,6 +428,17 @@ export function createCloudApp() {
     if (typeof req.body?.product !== 'boolean') return res.status(400).json({ error: 'Send {"product": true} or {"product": false}.' });
     setOptOut(req.user.id, !req.body.product);
     res.json({ emails: { product: !optedOut(req.user.id) } });
+  });
+
+  // Where account emails go, for an account whose sign-in address cannot get mail (a YouTube Brand Account) or
+  // whose owner prefers another inbox. An empty value goes back to the sign-in address.
+  app.put('/api/account/contact-email', requireAccount, requireOwner, apiLimit, (req, res) => {
+    const was = mailTo(req.account);
+    const set = setContactEmail(req.account.id, req.body?.email);
+    if (set === false) return res.status(400).json({ error: 'That does not look like an email address that can get mail. Use the inbox you read.' });
+    const to = mailTo(req.account);
+    if (!was && to && Date.now() - Date.parse(req.account.created_at) < 7 * 86400_000) sendWelcome(req.account).catch(() => {}); // the welcome they missed, once
+    res.json({ emails: { product: !optedOut(req.user.id), to, needsAddress: !to } });
   });
 
   // Uploads cost disk and server time: the kill switch and a per-account hourly ceiling come before any byte is read.

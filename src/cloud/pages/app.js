@@ -2,6 +2,27 @@
 // Everything shown comes from the signed-in account; every piece of text is set as text, never as HTML.
 import { $, h, fill, num, when, ApiError, api, store, state, view, enc, notice, problem, busy, loading, setTitle, loadMe, loadHome } from './ui.js';
 
+// ---------- where account emails go ----------
+/** A one-line form for the inbox account emails go to. done() runs after a save. */
+function addressForm(done, { label = 'Save', value = '' } = {}) {
+  const msg = h('div', {});
+  const input = h('input', { type: 'email', name: 'email', value, placeholder: 'you@example.com', 'aria-label': 'Email address', autocomplete: 'email', maxlength: '200', required: '' });
+  const save = h('button', { class: 'button small', type: 'submit' }, label);
+  const form = h('form', { class: 'inline' }, input, save);
+  form.addEventListener('submit', busy(save, async () => {
+    try { await api('/api/account/contact-email', { method: 'PUT', body: { email: input.value } }); await loadMe(); done(); } catch (e) { fill(msg, problem(e)); }
+  }));
+  return h('div', {}, form, msg);
+}
+/** Shown on Home to an owner whose sign-in address cannot get mail (a YouTube Brand Account). */
+function addressAsk() {
+  if (state.me.role !== 'owner' || !state.me.emails?.needsAddress) return null;
+  const box = h('div', {});
+  fill(box, notice('Your channel signs in with a YouTube Brand Account, which has no inbox. Where should TubeDesk send your weekly summary and notices about your plan?', 'warn',
+    addressForm(() => fill(box, notice(`Saved. Emails go to ${state.me.emails.to}.`, 'good')))));
+  return box;
+}
+
 // ---------- the home screen ----------
 function standing(home) {
   const s = home.report?.score;
@@ -51,7 +72,7 @@ async function showHome() {
   const dated = home.stale ? notice(`${home.reason === 'allowance' ? 'Today\'s YouTube data allowance is used up' : 'YouTube could not be reached'}, so these numbers are from ${home.asOf ? when(home.asOf) : 'the last update'}. TubeDesk will try again by itself.`, 'warn') : null;
   const board = h('div', { class: 'dash' });
   const slot = todayCards(home).find(c => /publish/i.test(c.querySelector('.kind')?.textContent || ''));
-  fill(view, h('section', { class: 'view' }, dated, board, slot ? h('div', { class: 'today' }, slot) : null));
+  fill(view, h('section', { class: 'view' }, addressAsk(), dated, board, slot ? h('div', { class: 'today' }, slot) : null));
   const { drawDashboard } = await import('./dash.js');
   drawDashboard(home, board);
 }
@@ -642,7 +663,9 @@ async function showAccount() {
     h('p', { class: 'sub', style: 'margin-top:12px' }, state.me.channels.length < state.me.limits.channels ? 'Sign in with the Google account that manages another channel to add it here.' : `Your plan includes ${state.me.limits.channels} channel${state.me.limits.channels === 1 ? '' : 's'}.`),
     state.me.channels.length < state.me.limits.channels ? h('a', { class: 'button quiet', href: '/auth/google?add=1' }, 'Add another channel') : h('a', { class: 'button quiet', href: '#/plan' }, 'See plans'),
     h('h2', { class: 'gap' }, 'Emails'),
-    h('ul', { class: 'rows' }, h('li', {}, h('div', { class: 'head' }, h('div', {}, 'Tips and your weekly summary', h('div', { class: 'meta' }, state.me.emails?.product === false ? 'Off. You only get emails about your account itself.' : `On. Sent to ${state.me.user.email || 'your Google address'}.`)), mail))),
+    h('ul', { class: 'rows' },
+      h('li', {}, h('div', { class: 'head' }, h('div', {}, 'Tips and your weekly summary', h('div', { class: 'meta' }, state.me.emails?.product === false ? 'Off. You only get emails about your account itself.' : state.me.emails?.to ? `On. Sent to ${state.me.emails.to}.` : 'On, but there is no inbox to send them to yet.')), mail)),
+      owner ? h('li', {}, h('div', {}, h('div', {}, 'Send account emails to'), h('div', { class: 'meta' }, state.me.emails?.to || 'No inbox yet. Your sign-in address cannot get mail.'), addressForm(showAccount, { label: state.me.emails?.to ? 'Change' : 'Save', value: state.me.emails?.to || '' }))) : null),
     owner ? h('div', { class: 'block' }, h('h2', {}, 'Your data'), h('p', { class: 'sub' }, 'Download a copy of everything TubeDesk stores for this account: your channels, reports, changes and settings. Video files are listed by name, not included. Sign-in keys are never included.'), get) : null,
     owner ? h('div', { class: 'block' }, h('h2', {}, 'Delete everything'), h('p', { class: 'sub' }, 'Removes your account, your stored data and TubeDesk\'s access to your Google account. You can also remove access yourself in your ', h('a', { href: 'https://security.google.com/settings/security/permissions' }, 'Google security settings'), '.'), del) : null,
   ));
