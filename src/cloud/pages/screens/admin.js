@@ -22,6 +22,33 @@ function backupNow() {
   return h('div', { class: 'gap' }, btn, msg);
 }
 
+const KINDS = { welcome: 'Welcome', paid_notice: 'Paid-plans notice', paid_reminder: 'Paid-plans reminder', day1: 'Day-1 nudge', day3: 'Day-3 nudge', weekly: 'Weekly summary' };
+function emailCard(e) {
+  if (!e) return null;
+  const since = e.sinceStart;
+  const value = !e.ready ? 'Off' : e.lastFailure && (!e.lastSentAt || e.lastFailure.at > e.lastSentAt) ? 'Failing' : 'Working';
+  const sub = !e.ready ? 'TUBEDESK_RESEND_API_KEY is not set, so no email is sent.'
+    : `Since the server started: ${num(since.sent)} sent, ${num(since.failed)} failed, ${num(since.skipped)} skipped. From ${e.from}.${e.lastFailure ? ` Last failure ${at(e.lastFailure.at)} (${e.lastFailure.kind}, ${e.lastFailure.reason}${e.lastFailure.error ? `, ${e.lastFailure.error}` : ''}).` : ''}`;
+  return stat('Sending', value, sub);
+}
+function emailKinds(e) {
+  if (!e?.byKind?.length) return h('p', { class: 'sub' }, 'No email has been marked as sent yet.');
+  return h('ul', { class: 'runs' }, e.byKind.map(k => h('li', {},
+    h('span', { class: 'what' }, KINDS[k.kind] || k.kind.replace(/_/g, ' ')),
+    h('span', { class: 'when' }, `${num(k.accounts)} account${k.accounts === 1 ? '' : 's'}, last ${at(k.lastAt)}`))));
+}
+function emailTest() {
+  const msg = h('div', {});
+  const btn = h('button', { class: 'button small', type: 'button' }, 'Send a test email to me');
+  btn.addEventListener('click', busy(btn, async () => {
+    try {
+      const r = await api('/api/admin/email-test', { method: 'POST', body: {} });
+      fill(msg, notice(`Sent to ${r.to}. Resend message id: ${r.id || 'not given'}. Check that inbox (and Spam).`, 'good'));
+    } catch (e) { fill(msg, problem(e)); }
+  }));
+  return h('div', { class: 'gap' }, btn, msg);
+}
+
 export default async function () {
   setTitle('Service status');
   fill(view, loading('Checking the service…'));
@@ -43,6 +70,10 @@ export default async function () {
       stat('Backups', b.on ? (b.lastAt ? at(b.lastAt) : 'None yet') : 'Off', b.on ? `${num(b.kept)} kept on the server${b.lastBytes ? `, the newest is ${size(b.lastBytes)}` : ''}. ${b.offsite ? 'A copy also goes to your storage bucket.' : 'No off-site copy is set up.'}` : 'Backups are switched off for this server.'),
     ),
     b.on ? backupNow() : null,
+    h('h3', { class: 'gap' }, 'Email'),
+    h('div', { class: 'today' }, emailCard(s.email)),
+    emailKinds(s.email),
+    s.email?.ready ? emailTest() : null,
     h('h2', { class: 'gap' }, 'From sign-up to regular use, last 30 days'),
     s.funnel?.steps?.length ? h('ul', { class: 'runs' }, s.funnel.steps.map(st => h('li', {}, h('span', { class: 'what' }, String(st.name).replace(/_/g, ' ')), h('span', { class: 'when' }, `${st.accounts.toLocaleString()} account${st.accounts === 1 ? '' : 's'}`)))) : h('p', { class: 'sub' }, 'No activity recorded yet.'),
     h('p', { class: 'sub' }, `Active in the last 7 days: ${(s.funnel?.activeLast7Days || 0).toLocaleString()} accounts. Counted by TubeDesk itself; no outside tracker is used.`),

@@ -9,6 +9,7 @@ import { effectivePlan, PLANS } from './plans.js';
 import { platformQuota } from './quota.js';
 import { adminEmails, backupsOff } from './config.js';
 import { listLocalBackups, s3Config } from './backup.js';
+import { emailSummary } from './email.js';
 
 const db = control.control;
 db.exec('CREATE TABLE IF NOT EXISTS ops_heartbeat (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL)');
@@ -103,6 +104,7 @@ export function adminStatus() {
     backups: { on: !backupsOff() && !!(process.env.TUBEDESK_BACKUP_KEY || '').trim(), offsite: !!s3Config(), kept: backups.length, lastAt: backups[0]?.at || null, lastBytes: backups[0]?.bytes || null },
     jobs: runs,
     funnel: funnel({}), // sign-up to first report to paid, last 30 days, from TubeDesk's own event counts
+    email: emailSummary(), // counts only: set up or not, sent/failed since start, accounts per kind of email
   };
 }
 
