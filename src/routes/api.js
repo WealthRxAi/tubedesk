@@ -468,6 +468,7 @@ api.post('/radar/scores/:id/link', (req, res) => res.json({ updated: radar.linkS
 // ---------- phone alerts ----------
 api.get('/notify/config', (req, res) => { const c = notifier.config(); res.json({ ...c, ntfyTopic: c.ntfyTopic ? '••••' + c.ntfyTopic.slice(-4) : '', webhookUrl: c.webhookUrl ? '••••' + c.webhookUrl.slice(-6) : '', channels: notifier.channelsConfigured(c), defaultKinds: notifier.DEFAULT_KINDS, quietNow: notifier.inQuietHours() }); });
 api.post('/notify/test', w(async (req, res) => res.json(await notifier.test())));
+api.post('/notify/setup', w(async (req, res) => res.json(await notifier.setupPhone())));
 api.get('/notify/log', (req, res) => res.json(notifier.log(Number(req.query.limit || 50))));
 
 // ---------- impressions + CTR (YouTube Reporting API reach reports) ----------
@@ -796,6 +797,7 @@ AUTOPILOT, IDEAS, CTR, PHONE
   POST /api/autopilot/assets  {videoId, kind:"source"|"thumbnail", path}   link a video's source file (needed for Shorts) or add a thumbnail to its bank
   GET  /api/reach/:channelId                    impressions + CTR from the Reporting API (daily, ~2-day delay)
   POST /api/notify/test                         send a test alert to the configured phone channels
+  POST /api/notify/setup                        one-step phone alerts: private ntfy topic + test + QR code (Mac only)
 
 VOICEOVER (your HeyGen cloned voice, or ElevenLabs — keys in Settings → Voiceover) AND THUMBNAILS
   POST /api/media/voiceover {"text":"script…","provider":"heygen|elevenlabs (optional)","voiceId":"optional"}       → {"file":"/abs/vo.mp3","duration":12.4,"words":[{word,start,end}],"groups":[{text,start,end}]}

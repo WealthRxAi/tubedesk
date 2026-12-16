@@ -2,7 +2,9 @@
 // ntfy push (free app, no account), or any webhook (Slack, Discord, n8n…). Quiet hours hold messages and send
 // them when the quiet window ends. Every message is logged in notify_log.
 import { spawn } from 'node:child_process';
-import { db, getSetting, registerSchema } from '../db.js';
+import crypto from 'node:crypto';
+import { db, getSetting, setSetting, registerSchema } from '../db.js';
+import { qrSvg } from '../lib/qr.js';
 
 registerSchema(`
 CREATE TABLE IF NOT EXISTS notify_log (
@@ -171,6 +173,31 @@ export async function test() {
   const chans = channelsConfigured(c);
   if (!chans.length) throw Object.assign(new Error(c.imessageTo && !c.imessageAvailable ? 'iMessage only works when TubeDesk runs on a Mac. Add an ntfy topic or webhook instead.' : 'Add an iMessage number/Apple ID, an ntfy topic or a webhook URL first.'), { status: 400 });
   return notify({ kind: 'test', title: 'TubeDesk test: phone alerts are working', body: 'Breakouts, lagging uploads, autopilot changes and your daily idea list will arrive here.', force: true });
+}
+
+/**
+ * One-step phone alerts. If no ntfy topic is set yet, TubeDesk picks a private one (96 random bits, so nobody can
+ * guess it and read or send your alerts), saves it, and sends a test message to it. The answer carries the topic, its
+ * link and a QR code of the link for the phone: in the free ntfy app tap + and enter the topic, or scan the code. Calling it again keeps the
+ * same topic and re-sends the test. iMessage and webhook settings are left as they are and also get the test.
+ */
+export async function setupPhone() {
+  let topic = getSetting('notify_ntfy_topic', '');
+  const created = !topic;
+  if (created) { topic = `tubedesk-${crypto.randomBytes(12).toString('hex')}`; setSetting('notify_ntfy_topic', topic); }
+  const server = config().ntfyServer.replace(/\/$/, '');
+  const subscribeUrl = `${server}/${encodeURIComponent(topic)}`;
+  let result;
+  try { result = await test(); } catch (e) { result = { sent: [], errors: [e.message] }; }
+  const sent = result.sent || [], errors = result.errors || [];
+  return {
+    created, topic, server, subscribeUrl, qrSvg: qrSvg(subscribeUrl), sent, errors,
+    steps: [
+      'On your phone, install the free ntfy app (App Store or Google Play). No account is needed.',
+      `In ntfy, tap + and subscribe to the topic ${topic}${server === 'https://ntfy.sh' ? '' : ` on the server ${server}`}. Or scan this code with the phone camera: it opens that topic's page, which has a Subscribe button.`,
+      'The test message TubeDesk just sent appears in ntfy. From now on breakouts, lagging uploads, autopilot changes and the morning ideas arrive there.',
+    ],
+  };
 }
 
 export function log(limit = 50) { return db.prepare('SELECT * FROM notify_log ORDER BY id DESC LIMIT ?').all(limit); }

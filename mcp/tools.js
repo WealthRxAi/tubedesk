@@ -87,6 +87,7 @@ export const TOOLS = [
     inputSchema: { type: 'object', required: ['input'], properties: { input: { type: 'string' }, kind: { type: 'string', enum: ['owned', 'competitor'], default: 'owned' }, ownedChannelId: { type: 'string' }, note: { type: 'string' } } } },
   { name: 'connect_account', description: 'Start connecting an account that needs the owner\'s consent: "google" (YouTube analytics + uploads; one sign-in per channel — pick the brand account on Google\'s screen), "tiktok" (stats + publishing; one sign-in per brand account), "instagram" (publishing + reels radar; token per account → add_instagram_account). Returns the link to open on the Mac running TubeDesk, or the exact steps. Only the consent click is manual.',
     inputSchema: { type: 'object', required: ['service'], properties: { service: { type: 'string', enum: ['google', 'tiktok', 'instagram'] }, channel: { type: 'string', description: 'the brand (YouTube channel) this account belongs to' } } } },
+  { name: 'setup_phone_alerts', description: 'One-step phone alerts on the Mac running TubeDesk: picks a private ntfy topic if none is set, sends a test, and returns the topic, the subscribe link and the steps for the phone (install the free ntfy app, subscribe to the topic). Safe to call again: keeps the same topic.', inputSchema: { type: 'object', properties: {} } },
   { name: 'test_notification', description: 'Send a test alert to the configured phone channels (iMessage, ntfy, webhook) and report which ones delivered.', inputSchema: { type: 'object', properties: {} } },
   { name: 'remote_access', description: 'How AI apps outside this Mac (ChatGPT, Claude web/phone, Gemini, Grok) reach TubeDesk: the public HTTPS address (Tailscale Funnel), the MCP connector URL, the OpenAPI URL, connected apps and whether the tunnel is up. action "enable" turns the tunnel on (only from the Mac).',
     inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['status', 'enable'], default: 'status' } } } },
@@ -182,6 +183,7 @@ export function createToolRunner(call) {
       return call('POST', '/api/channels', { input: a.input, kind: 'owned' });
     }
     case 'connect_account': return call('GET', `/api/setup/connect/${encodeURIComponent(a.service)}${q({ channel: a.channel })}`);
+    case 'setup_phone_alerts': { const r = await call('POST', '/api/notify/setup', {}); if (r && typeof r === 'object') delete r.qrSvg; return r; }
     case 'test_notification': return call('POST', '/api/notify/test', {});
     case 'remote_access': return a.action === 'enable' ? call('POST', '/api/remote/enable', {}) : call('GET', '/api/remote/status');
     case 'brands': return call('GET', '/api/brands');

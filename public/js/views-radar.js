@@ -307,18 +307,30 @@
         <div class="row" style="flex-wrap:wrap;margin-top:8px">${[['autopilot_titles', 'Titles', s.titles], ['autopilot_thumbnails', 'Thumbnails', s.thumbnails], ['autopilot_auto_revert', 'Auto-revert losers', s.autoRevert], ['autopilot_shorts', 'Include Shorts', s.shorts]].map(([k, l, v]) => h`<label class="row mini"><input type="checkbox" data-k="${k}" ${v ? 'checked' : ''}> ${l}</label>`).join('')}</div>
       </div>
       <div class="card"><h2>Phone alerts <span class="badge ${nc.channels.length ? 'ok' : 'warn'}">${nc.channels.length ? nc.channels.join(' + ') : 'not set up'}</span></h2>
-        <p class="mini">Breakouts, lagging uploads, autopilot changes and the morning idea list. Free: iMessage is sent by this Mac's Messages app; ntfy is a free phone app (pick any private topic name).</p>
+        <p class="mini">Breakouts, lagging uploads, autopilot changes and the morning idea list. Free: <b>Set up phone alerts</b> picks a private topic for the free ntfy phone app and shows a code to scan. Or have this Mac's Messages app text you, or post to a webhook.</p>
         <div class="form cols"><label class="f">iMessage to (phone or Apple ID)${nc.imessageAvailable ? '' : h` <span class="badge warn">Mac only</span>`}<input data-k="notify_imessage_to" value="${settingsAll.notify_imessage_to || ''}" placeholder="+1 813 555 0100"></label>
           <label class="f">ntfy topic<input data-k="notify_ntfy_topic" value="${settingsAll.notify_ntfy_topic || ''}" placeholder="tubedesk-yourname-7x2"></label>
           <label class="f">Webhook (Slack, Discord, n8n…)<input data-k="notify_webhook_url" value="${settingsAll.notify_webhook_url || ''}" placeholder="https://hooks…"></label>
           <label class="f">Quiet hours (held, then sent as one digest)<input data-k="notify_quiet" value="${nc.quiet}" placeholder="22-7"></label></div>
-        <div class="row" style="margin-top:10px"><button id="ntest" class="sm">Send a test</button><span class="mini">${nc.quietNow ? 'Quiet hours now — the test is sent anyway.' : ''}</span></div>
+        <div class="row" style="margin-top:10px">${nc.channels.length ? '' : h`<button id="nsetup" class="sm primary">Set up phone alerts</button> `}<button id="ntest" class="sm">Send a test</button><span class="mini">${nc.quietNow ? 'Quiet hours now — the test is sent anyway.' : ''}</span></div>
+        <div id="nsetupout"></div>
       </div></div>
       <div class="card" style="margin-top:14px"><h2>Thumbnail bank & source files</h2><p class="mini">Give the autopilot better thumbnails to choose from: upload alternates for a recent video, or point it at the video's source file on this Mac (it then cuts frames and adds bold text). Videos published through TubeDesk already have their source file.</p>
         ${recent.length ? h`<table><tbody>${recent.map(v => h`<tr><td><div class="vt"><img class="thumb sm" src="${v.thumbnail || ''}"><div class="t">${v.title}</div></div></td><td><span class="mini" data-assets="${v.video_id}">…</span></td><td style="white-space:nowrap"><input type="file" accept="image/*" multiple data-upfor="${v.video_id}" style="display:none"><button class="sm" data-up="${v.video_id}">Add thumbnails</button> <button class="sm" data-src="${v.video_id}">Source file…</button> <button class="sm" data-run="${v.video_id}">Run now</button></td></tr>`).join('')}</tbody></table>` : empty('Recent uploads appear here once the live watch has seen them.')}</div>
       <h2 style="margin:18px 0 10px">Changes and suggestions</h2>${actions.length ? h`<div class="stack">${actions.map(actionCard).join('')}</div>` : empty('Nothing yet — the autopilot acts only when an upload lags.')}`;
     const save = async (k, v) => { await api('/settings', { method: 'PUT', body: { [k]: v } }); toast('Saved', 'ok'); };
     body.querySelectorAll('[data-k]').forEach(el => el.onchange = () => save(el.dataset.k, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value.trim()));
+    const setupBtn = body.querySelector('#nsetup');
+    if (setupBtn) setupBtn.onclick = async e => {
+      busy(e.target, true);
+      try {
+        const r = await api('/notify/setup', { method: 'POST' });
+        const out = body.querySelector('#nsetupout');
+        out.innerHTML = h`<div class="note ${r.sent.length ? 'ok' : 'warn'}" style="margin-top:10px"><div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap"><div data-qr style="flex:none"></div><ol class="mini" style="margin:0;padding-left:18px">${r.steps.map(x => h`<li>${x}</li>`).join('')}</ol></div><p class="mini">Topic <code>${r.topic}</code> · <a href="${r.subscribeUrl}" target="_blank" rel="noopener">${r.subscribeUrl}</a>${r.errors.length ? h` · Test not delivered: ${r.errors.join(' · ')}` : ''}</p></div>`;
+        out.querySelector('[data-qr]').innerHTML = r.qrSvg; // made on this Mac by src/lib/qr.js: only rects and paths
+        e.target.remove(); toast(r.sent.length ? 'Phone alerts set up — scan the code' : 'Topic saved; the test did not go out', r.sent.length ? 'ok' : undefined);
+      } catch (x) { err(x); busy(e.target, false); }
+    };
     body.querySelector('#ntest').onclick = async e => { busy(e.target, true); try { const r = await api('/notify/test', { method: 'POST' }); r.errors?.length ? toast(r.errors.join(' · ')) : toast(`Sent via ${r.sent.join(' + ')}`, 'ok'); } catch (x) { err(x); } busy(e.target, false); };
     const wireActions = root => {
       root.querySelectorAll('[data-approve]').forEach(b => b.onclick = async () => { busy(b, true); try { await api(`/autopilot/actions/${b.dataset.approve}/approve`, { method: 'POST' }); toast('Applied', 'ok'); autopilot(body); } catch (x) { err(x); busy(b, false); } });
