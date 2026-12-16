@@ -41,7 +41,7 @@ const publicUrl = () => (getSetting('public_base_url', '') || '').replace(/\/$/,
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const validEmail = e => typeof e === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 200;
 
-const stats = { sent: 0, skipped: 0, failed: 0 };
+const stats = { sent: 0, skipped: 0, failed: 0, lastSentAt: null, lastFailure: null };
 // A YouTube Brand Account signs in with a made-up address at pages.plusgoogle.com that does not receive mail.
 export const isRelayAddress = e => /@pages\.plusgoogle\.com$/i.test(String(e || '').trim());
 export function contactEmail(accountId) { return cdb.prepare('SELECT email FROM email_contact WHERE account_id = ?').get(accountId)?.email || null; }
@@ -77,10 +77,35 @@ export async function sendEmail({ to, subject, text, html = null, kind = 'other'
       body: JSON.stringify({ from: from(), to: [to], subject: String(subject).slice(0, 200), text, ...(html ? { html } : {}), ...(headers ? { headers } : {}), tags: [{ name: 'kind', value: String(kind).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) }] }),
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) { stats.failed++; console.error('[email]', kind, 'failed with status', res.status); return { failed: `status ${res.status}` }; }
-    stats.sent++;
+    if (!res.ok) { stats.failed++; stats.lastFailure = { at: new Date().toISOString(), kind, reason: `status ${res.status}`, error: typeof j?.name === 'string' ? j.name.slice(0, 60) : null }; console.error('[email]', kind, 'failed with status', res.status); return { failed: `status ${res.status}` }; }
+    stats.sent++; stats.lastSentAt = new Date().toISOString();
     return { sent: true, id: j.id || null };
-  } catch (e) { stats.failed++; console.error('[email]', kind, 'could not be sent:', e.name); return { failed: 'unreachable' }; }
+  } catch (e) { stats.failed++; stats.lastFailure = { at: new Date().toISOString(), kind, reason: 'unreachable', error: e?.name || null }; console.error('[email]', kind, 'could not be sent:', e.name); return { failed: 'unreachable' }; }
+}
+
+/**
+ * For the owner's status page: is email set up, what has this server sent since it started, and how many accounts
+ * have each kind of email marked as sent. Counts only: no addresses, no message text.
+ */
+export function emailSummary() {
+  const byKind = cdb.prepare('SELECT kind, COUNT(*) AS accounts, MAX(sent_at) AS last_at FROM email_sent GROUP BY kind ORDER BY kind').all()
+    .map(r => ({ kind: r.kind, accounts: r.accounts, lastAt: r.last_at }));
+  const optedOutCount = cdb.prepare('SELECT COUNT(*) AS n FROM email_prefs WHERE email_opt_out = 1').get().n;
+  return { ready: emailReady(), from: from(), sinceStart: { sent: stats.sent, skipped: stats.skipped, failed: stats.failed }, lastSentAt: stats.lastSentAt, lastFailure: stats.lastFailure, byKind, optedOut: optedOutCount };
+}
+
+/**
+ * The owner's "send a test email to me" button: one plain account email to the given address, so the owner can see
+ * that sending works end to end and read Resend's message id. Not marked as sent anywhere; never to anyone else.
+ */
+export function sendTestEmail(to, { name = '' } = {}) {
+  const when = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' });
+  const body = compose({
+    greeting: `Hi ${String(name || '').trim().split(/\s+/)[0] || 'there'},`,
+    lines: [`This is a test email from your TubeDesk server, sent ${when} (New York time) from the Service status page.`, `If it arrived, account emails, the welcome email and the paid-plans notice can reach people too. They are sent from ${from()}.`],
+    footer: [POSTAL_ADDRESS],
+  });
+  return sendEmail({ to, subject: 'TubeDesk test email: sending works', text: body.text, html: body.html, kind: 'admin_test' });
 }
 
 // ---------- unsubscribe ----------

@@ -27,7 +27,7 @@ import { hostedApi } from './research-routes.js';
 import { publicTools } from './public-tools.js';
 import { track, trackOnce, touch, forgetAccount } from './events.js';
 import { featuresOff, isOff, OFF_MESSAGE, hit } from './limits.js';
-import { sendWelcome, sendTeamInvite, readUnsubscribeToken, setOptOut, optedOut, mailTo, setContactEmail } from './email.js';
+import { sendWelcome, sendTeamInvite, readUnsubscribeToken, setOptOut, optedOut, mailTo, setContactEmail, sendTestEmail, emailReady } from './email.js';
 import { buildExport } from './export.js';
 import { withActor, changeHooks } from '../services/changelog.js';
 import * as ops from './ops.js';
@@ -340,6 +340,17 @@ export function createCloudApp() {
     res.setHeader('Cache-Control', 'no-store');
     res.json(ops.adminStatus());
   });
+  // "Send a test email to me": proves sending works end to end and returns Resend's message id. Only to the owner's
+  // own address (the one their account emails go to, else the sign-in address); never to an address from the request.
+  app.post('/api/admin/email-test', apiLimit, w(async (req, res, next) => {
+    if (!req.user || !ops.isAdmin(req.user)) return next('route');
+    res.setHeader('Cache-Control', 'no-store');
+    if (!emailReady()) return res.status(409).json({ error: 'Email is not set up on this server: TUBEDESK_RESEND_API_KEY is missing.' });
+    const to = (req.account && mailTo(req.account)) || req.user.email;
+    const r = await sendTestEmail(to, { name: req.user.name });
+    if (r.sent) return res.json({ sent: true, id: r.id, to });
+    res.status(502).json({ error: r.skipped ? `Not sent: ${r.skipped}.` : `Resend did not accept it (${r.failed}). The server log has the details.`, to });
+  }));
   // "Back up now": the same job that runs every night.
   app.post('/api/admin/backup', apiLimit, w(async (req, res, next) => {
     if (!req.user || !ops.isAdmin(req.user)) return next('route');

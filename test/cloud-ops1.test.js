@@ -41,7 +41,8 @@ async function startBare(env) {
 // ---------- stand-ins for the S3 bucket and for Stripe ----------
 const S3 = { objects: new Map(), requests: [], failPuts: 0 };
 const STRIPE = { calls: [], fail: [] };
-let s3srv, stripeSrv;
+const RESEND = { emails: [], fail: [] };
+let s3srv, stripeSrv, resendSrv;
 const listen = handler => new Promise(r => { const s = http.createServer(handler); s.listen(0, '127.0.0.1', () => r(s)); });
 const bodyOf = req => new Promise(r => { const parts = []; req.on('data', d => parts.push(d)); req.on('end', () => r(Buffer.concat(parts))); });
 
@@ -83,7 +84,15 @@ before(async () => {
     if (status) { res.writeHead(status, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'stand-in failure' } })); }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'cs_1', url: 'https://checkout.stripe.test/pay/cs_1' }));
   });
-  mainEnv = { TUBEDESK_SECRET_KEY: SECRET, TUBEDESK_BACKUP_KEY: BACKUP_KEY, TUBEDESK_ADMIN_EMAILS: 'Alice@Example.com, someone@else.example',
+  resendSrv = await listen(async (req, res) => {
+    const body = JSON.parse((await bodyOf(req)).toString() || '{}');
+    const status = RESEND.fail.shift();
+    if (status) { res.writeHead(status, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ name: 'validation_error', message: 'stand-in failure' })); }
+    const id = `em_${RESEND.emails.length + 1}`;
+    RESEND.emails.push({ id, auth: req.headers.authorization, ...body });
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id }));
+  });
+  mainEnv = { TUBEDESK_RESEND_API_KEY: 're_test_ops', RESEND_API_BASE: `http://127.0.0.1:${resendSrv.address().port}`, TUBEDESK_SECRET_KEY: SECRET, TUBEDESK_BACKUP_KEY: BACKUP_KEY, TUBEDESK_ADMIN_EMAILS: 'Alice@Example.com, someone@else.example',
     TUBEDESK_BACKUP_S3_ENDPOINT: `http://127.0.0.1:${s3srv.address().port}`, TUBEDESK_BACKUP_S3_BUCKET: 'test-bucket', TUBEDESK_BACKUP_S3_ACCESS_KEY: S3_KEYS.access, TUBEDESK_BACKUP_S3_SECRET_KEY: S3_KEYS.secret, TUBEDESK_BACKUP_S3_PREFIX: 'nightly/',
     TUBEDESK_STRIPE_SECRET_KEY: 'sk_test_x', TUBEDESK_STRIPE_WEBHOOK_SECRET: 'whsec_x', TUBEDESK_STRIPE_PRICE_CREATOR_MONTH: 'price_creator', STRIPE_API_BASE: `http://127.0.0.1:${stripeSrv.address().port}` };
   s = await boot(port(), mainEnv);
@@ -92,7 +101,7 @@ before(async () => {
   aliceId = (await alice.call('/api/me')).json.account.id; bobId = (await bob.call('/api/me')).json.account.id;
   await loaded(alice); await loaded(bob);
 });
-after(() => { s?.stop(); s3srv?.close(); stripeSrv?.close(); });
+after(() => { s?.stop(); s3srv?.close(); stripeSrv?.close(); resendSrv?.close(); });
 
 // ---------- TASK-202: start-up check ----------
 test('the server refuses to start when a required setting is missing, and says which one', () => {
@@ -205,6 +214,49 @@ test('the status numbers are for the owner only: everyone else gets a 404', asyn
   // the screen's code is served, and draws only through textContent helpers
   const js = await (await fetch(s.base + '/screens/admin.js')).text();
   assert.match(js, /needsChannel = false/); assert.ok(!/innerHTML/.test(js));
+});
+
+// ---------- email check on the owner's status page ----------
+test('the owner can see email health and send a test email to themselves; nobody else can', async () => {
+  const kind = e => e.tags?.find(t => t.name === 'kind')?.value;
+  // signed out and non-owners get the same 404 as any unknown address, and nothing is sent
+  const before = RESEND.emails.length;
+  assert.equal((await fetch(s.base + '/api/admin/email-test', { method: 'POST', headers: { origin: s.base } })).status, 404);
+  assert.equal((await bob.call('/api/admin/email-test', { method: 'POST', body: {} })).status, 404);
+  assert.equal(RESEND.emails.length, before);
+
+  // the welcome emails from signing in went out and are counted, with no address in the numbers
+  // (the welcome emails are sent in the background at sign-in: wait for both to finish)
+  let st;
+  for (let i = 0; i < 50; i++) { st = (await alice.call('/api/admin/status')).json.email; if (st.sinceStart.sent >= 2) break; await sleep(100); }
+  assert.equal(st.ready, true);
+  assert.equal(st.from, 'TubeDesk <support@gettubedesk.com>');
+  assert.ok(st.sinceStart.sent >= 2 && st.sinceStart.failed === 0);
+  assert.deepEqual(st.byKind.find(k => k.kind === 'welcome')?.accounts, 2);
+  assert.ok(!JSON.stringify(st).includes('alice@example.com') && !JSON.stringify(st).includes('carol@example.com'));
+
+  // the test email goes only to the owner, through Resend, and the answer carries Resend's message id
+  const r = await alice.call('/api/admin/email-test', { method: 'POST', body: { to: 'someone-else@example.com' } });
+  assert.equal(r.status, 200);
+  const sent = RESEND.emails.at(-1);
+  assert.deepEqual(r.json, { sent: true, id: sent.id, to: 'alice@example.com' });
+  assert.deepEqual(sent.to, ['alice@example.com']);
+  assert.equal(kind(sent), 'admin_test');
+  assert.equal(sent.auth, 'Bearer re_test_ops');
+  assert.match(sent.subject, /test email/i);
+  assert.equal((await alice.call('/api/admin/status')).json.email.sinceStart.sent, st.sinceStart.sent + 1);
+
+  // a refusal from Resend is reported plainly and shows on the status page
+  RESEND.fail.push(422);
+  const bad = await alice.call('/api/admin/email-test', { method: 'POST', body: {} });
+  assert.equal(bad.status, 502);
+  assert.match(bad.json.error, /status 422/);
+  st = (await alice.call('/api/admin/status')).json.email;
+  assert.equal(st.lastFailure.kind, 'admin_test'); assert.equal(st.lastFailure.reason, 'status 422'); assert.equal(st.lastFailure.error, 'validation_error');
+
+  // the screen has the button and still draws only through textContent helpers
+  const js = await (await fetch(s.base + '/screens/admin.js')).text();
+  assert.match(js, /Send a test email to me/); assert.ok(!/innerHTML/.test(js));
 });
 
 // ---------- TASK-210: retries and stale answers ----------
