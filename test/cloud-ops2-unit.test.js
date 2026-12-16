@@ -290,6 +290,39 @@ test('the emails job: day-1 nudge, day-3 AI app, weekly from day 7, each once, n
   delete process.env.TUBEDESK_RESEND_API_KEY;
 });
 
+test('a Brand Account address gets no mail until the owner gives an inbox, then everything goes there', async () => {
+  process.env.TUBEDESK_RESEND_API_KEY = 're_test_key';
+  const brand = account({ email: 'the-unseen-map-4142602437714318376@pages.plusgoogle.com' });
+  assert.equal(email.isRelayAddress(brand.email), true);
+  assert.equal(email.isRelayAddress('Someone@Gmail.com'), false);
+  assert.equal(email.mailTo(brand), null, 'the Brand Account address cannot get mail');
+  mail.length = 0;
+  assert.deepEqual(await email.sendWelcome(brand), { skipped: 'no valid address' });
+  assert.equal(mail.length, 0);
+  assert.deepEqual(email.emailsSent(brand.id), [], 'not marked as sent, so it can still go out later');
+
+  assert.equal(email.setContactEmail(brand.id, 'not an address'), false);
+  assert.equal(email.setContactEmail(brand.id, 'x@pages.plusgoogle.com'), false, 'another relay address is refused');
+  assert.equal(email.setContactEmail(brand.id, '  Owner@Example.com '), 'owner@example.com');
+  assert.equal(email.mailTo(brand), 'owner@example.com');
+  assert.equal((await email.sendWelcome(brand)).sent, true);
+  assert.deepEqual(mail.at(-1).body.to, ['owner@example.com']);
+
+  // an ordinary account keeps its sign-in address until the owner picks another inbox, and can go back
+  const plain = account();
+  assert.equal(email.mailTo(plain), plain.email);
+  email.setContactEmail(plain.id, 'other@example.com');
+  assert.equal(email.mailTo(plain), 'other@example.com');
+  assert.equal(email.setContactEmail(plain.id, ''), null);
+  assert.equal(email.mailTo(plain), plain.email);
+
+  // the daily emails job skips a Brand Account with no inbox instead of sending into nowhere
+  const now = Date.now();
+  const stuck = account({ email: 'b-1@pages.plusgoogle.com', created_at: new Date(now - 1.5 * DAY).toISOString() });
+  assert.equal(await email.lifecycleFor(stuck, { now }), null);
+  delete process.env.TUBEDESK_RESEND_API_KEY;
+});
+
 test('the data export holds the account\'s rows and no secrets', async () => {
   const a = account();
   const { saveTokens } = await import('../src/youtube/oauth.js');

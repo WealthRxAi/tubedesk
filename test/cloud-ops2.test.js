@@ -221,6 +221,19 @@ test('the welcome email went out on sign-up, and its link unsubscribes in one cl
   assert.equal(ctl(c => c.prepare('SELECT email_opt_out o FROM email_prefs').get().o), 1);
 });
 
+test('the owner can choose the inbox account emails go to, and go back to the sign-in address', async () => {
+  let me = await s.call('/api/me');
+  assert.equal(me.emails.to, 'alice@example.com'); assert.equal(me.emails.needsAddress, false);
+  assert.equal((await req(s.cookie, '/api/account/contact-email', { method: 'PUT', body: { email: 'nope' } })).status, 400);
+  assert.equal((await req(s.cookie, '/api/account/contact-email', { method: 'PUT', body: { email: 'a@pages.plusgoogle.com' } })).status, 400);
+  const set = await req(s.cookie, '/api/account/contact-email', { method: 'PUT', body: { email: 'Alice.Inbox@Example.com' } });
+  assert.equal(set.status, 200); assert.equal(set.json.emails.to, 'alice.inbox@example.com');
+  assert.equal((await s.call('/api/me')).emails.to, 'alice.inbox@example.com');
+  assert.equal(mailTo('alice.inbox@example.com', 'welcome').length, 0, 'no second welcome for someone who already had an inbox');
+  const back = await req(s.cookie, '/api/account/contact-email', { method: 'PUT', body: { email: '' } });
+  assert.equal(back.json.emails.to, 'alice@example.com');
+});
+
 test('a channel connected to one account cannot be connected to another', async () => {
   bob = await signIn(s.base, 'bob'); // bob's Google account manages the same YouTube channel
   assert.match(bob.location, /channels=taken/);
