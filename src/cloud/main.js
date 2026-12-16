@@ -11,6 +11,7 @@ const { closeAll } = await import('../db.js');
 const { createCloudApp } = await import('./app.js');
 const { closeControl } = await import('./control.js');
 const { startCloudScheduler, stopCloudScheduler } = await import('./scheduler.js');
+const { applyServerTimeouts } = await import('./timeouts.js');
 
 process.on('unhandledRejection', e => console.error('[unhandled]', e?.stack || e));
 let app;
@@ -20,6 +21,7 @@ const server = app.listen(PORT, process.env.TUBEDESK_BIND || '0.0.0.0', () => {
   console.log(`TubeDesk Cloud listening on port ${PORT}`);
   if (process.env.TUBEDESK_NO_SCHEDULER !== '1') startCloudScheduler();
 });
+applyServerTimeouts(server); // large video uploads outlast Node's 300 s request limit; see timeouts.js
 
 // Shutdown (the host sends SIGTERM before every deploy and restart): stop taking new requests, let the ones in
 // flight finish for up to 20 seconds, then fold the write-ahead logs in and close every database.

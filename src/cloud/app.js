@@ -21,6 +21,7 @@ import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
 import { installQuotaLedger, platformQuota } from './quota.js';
 import { runHostedTool } from './tools.js';
 import { uploadRoutes, installUploads } from './uploads.js';
+import { requestDeadlines } from './timeouts.js';
 import { hostedPublishOn } from './plans.js';
 import { hostedApi } from './research-routes.js';
 import { publicTools } from './public-tools.js';
@@ -110,6 +111,7 @@ export function createCloudApp() {
   };
   installUploads();
   const app = express();
+  app.use(requestDeadlines()); // first, so an upload is timed by its own rules before any other middleware runs
   app.disable('x-powered-by');
   // How many proxies sit in front (Railway: 1). With none, a caller could fake its address and dodge the per-address limits.
   const hops = process.env.TUBEDESK_TRUST_PROXY;
