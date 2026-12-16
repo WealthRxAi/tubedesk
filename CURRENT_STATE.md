@@ -3,3 +3,4 @@
 ## Recent changes
 
 - 2026-12-16 · S1-eng-tubedesk-readme-hero · README opens with mkt's launch hero (pitch, quick start, feature map) above the screenshots.
+- 2026-12-16 · S1-eng-tubedesk-upload · Hosted video uploads no longer cut off after 300 s (Node's default request limit); uploads get a 4 h cap and a 120 s stall timeout, everything else keeps 300 s.
