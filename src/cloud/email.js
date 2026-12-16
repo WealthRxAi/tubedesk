@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS email_sent (
   n INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (account_id, kind)
 );
+CREATE TABLE IF NOT EXISTS email_meta (key TEXT PRIMARY KEY, value TEXT); -- one-time fixes that have run
 `);
 
 export const POSTAL_ADDRESS = 'LLCreativity LLC, 11185 Egeria Dr, Odessa, Florida 33556';
@@ -101,12 +102,33 @@ export function setOptOut(accountId, out = true) {
 // ---------- sent markers ----------
 const sentRow = (accountId, kind) => cdb.prepare('SELECT sent_at, n FROM email_sent WHERE account_id = ? AND kind = ?').get(accountId, kind) || null;
 /** Claim the right to send (before sending, so two runs at once cannot both send). False when already claimed. */
+/** Marks kind as sent before sending, so two runs cannot both send it. Returns false when it is not due, else a release(). */
 function claim(accountId, kind, { now = Date.now(), repeatAfterMs = null } = {}) {
   return cdb.transaction(() => {
     const row = sentRow(accountId, kind);
     if (row && (repeatAfterMs === null || now - Date.parse(row.sent_at) < repeatAfterMs)) return false;
     cdb.prepare('INSERT INTO email_sent (account_id, kind, sent_at) VALUES (?, ?, ?) ON CONFLICT(account_id, kind) DO UPDATE SET sent_at = excluded.sent_at, n = n + 1').run(accountId, kind, new Date(now).toISOString());
-    return true;
+    // a send that did not go out puts the marker back as it was, so the email is tried again on the next run
+    return () => row
+      ? cdb.prepare('UPDATE email_sent SET sent_at = ?, n = ? WHERE account_id = ? AND kind = ?').run(row.sent_at, row.n, accountId, kind)
+      : cdb.prepare('DELETE FROM email_sent WHERE account_id = ? AND kind = ?').run(accountId, kind);
+  })();
+}
+async function sendClaimed(release, message) {
+  const r = await sendEmail(message);
+  if (!r.sent) release();
+  return r;
+}
+/**
+ * One-time fix: before gettubedesk.com was verified for sending (15 Dec 2026) every send failed but was still marked
+ * as sent, so the paid-plans notice never reached anyone. Clears those markers once. Returns how many were cleared.
+ */
+export function releaseUndeliveredNotices({ before = '2026-12-15T21:00:00.000Z' } = {}) {
+  return cdb.transaction(() => {
+    if (cdb.prepare("SELECT 1 FROM email_meta WHERE key = 'released_undelivered_notices'").get()) return 0;
+    const n = cdb.prepare("DELETE FROM email_sent WHERE kind = 'paid_notice' AND sent_at < ?").run(before).changes;
+    cdb.prepare("INSERT INTO email_meta (key, value) VALUES ('released_undelivered_notices', ?)").run(new Date().toISOString());
+    return n;
   })();
 }
 export const emailsSent = accountId => cdb.prepare('SELECT kind, sent_at, n FROM email_sent WHERE account_id = ? ORDER BY kind').all(accountId);
@@ -132,12 +154,13 @@ export async function sendProductEmail(account, kind, { subject, lines, button =
   if (!to) return { skipped: 'no valid address' };
   if (optedOut(account.id)) return { skipped: 'unsubscribed' };
   if (!emailReady()) { stats.skipped++; return { skipped: 'no email key' }; } // not marked as sent: it goes out once email is set up, if still due
-  if (!claim(account.id, kind, { now, repeatAfterMs })) return { skipped: 'already sent' };
+  const release = claim(account.id, kind, { now, repeatAfterMs });
+  if (!release) return { skipped: 'already sent' };
   const unsub = unsubscribeUrl(account.id);
   const footerText = [`You get this because you have a TubeDesk account. Unsubscribe: ${unsub}`, POSTAL_ADDRESS];
   const body = compose({ greeting: hello(account), lines, button, footer: footerText });
   const html = body.html.replace(esc(footerText[0]), `You get this because you have a TubeDesk account. <a href="${esc(unsub)}" style="color:#5b6472">Unsubscribe</a>`);
-  return sendEmail({ to, subject, text: body.text, html, kind, headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
+  return sendClaimed(release, { to, subject, text: body.text, html, kind, headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }
 
 export function sendWelcome(account, opts) {
@@ -170,9 +193,10 @@ async function sendServiceEmail(account, kind, { subject, lines, button }, { now
   const to = mailTo(account);
   if (!to) return { skipped: 'no valid address' };
   if (!emailReady()) { stats.skipped++; return { skipped: 'no email key' }; }
-  if (!claim(account.id, kind, { now })) return { skipped: 'already sent' };
+  const release = claim(account.id, kind, { now });
+  if (!release) return { skipped: 'already sent' };
   const body = compose({ greeting: hello(account), lines, button, footer: ['You get this because it changes what your TubeDesk account includes.', POSTAL_ADDRESS] });
-  return sendEmail({ to, subject, text: body.text, html: body.html, kind });
+  return sendClaimed(release, { to, subject, text: body.text, html: body.html, kind });
 }
 /** The paid-plans notice for one account, if one is due now. Accounts made before the paid date are founding members. */
 export async function paidNoticeFor(account, { now = Date.now() } = {}) {
