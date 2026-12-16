@@ -19,8 +19,9 @@ for (const k of ['TUBEDESK_LAUNCH_PLAN', 'TUBEDESK_OFF', 'TUBEDESK_RESEND_API_KE
 
 // a stand-in for Resend that keeps what it was sent
 const mail = [];
+let mailFails = 0; // the next n sends are refused, as Resend does before a domain is verified
 const resend = await new Promise(r => {
-  const s = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { mail.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(b || '{}') }); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'em_' + mail.length })); }); });
+  const s = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d); req.on('end', () => { if (mailFails > 0) { mailFails--; res.writeHead(403, { 'content-type': 'application/json' }); return res.end('{"message":"domain not verified"}'); } mail.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(b || '{}') }); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: 'em_' + mail.length })); }); });
   s.listen(0, '127.0.0.1', () => r(s));
 });
 process.env.RESEND_API_BASE = `http://127.0.0.1:${resend.address().port}`;
@@ -287,6 +288,42 @@ test('the emails job: day-1 nudge, day-3 AI app, weekly from day 7, each once, n
   email.setOptOut(gone.id, false);
   await JOBS.emails({ now: now + 7 * DAY });
   assert.equal(mail.filter(m => m.body.to[0] === gone.email).length, 1);
+  delete process.env.TUBEDESK_RESEND_API_KEY;
+});
+
+test('a send that fails is not marked as sent, so it goes out on the next run', async () => {
+  process.env.TUBEDESK_RESEND_API_KEY = 're_test_key';
+  const a = account();
+  mail.length = 0; mailFails = 1;
+  assert.ok((await email.sendWelcome(a)).failed, 'Resend refused it');
+  assert.deepEqual(email.emailsSent(a.id), [], 'not marked as sent');
+  assert.equal((await email.sendWelcome(a)).sent, true, 'the next try sends it');
+  assert.deepEqual(email.emailsSent(a.id).map(r => r.kind), ['welcome']);
+  assert.deepEqual(await email.sendWelcome(a), { skipped: 'already sent' });
+
+  // a repeating email that fails keeps its last real send time
+  const now = Date.now();
+  await email.sendProductEmail(a, 'weekly', { subject: 's', lines: ['x'] }, { now: now - 8 * DAY, repeatAfterMs: 7 * DAY });
+  const before = email.emailsSent(a.id).find(r => r.kind === 'weekly');
+  mailFails = 1;
+  assert.ok((await email.sendProductEmail(a, 'weekly', { subject: 's', lines: ['x'] }, { now, repeatAfterMs: 7 * DAY })).failed);
+  assert.deepEqual(email.emailsSent(a.id).find(r => r.kind === 'weekly'), before);
+  delete process.env.TUBEDESK_RESEND_API_KEY;
+});
+
+test('paid-plans notices marked before sending was set up are cleared once, so they go out', async () => {
+  process.env.TUBEDESK_RESEND_API_KEY = 're_test_key';
+  const now = Date.now();
+  const stuck = account({ created_at: new Date(now - 10 * DAY).toISOString() });
+  const later = account({ created_at: new Date(now - 10 * DAY).toISOString() });
+  const put = (id, kind, at) => control.control.prepare('INSERT INTO email_sent (account_id, kind, sent_at) VALUES (?, ?, ?)').run(id, kind, at);
+  put(stuck.id, 'paid_notice', '2026-12-13T15:05:00.000Z');
+  put(stuck.id, 'welcome', '2026-12-08T15:05:00.000Z');
+  put(later.id, 'paid_notice', '2026-12-16T15:05:00.000Z');
+  assert.ok(email.releaseUndeliveredNotices() >= 1);
+  assert.deepEqual(email.emailsSent(stuck.id).map(r => r.kind), ['welcome'], 'only the notice is cleared');
+  assert.deepEqual(email.emailsSent(later.id).map(r => r.kind), ['paid_notice'], 'a notice sent after the fix stays');
+  assert.equal(email.releaseUndeliveredNotices(), 0, 'it runs only once');
   delete process.env.TUBEDESK_RESEND_API_KEY;
 });
 

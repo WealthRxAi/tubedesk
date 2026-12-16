@@ -130,5 +130,12 @@ export function startCloudScheduler() {
     }, { timezone: 'UTC' }));
   }
   console.log('[scheduler] hosted jobs:', plan.map(([n, e]) => `${n} "${e}" UTC`).join(', '));
+  // Notices that failed before sending was set up go out once, a minute after start, instead of waiting a day.
+  import('./email.js').then(({ releaseUndeliveredNotices }) => {
+    const n = releaseUndeliveredNotices();
+    if (!n) return;
+    console.log('[emails] retrying', n, 'paid-plans notice(s) that never went out');
+    setTimeout(() => JOBS.emails().then(r => console.log('[emails] catch-up', { sent: r.sent, failed: r.failed })).catch(e => console.error('[emails] catch-up', e.message)), 60_000).unref?.();
+  }).catch(e => console.error('[emails] release', e.message));
 }
 export function stopCloudScheduler() { for (const t of tasks.splice(0)) t.stop(); }
