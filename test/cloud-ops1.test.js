@@ -226,7 +226,9 @@ test('the owner can see email health and send a test email to themselves; nobody
   assert.equal(RESEND.emails.length, before);
 
   // the welcome emails from signing in went out and are counted, with no address in the numbers
-  let st = (await alice.call('/api/admin/status')).json.email;
+  // (the welcome emails are sent in the background at sign-in: wait for both to finish)
+  let st;
+  for (let i = 0; i < 50; i++) { st = (await alice.call('/api/admin/status')).json.email; if (st.sinceStart.sent >= 2) break; await sleep(100); }
   assert.equal(st.ready, true);
   assert.equal(st.from, 'TubeDesk <support@gettubedesk.com>');
   assert.ok(st.sinceStart.sent >= 2 && st.sinceStart.failed === 0);
