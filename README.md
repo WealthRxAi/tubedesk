@@ -1,6 +1,26 @@
 # TubeDesk
 
-A self-hosted YouTube channel desk for the channels you own: analytics, keyword research, outliers, competitor tracking, packaging tools, an AI coach, production helpers and a comment inbox. It runs on your own machine against Google's free APIs and your existing Claude Code install, so there is nothing to subscribe to.
+**Your own YouTube research desk. Self-hosted, MIT-licensed, built for the channels you run.**
+
+Keyword trees with a demand score, outliers and breakouts, competitor snapshots, owner analytics and a comments inbox that groups what your viewers keep asking. It runs at `localhost:4949` on your machine, against your own YouTube API quota, and your data never leaves your computer.
+
+```bash
+git clone https://github.com/WealthRxAi/tubedesk && cd tubedesk
+npm install && npm start   # open http://localhost:4949
+```
+
+Needs Node 20+, a Google Cloud project with the YouTube Data API v3 and YouTube Analytics API, and Claude Code on your PATH or an Anthropic API key for the AI coach.
+
+| You get | Where |
+| --- | --- |
+| Keyword trees, long-tail and question lists, demand score | Keywords |
+| Outliers and breakouts across your channels and competitors | Outliers |
+| Daily competitor snapshots, comparisons and alerts | Competitors |
+| Retention, traffic sources, audience, revenue (owner) | Analytics |
+| Title, tag, chapter and thumbnail checks, A/B planning | Packaging |
+| Viewer questions clustered, AI reply drafts | Comments |
+
+Free and open source. If it helps your channel, a star helps other creators find it.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.jpg" width="49%" alt="Dashboard: channel score, Analytics API numbers, breakouts">
