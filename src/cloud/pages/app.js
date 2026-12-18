@@ -1,6 +1,6 @@
 // The TubeDesk web app. No framework and no build step: one module that draws each screen from the hosted API.
 // Everything shown comes from the signed-in account; every piece of text is set as text, never as HTML.
-import { answerReport, answerShorts } from './answers.js';
+import { answerReport, answerShorts, answerDo, answerChanges } from './answers.js';
 import { $, h, fill, num, when, ApiError, api, store, state, view, enc, notice, problem, busy, loading, setTitle, loadMe, loadHome } from './ui.js';
 
 // ---------- where account emails go ----------
@@ -255,6 +255,7 @@ async function showGrowth() {
 async function showDo() {
   setTitle('Do it for me');
   const replies = h('div', {}, loading('Looking for unanswered questions…'));
+  const lead = h('p', { class: 'headline answer' }, 'Looking for what is waiting for you…');
   const ranks = h('div', {}, loading());
   const kw = h('input', { type: 'text', placeholder: 'A search phrase, for example: how to shape sourdough', 'aria-label': 'Search phrase to track', maxlength: '80' });
   const add = h('button', { class: 'button', type: 'submit' }, 'Track it');
@@ -270,6 +271,8 @@ async function showDo() {
     } catch (e) { fill(ranks, problem(e)); }
   }
   fill(view, h('section', { class: 'view' },
+    h('h2', {}, 'Do it for me'),
+    lead,
     h('h2', {}, 'Answer your viewers'),
     h('p', { class: 'sub' }, 'Questions on your videos that nobody has answered. Write the reply; TubeDesk posts it as your channel when you press the button.'),
     replies,
@@ -295,7 +298,8 @@ async function showDo() {
   drawRanks();
   try {
     const c = await api(`/api/comments?channel=${enc(state.channelId)}&owner=${enc(state.channelId)}&pages=2`);
-    const open = (c.threads || []).filter(t => t.isQuestion && !t.ownerReplied && !t.isOwner).slice(0, 6);
+    const waiting = (c.threads || []).filter(t => t.isQuestion && !t.ownerReplied && !t.isOwner), open = waiting.slice(0, 6);
+    lead.textContent = answerDo({ open: waiting.length, shown: open.length });
     fill(replies, open.length ? h('ul', { class: 'rows' }, open.map(t => {
       const text = h('textarea', { 'aria-label': `Reply to ${t.author}`, placeholder: 'Your reply', maxlength: '2000' });
       const out = h('div', {});
@@ -309,7 +313,7 @@ async function showDo() {
       }));
       return h('li', {}, h('div', {}, t.text), h('div', { class: 'meta' }, `${t.author}${t.likes ? `, ${t.likes} likes` : ''}`), h('div', { class: 'editor' }, text, h('div', { class: 'acts' }, send), out));
     })) : h('p', { class: 'sub' }, 'No unanswered questions on your recent videos.'));
-  } catch (e) { fill(replies, problem(e)); }
+  } catch (e) { fill(replies, problem(e)); lead.textContent = 'TubeDesk could not read your comments just now. The rest of this page still works.'; }
 }
 
 // ---------- Shorts and thumbnails ----------
@@ -502,8 +506,10 @@ async function showChanges() {
   const { changes } = await api(`/api/changes?channelId=${enc(state.channelId)}&limit=200`);
   const out = h('div', {});
   const worked = h('div', {});
+  const lead = h('p', { class: 'headline answer' }, answerChanges({ changes }));
   if (state.channelId) api(`/api/analytics/${enc(state.channelId)}/fix-results`).then(({ results }) => {
     if (!results.length || !view.contains(worked)) return;
+    lead.textContent = answerChanges({ changes, results });
     const tone = { worked: 'good', worse: 'bad' };
     fill(worked, h('h3', {}, 'Did it work?'),
       h('p', { class: 'sub' }, 'For each day you made fixes: the changed videos in the days after, against the same days before and against the rest of your channel.'),
@@ -513,6 +519,7 @@ async function showChanges() {
   }).catch(() => { /* the list below still shows */ });
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Recent changes'),
+    lead,
     h('p', { class: 'sub' }, 'Every change TubeDesk made on YouTube for you, newest first: who made it, what changed and when. Undo puts back what was there before.'), out, worked,
     changes.length ? h('ul', { class: 'rows changes' }, changes.map(c => {
       const undo = h('button', { class: 'button small quiet', type: 'button' }, 'Undo');
