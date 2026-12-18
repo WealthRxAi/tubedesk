@@ -37,10 +37,9 @@ export const APPLICATION = {
   publisher: { '@id': SITE + '#org' }, isAccessibleForFree: true,
   offers: [
     { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', url: SITE + 'pricing.html' },
-    { '@type': 'Offer', name: 'Creator', price: '9', priceCurrency: 'USD', url: SITE + 'pricing.html', validFrom: '2027-01-12',
-      priceSpecification: { '@type': 'UnitPriceSpecification', price: '9', priceCurrency: 'USD', unitCode: 'MON', referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' } } },
-    { '@type': 'Offer', name: 'Agency', price: '49', priceCurrency: 'USD', url: SITE + 'pricing.html', validFrom: '2027-01-12',
-      priceSpecification: { '@type': 'UnitPriceSpecification', price: '49', priceCurrency: 'USD', unitCode: 'MON', referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' } } },
+    // Google's app results read price and priceCurrency only; the billing period goes in the description.
+    { '@type': 'Offer', name: 'Creator', price: '9', priceCurrency: 'USD', url: SITE + 'pricing.html', validFrom: '2027-01-12', description: '$9 a month or $79 a year, from January 12, 2027. 5 channels.' },
+    { '@type': 'Offer', name: 'Agency', price: '49', priceCurrency: 'USD', url: SITE + 'pricing.html', validFrom: '2027-01-12', description: '$49 a month, from January 12, 2027. 25 channels, 10 team seats.' },
   ],
 };
 // Pages about the product itself carry the full SoftwareApplication; the rest point to it.
