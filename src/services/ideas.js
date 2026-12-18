@@ -66,7 +66,7 @@ export async function gatherSignals(channelId) {
   if (isAuthorized(channelId)) {
     try {
       const r = await analyticsQuery(channelId, { ...dateRange(28), metrics: 'views', dimensions: 'insightTrafficSourceDetail', filters: 'insightTrafficSourceType==YT_SEARCH', sort: '-views', maxResults: 15, ttl: 12 * 3600 });
-      r.rows.slice(0, 10).forEach((t, i) => signals.push({ id: 'S' + (i + 1), type: 'search term bringing you viewers', text: `"${t.insightTrafficSourceDetail}" — ${t.views} views in 28 days` }));
+      r.rows.slice(0, 10).forEach((t, i) => signals.push({ id: 'S' + (i + 1), type: 'search term bringing you viewers', text: `"${t.insightTrafficSourceDetail}" — ${Number(t.views || 0).toLocaleString('en-US')} views in 28 days` }));
     } catch { /* analytics optional */ }
   }
   // 4. New autocomplete suggestions since the last check, seeded from your strongest topics.

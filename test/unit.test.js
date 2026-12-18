@@ -284,7 +284,7 @@ test('dates in the app read as the creator\'s own days, whatever zone the browse
 test('a run of daily views is read as a trend, a best day and a strongest weekday', async () => {
   const { readTrend } = await import('../src/cloud/pages/brief.js');
   const days = Array.from({ length: 56 }, (_, i) => { const t = Date.parse('2026-10-12T00:00:00Z') + i * 86400000; const dow = new Date(t).getUTCDay(); return { day: new Date(t).toISOString().slice(0, 10), views: (i < 28 ? 100 : 150) * (dow === 0 ? 2 : 1) }; });
-  assert.equal(readTrend(days), 'The last four weeks averaged 171 views a day, up 50% on the four weeks before. Your best day was November 15, with 300. Sundays are your strongest day, 75% above an average day.');
+  assert.equal(readTrend(days), 'The last four weeks averaged 171 views a day, up 50% on the four weeks before. Your best day was November 15, with 300 views. Sundays are your strongest day, 75% above an average day.');
   assert.equal(readTrend(days.slice(0, 10)), '', 'too short to read');
   assert.equal(readTrend(days.map(d => ({ ...d, views: 0 }))), 'No views were recorded in this period.');
 });
