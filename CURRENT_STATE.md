@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-18 · seo/structured-data-aeo · Site: JSON-LD on every page (Organization, WebSite, SoftwareApplication with plan prices, FAQPage from each page's questions, breadcrumbs, demo VideoObject), keyword titles and descriptions under 160 characters, full share tags, legal/help pages get canonical and share tags, sitemap lastmod, robots.txt naming AI crawlers, llms.txt + llms-full.txt, 404 page, IndexNow key, "What is TubeDesk?" answer block on home. App: X-Robots-Tag noindex and robots.txt so app.gettubedesk.com does not compete with the site. Google Search Console: sitemap submitted.
 
 - 2026-12-18 · mobile-installable-web-app · TubeDesk installs from the browser: manifest and Home Screen icons, a service worker that keeps only the app's own files (never /api/, sign-in or account files) with an offline page and an "Update ready" prompt, a one-time iPhone "Add to Home Screen" hint, an Install button on Android/Chrome, and 44 pt tap targets and notch/home-indicator room on phones.
 - 2026-12-18 · main session · Removed a node_modules symlink committed by accident in the #42 merge; .gitignore now also ignores a node_modules link.

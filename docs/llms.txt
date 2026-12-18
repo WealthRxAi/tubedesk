@@ -1,0 +1,45 @@
+# TubeDesk
+
+> TubeDesk is a YouTube analytics and channel-fixing app from LLCreativity LLC. You sign in with Google, and it reads your channel in plain sentences, names the one thing to fix first, and applies title, tag and description fixes on YouTube only after you approve them, with one-click undo. It also works inside ChatGPT and Claude as a connector (https://app.gettubedesk.com/mcp).
+
+Key facts:
+
+- Website: https://gettubedesk.com. The app: https://app.gettubedesk.com (sign in with Google).
+- Price: everything is free until January 12, 2027. After that, Free stays $0 (1 channel), Creator is $9 a month or $79 a year (5 channels, fixes with undo, A/B title tests, Shorts), and Agency is $49 a month (25 channels, 10 seats). People who join before January 12, 2027 keep Creator at $6 a month.
+- No AI credits to buy: TubeDesk's AI features run inside the ChatGPT or Claude plan the user already has.
+- Changes to a channel happen only after the user approves them, and titles, tags and descriptions can be undone in one click.
+- Free tools with no sign-up: a channel check (https://app.gettubedesk.com/check) and a title checker (https://app.gettubedesk.com/title-checker).
+- A free, open-source Mac version exists at https://github.com/WealthRxAi/tubedesk.
+- TubeDesk uses YouTube API Services and is not affiliated with or endorsed by YouTube, Google, OpenAI or Anthropic.
+- Data: TubeDesk does not sell data, show ads, or use YouTube data to train AI models (see the privacy policy).
+
+## Product
+
+- [TubeDesk: YouTube analytics that tell you what to fix](https://gettubedesk.com/): TubeDesk reads your YouTube channel in plain sentences, names the one thing to fix first and applies it with undo. Free to start, $9 a month later.
+- [TubeDesk features: YouTube analytics, research and fixes](https://gettubedesk.com/features.html): YouTube analytics that explain themselves, video ideas from what already worked, fixes with undo, Shorts from your own video, and ChatGPT and Claude.
+- [YouTube analytics that explain themselves](https://gettubedesk.com/analytics.html): Views, watch time, subscribers and traffic sources, each with a sentence that says what it means. Every video against your own usual result.
+- [YouTube video ideas from what already worked](https://gettubedesk.com/research.html): Start from the videos that already beat your usual result, then see what people search for, look up any channel and track what competitors change.
+- [Fix YouTube titles, tags and descriptions, with undo](https://gettubedesk.com/optimize.html): See what is holding your channel back, preview each fix, apply it on YouTube, undo it in one click, and learn a week later whether it worked.
+- [Turn a long video into YouTube Shorts](https://gettubedesk.com/create.html): Upload a long video and TubeDesk cuts the strongest moments into upright Shorts with captions. Thumbnails from your own frames.
+- [Use TubeDesk in ChatGPT and Claude for your YouTube channel](https://gettubedesk.com/ai.html): Add TubeDesk to ChatGPT or Claude and ask about your channel in your own words. Nothing changes until you approve it.
+
+## Pricing and comparisons
+
+- [TubeDesk pricing: Free, Creator $9 a month, Agency $49](https://gettubedesk.com/pricing.html): TubeDesk is free until January 12, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.
+- [TubeDesk vs vidIQ vs TubeBuddy: prices and features compared](https://gettubedesk.com/compare.html): Prices, channels and AI limits for TubeDesk, vidIQ and TubeBuddy, with the date each price was checked.
+- [A vidIQ alternative that makes the fix](https://gettubedesk.com/vidiq-alternative.html): TubeDesk names the one thing to fix on your YouTube channel and applies it with undo. $9 a month from January 12, 2027; vidIQ Boost was $19.
+- [A TubeBuddy alternative with no extension](https://gettubedesk.com/tubebuddy-alternative.html): TubeDesk reads your YouTube channel in plain sentences and applies fixes with undo, with no browser extension. Creator is $9 a month from January 12, 2027.
+
+## Free tools and guides
+
+- [Free YouTube tools, no sign-up](https://gettubedesk.com/tools.html): Two free YouTube tools with no account: a channel check with upload rhythm, typical views and what to fix, and a title checker for phones and hooks.
+- [Free YouTube channel audit, no sign-up](https://gettubedesk.com/youtube-channel-audit.html): Audit any YouTube channel free: upload rhythm, typical views, an earnings estimate and what to fix in titles, descriptions and tags. No sign-up.
+- [Free YouTube title checker](https://gettubedesk.com/youtube-title-checker.html): Type a YouTube title and get a checklist: length, whether phones cut it off, the hook, numbers, stakes and clutter. Free, no sign-in, nothing saved.
+- [YouTube analytics in ChatGPT and Claude](https://gettubedesk.com/youtube-analytics-chatgpt-claude.html): Connect your YouTube channel to ChatGPT or Claude and ask about views, watch time, traffic and what to make next. Nothing changes until you approve.
+
+## Optional
+
+- [Help](https://gettubedesk.com/help.html): How to connect TubeDesk to ChatGPT and Claude, how undo works, and how to disconnect and delete.
+- [Privacy Policy](https://gettubedesk.com/privacy.html)
+- [Terms of Service](https://gettubedesk.com/terms.html)
+- [Every page as plain text](https://gettubedesk.com/llms-full.txt)

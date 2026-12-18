@@ -437,3 +437,6 @@ header.site nav .links.open { border: 0 !important; box-shadow: 0 20px 50px -20p
   .pg-frame .bar { height: 20px; }
   .pt { min-height: 0; }
 }
+
+/* "What is TubeDesk?": the one-paragraph answer search engines and AI assistants quote */
+.what { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.55; max-width: 62ch; margin: 0 0 32px; color: #1d1d1f; }

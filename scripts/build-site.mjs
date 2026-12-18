@@ -1,6 +1,7 @@
 // Builds the public site in docs/ from the page descriptions below. Run: node scripts/build-site.mjs
 // The legal pages and the help page are written by hand; this only replaces their header and footer.
-import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process';
+import { SITE, url, headTags, jsonLd, ROBOTS, llmsTxt, pageText, notFound, INDEXNOW_KEY } from './site-seo.mjs';
 const DOCS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs');
 const APP = 'https://app.gettubedesk.com';
 
@@ -38,24 +39,14 @@ const spec = (caption, head, rows) => `<div class="compare-scroll"><table class=
 ${rows.map(r => `<tr><th scope="row">${r[0]}</th>${r.slice(1).map(c => `<td>${c}</td>`).join('')}</tr>`).join('\n')}
 </tbody></table></div>`;
 const row = (h3, body, fig, flip) => `<div class="feature${flip ? ' flip' : ''}"><div class="say"><h3>${h3}</h3>${body}</div>${fig}</div>`;
-const SITE = 'https://gettubedesk.com/';
-const url = file => SITE + (file === 'index.html' ? '' : file);
-const page = ({ file, title, desc, body, og = 'shots/app-home.jpg' }) => `<!doctype html>
+const page = ({ file, title, desc, body, og = 'shots/app-home.jpg', ogAlt, crumb }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="${desc}">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="TubeDesk">
-<meta property="og:url" content="${url(file)}">
-<meta property="og:title" content="${title}">
-<meta property="og:description" content="${desc}">
-<meta property="og:image" content="https://gettubedesk.com/${og}">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="${url(file)}">
-<link rel="icon" href="tubedesk-icon.png">
+${headTags({ file, title, desc, og, ogAlt })}
+${jsonLd({ file, title, desc, body, crumb, docs: DOCS })}
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -92,7 +83,7 @@ const pages = [];
 
 const card = (lead, rest, visual) => `<article class="hl"><p>${lead} <span>${rest}</span></p><div class="hl-v" aria-hidden="true">${visual}</div></article>`;
 // The #google-data section is for Google OAuth verification: how TubeDesk uses Google data, shown before sign-in.
-pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: your YouTube channel, read for you', desc: 'Sign in with Google and TubeDesk tells you what is happening on your channel and the one thing to do first, then does it when you say yes.', body: `
+pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: YouTube analytics that tell you what to fix', crumb: 'Home', desc: 'TubeDesk reads your YouTube channel in plain sentences, names the one thing to fix first and applies it with undo. Free to start, $9 a month later.', body: `
   <section class="ap-hero">
     <h1>Your channel,<br>read for you.</h1>
     <p class="ap-sub">Sign in with Google. See what is happening, and what to do first.</p>
@@ -142,6 +133,18 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: you
     </div>
   </section>
 
+  <section class="ap-sec" id="what-is-tubedesk">
+    <div class="ap-head"><h2>What is TubeDesk?</h2></div>
+    <p class="what">TubeDesk is a YouTube analytics app that reads your channel in plain sentences, names the one thing to fix first, and makes the fix on YouTube when you say yes, with one-click undo. It works in your browser and inside ChatGPT and Claude. It is made by LLCreativity LLC.</p>
+    <div class="faq">
+    <details><summary>Is TubeDesk free?</summary><p>Yes, everything is free until January 12, 2027. After that the Free plan stays free for one channel, Creator is $9 a month for five channels, and Agency is $49 a month. People who join before January 12, 2027 keep Creator at $6 a month.</p></details>
+    <details><summary>Is TubeDesk a vidIQ or TubeBuddy alternative?</summary><p>Yes. TubeDesk covers channel analytics, research, title, tag and description fixes, A/B title tests and Shorts, for $9 a month instead of vidIQ Boost's $19 (list price on 22 November 2026). It needs no browser extension and no AI credits. See the <a href="compare.html">full comparison</a>.</p></details>
+    <details><summary>Can TubeDesk change my channel without asking?</summary><p>No. TubeDesk changes a title, tag or description, or replies to a comment, only after you approve it, and you can undo any title, tag or description change in one click.</p></details>
+    <details><summary>Does TubeDesk work with ChatGPT and Claude?</summary><p>Yes. Add <code>https://app.gettubedesk.com/mcp</code> as a connector in ChatGPT or Claude, approve it, and ask about your channel in your own words. It uses the ChatGPT or Claude plan you already have.</p></details>
+    <details><summary>What does TubeDesk do with my Google data?</summary><p>It reads your channel and YouTube Analytics to explain your numbers. It does not sell your data, show ads, or use your YouTube data to train AI models, and you can remove its access at any time.</p></details>
+    </div>
+  </section>
+
   <section class="ap-sec" id="google-data">
     <div class="ap-head"><h2>What TubeDesk does with your Google account.</h2></div>
     <div class="gdata">
@@ -182,7 +185,7 @@ const end = (h2 = 'See yours.') => `  <section class="ap-end">
   </section>`;
 const SAMPLE = '<p class="ap-note">Screens show a sample channel.</p>';
 
-pages.push({ file: 'features.html', title: 'Features | TubeDesk', desc: 'Analytics that explain themselves, research from what already worked, fixes with undo, Shorts from your own video, and TubeDesk inside ChatGPT and Claude.', body: `
+pages.push({ file: 'features.html', title: 'TubeDesk features: YouTube analytics, research and fixes', crumb: 'Features', desc: 'YouTube analytics that explain themselves, video ideas from what already worked, fixes with undo, Shorts from your own video, and ChatGPT and Claude.', body: `
 ${hero('Everything TubeDesk does.', 'Five things. One app.', go())}
   <section class="ap-sec first">
     <div class="fx">
@@ -215,7 +218,7 @@ ${sec('The full list.', specs([
 ${sec('Also in the free Mac version.', `<ul class="maclist"><li>Posting and scheduling to YouTube, Instagram and TikTok</li><li>Voiceover for Shorts and videos</li><li>Autopilot title and thumbnail tests</li><li>A browser extension for youtube.com</li></ul><p class="ap-note left">The Mac version is free and open source: <a href="https://github.com/WealthRxAi/tubedesk">github.com/WealthRxAi/tubedesk</a>. There is no mobile app.</p>`)}
 ${end()}` });
 
-pages.push({ file: 'analytics.html', title: 'YouTube analytics that explain themselves | TubeDesk', desc: 'Views, watch time, subscribers and traffic sources, each with a sentence that says what it means. Every video against your own usual result.', body: `
+pages.push({ file: 'analytics.html', title: 'YouTube analytics that explain themselves | TubeDesk', crumb: 'Analytics', desc: 'Views, watch time, subscribers and traffic sources, each with a sentence that says what it means. Every video against your own usual result.', body: `
 ${hero('Every number, explained.', 'Your own YouTube numbers, each with a sentence that says what it means.', go())}
   <section class="ap-sec first">${frame('app-home', 'The TubeDesk home screen: the channel read in sentences, the one thing to do first, and the numbers underneath.', 2880, 1800)}${SAMPLE}</section>
 ${sec('Get the highlights.', pts([
@@ -232,7 +235,7 @@ ${sec('The details.', specs(DASH_SPEC.map(r => [r[0], r[1], r[2]]), ['On screen'
   </section>
 ${end()}` });
 
-pages.push({ file: 'research.html', title: 'Know what to make next | TubeDesk', desc: 'Start from the videos that already beat your usual result, then see what people search for, look up any channel and track what competitors change.', body: `
+pages.push({ file: 'research.html', title: 'YouTube video ideas from what already worked | TubeDesk', crumb: 'Research', desc: 'Start from the videos that already beat your usual result, then see what people search for, look up any channel and track what competitors change.', body: `
 ${hero('Know what to make next.', 'Start from what already worked on your channel.', go())}
   <section class="ap-sec first">${frame('s-next', 'What should I make next: the videos that beat the channel\'s usual result, each with a button to research that subject.')}${SAMPLE}</section>
 ${sec('Get the highlights.', pts([
@@ -251,7 +254,7 @@ ${sec('The details.', specs([
 ], ['Tool', 'What you get', 'Where it comes from']))}
 ${end('Research your next video.')}` });
 
-pages.push({ file: 'optimize.html', title: 'Find it, fix it, undo it | TubeDesk', desc: 'A channel report that lists what is holding you back, previews every fix, applies it on YouTube, undoes it in one click, and tells you a week later whether it worked.', body: `
+pages.push({ file: 'optimize.html', title: 'Fix YouTube titles, tags and descriptions, with undo | TubeDesk', crumb: 'Fixes and tests', desc: 'See what is holding your channel back, preview each fix, apply it on YouTube, undo it in one click, and learn a week later whether it worked.', body: `
 ${hero('Find it. Fix it. Undo it.', 'The report lists what is holding you back, biggest first.', go())}
   <section class="ap-sec first">${frame('s-report', 'The channel report: a score, three graded parts, and what to fix first with Fix it buttons.')}${SAMPLE}</section>
 ${sec('Get the highlights.', pts([
@@ -274,7 +277,7 @@ ${sec('What undo covers.', specs([
 ]))}
 ${end('See what your report says.')}` });
 
-pages.push({ file: 'create.html', title: 'One video, many Shorts | TubeDesk', desc: 'Upload a long video and TubeDesk cuts the strongest moments into upright Shorts with captions. Thumbnails from your own frames.', body: `
+pages.push({ file: 'create.html', title: 'Turn a long video into YouTube Shorts | TubeDesk', crumb: 'Shorts and thumbnails', desc: 'Upload a long video and TubeDesk cuts the strongest moments into upright Shorts with captions. Thumbnails from your own frames.', body: `
 ${hero('One video. Many Shorts.', 'Upload the original file. TubeDesk cuts the strongest moments, upright, with captions.', go())}
   <section class="ap-sec first"><div class="vids big" aria-hidden="true"><div><span>Medicaid checks five years back.</span></div><div><span>Most families miss this one form.</span></div><div><span>Here is the one exception.</span></div></div><p class="ap-note">Illustration.</p></section>
 ${sec('Get the highlights.', pts([
@@ -290,14 +293,14 @@ ${sec('The details.', specs([
 ]))}
 ${end('Cut your first Shorts.')}` });
 
-pages.push({ file: 'ai.html', title: 'TubeDesk in ChatGPT and Claude | TubeDesk', desc: 'Add TubeDesk to ChatGPT or Claude and ask about your channel in your own words. Nothing changes until you approve it.', body: `
+pages.push({ file: 'ai.html', title: 'Use TubeDesk in ChatGPT and Claude for your YouTube channel', crumb: 'ChatGPT and Claude', desc: 'Add TubeDesk to ChatGPT or Claude and ask about your channel in your own words. Nothing changes until you approve it.', body: `
 ${hero('Just ask.', 'TubeDesk works inside ChatGPT and Claude. Nothing changes until you approve it.', go('<a class="more" href="help.html#chatgpt">How to connect</a>'))}
   <section class="ap-sec first"><div class="chatstage" aria-hidden="true"><div class="m-chat"><p class="you">Why isn't my channel growing?</p><p class="ai">Most of your views come from search, and 24 videos have almost no tags. Want me to add them? I'll show you each one first.</p><p class="you">Yes, show me.</p></div></div><p class="ap-note">Illustration.</p></section>
 ${sec('Things to ask.', `<div class="asks3"><div><h3>Understand</h3><p>"Why isn't my channel growing?"</p><p>"Which videos beat my usual?"</p><p>"Where did my views come from?"</p></div><div><h3>Plan</h3><p>"What should I make next?"</p><p>"What do people search about sourdough?"</p><p>"What did competitors change?"</p></div><div><h3>Do</h3><p>"Fix my last ten descriptions. Show me first."</p><p>"Start a title test."</p><p>"Undo the last change."</p></div></div>`)}
 ${sec('Three steps to connect.', `<ol class="steps3"><li><b>Sign in</b><span>Start free at app.gettubedesk.com and pick your channel.</span></li><li><b>Add the connector</b><span>In ChatGPT or Claude, add <code>https://app.gettubedesk.com/mcp</code>.</span></li><li><b>Approve</b><span>Confirm on the TubeDesk screen. Then ask.</span></li></ol>` + frame('s-apps', 'The TubeDesk screen with the connector address and the steps to add it.') + `<p class="ap-note">No API keys, no AI credits. You use the ChatGPT or Claude plan you already have.</p>`)}
 ${end('Connect your channel, then your AI.')}` });
 
-pages.push({ file: 'pricing.html', title: 'Pricing | TubeDesk', desc: 'TubeDesk is free until January 12, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.', body: `
+pages.push({ file: 'pricing.html', title: 'TubeDesk pricing: Free, Creator $9 a month, Agency $49', crumb: 'Pricing', desc: 'TubeDesk is free until January 12, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.', body: `
 ${hero('Simple pricing.', 'Everything is free until January 12. Then pick a plan.')}
   <section class="ap-sec first">
     <div class="plans3">
@@ -325,7 +328,7 @@ ${sec('Questions.', `<div class="faq">
   </div>`)}
 ${end()}` });
 
-pages.push({ file: 'compare.html', title: 'TubeDesk compared with vidIQ and TubeBuddy', desc: 'Prices, channels and AI limits for TubeDesk, vidIQ and TubeBuddy, with the date each price was checked.', body: `
+pages.push({ file: 'compare.html', title: 'TubeDesk vs vidIQ vs TubeBuddy: prices and features compared', crumb: 'Compare', desc: 'Prices, channels and AI limits for TubeDesk, vidIQ and TubeBuddy, with the date each price was checked.', body: `
 ${hero('TubeDesk, vidIQ and TubeBuddy.', 'Side by side. Prices checked on 22 November 2026.', go())}
   <section class="ap-sec first">
     <div class="cmpwrap"><table class="cmp">
@@ -349,7 +352,7 @@ ${sec('Where TubeDesk is different.', pts([
 ${sec('Not in TubeDesk yet.', `<ul class="maclist"><li>A mobile app</li><li>A browser extension for the hosted app</li><li>Outlier research across all of YouTube</li><li>Monthly search volumes, which YouTube does not publish</li></ul>`)}
 ${end('Try it next to what you use now.')}` });
 
-pages.push({ file: 'tools.html', title: 'Free YouTube tools, no sign-up | TubeDesk', desc: 'A free channel check and a free title checker. No account needed.', body: `
+pages.push({ file: 'tools.html', title: 'Free YouTube tools, no sign-up | TubeDesk', crumb: 'Free tools', desc: 'Two free YouTube tools with no account: a channel check with upload rhythm, typical views and what to fix, and a title checker for phones and hooks.', body: `
 ${hero('Free tools. No sign-up.', 'Two quick checks, no account needed.')}
   <section class="ap-sec first">
     <div class="tools2">
@@ -369,7 +372,7 @@ const faq = items => `<div class="faq">${items.map(([q, a]) => `
 const notYet = `<ul class="maclist"><li>A mobile app</li><li>A browser extension for the hosted app</li><li>Outlier research across all of YouTube</li><li>Monthly search volumes, which YouTube does not publish</li></ul>`;
 const switchSteps = `<ol class="steps3"><li><b>Sign in with Google</b><span>Pick the channel. No extension, no card.</span></li><li><b>Read your report</b><span>What is holding the channel back, biggest problem first.</span></li><li><b>Fix one thing</b><span>Preview it, apply it, undo it if you change your mind.</span></li></ol>`;
 
-pages.push({ file: 'vidiq-alternative.html', og: 'shots/s-report.jpg', title: 'A vidIQ alternative that makes the fix | TubeDesk', desc: `TubeDesk reads your YouTube channel, names the one thing to fix first and applies it with undo. Creator is $9 a month from January 12, 2027; vidIQ Boost was $19 on ${CHECKED}.`, body: `
+pages.push({ file: 'vidiq-alternative.html', og: 'shots/s-report.jpg', title: 'A vidIQ alternative that makes the fix | TubeDesk', crumb: 'vidIQ alternative', desc: `TubeDesk names the one thing to fix on your YouTube channel and applies it with undo. $9 a month from January 12, 2027; vidIQ Boost was $19.`, body: `
 ${hero('Looking for a vidIQ alternative?', 'TubeDesk reads your channel, tells you what to fix first, and makes the fix when you say yes.', go(`<a class="more" href="compare.html">Full comparison</a>`))}
   <section class="ap-sec first">
     <div class="cmpwrap"><table class="cmp">
@@ -401,7 +404,7 @@ ${sec('Questions.', faq([
 ]))}
 ${end('See your channel in TubeDesk.')}` });
 
-pages.push({ file: 'tubebuddy-alternative.html', og: 'shots/s-report.jpg', title: 'A TubeBuddy alternative with no extension | TubeDesk', desc: `TubeDesk reads your YouTube channel in plain sentences and applies fixes with undo, with no browser extension. Creator is $9 a month from January 12, 2027.`, body: `
+pages.push({ file: 'tubebuddy-alternative.html', og: 'shots/s-report.jpg', title: 'A TubeBuddy alternative with no extension | TubeDesk', crumb: 'TubeBuddy alternative', desc: `TubeDesk reads your YouTube channel in plain sentences and applies fixes with undo, with no browser extension. Creator is $9 a month from January 12, 2027.`, body: `
 ${hero('Looking for a TubeBuddy alternative?', 'No extension to install. Sign in with Google, read your channel, fix what holds it back.', go(`<a class="more" href="compare.html">Full comparison</a>`))}
   <section class="ap-sec first">
     <div class="cmpwrap"><table class="cmp">
@@ -431,7 +434,7 @@ ${sec('Questions.', faq([
 ]))}
 ${end('See your channel in TubeDesk.')}` });
 
-pages.push({ file: 'youtube-channel-audit.html', og: 'shots/s-check.jpg', title: 'Free YouTube channel audit | TubeDesk', desc: 'Audit any YouTube channel free, with no sign-up: upload rhythm, typical views, an earnings estimate and what to fix in titles, descriptions and tags. Sign in for the full report.', body: `
+pages.push({ file: 'youtube-channel-audit.html', og: 'shots/s-check.jpg', title: 'Free YouTube channel audit, no sign-up | TubeDesk', crumb: 'YouTube channel audit', desc: 'Audit any YouTube channel free: upload rhythm, typical views, an earnings estimate and what to fix in titles, descriptions and tags. No sign-up.', body: `
 ${hero('Free YouTube channel audit.', 'Paste any channel. See how often it uploads, what a typical video gets, and what to fix. No sign-up.', `<div class="ap-ctas"><a class="pill" href="${APP}/check">Audit a channel free</a><a class="more" href="${APP}">Full report for your channel</a></div>`)}
   <section class="ap-sec first">${frame('s-check', 'The free channel check: subscribers, uploads a week, typical views, an earnings estimate and three things noticed about titles, descriptions and tags.')}${SAMPLE}</section>
 ${sec('What the free audit checks.', specs([
@@ -455,7 +458,7 @@ ${sec('Questions.', faq([
 ]))}
 ${end('Audit your own channel.')}` });
 
-pages.push({ file: 'youtube-title-checker.html', og: 'shots/s-title.jpg', title: 'Free YouTube title checker | TubeDesk', desc: 'Type a YouTube title and get a checklist: length, whether phones cut it off, the hook, numbers, stakes and clutter. Free, no sign-in, nothing saved.', body: `
+pages.push({ file: 'youtube-title-checker.html', og: 'shots/s-title.jpg', title: 'Free YouTube title checker | TubeDesk', crumb: 'YouTube title checker', desc: 'Type a YouTube title and get a checklist: length, whether phones cut it off, the hook, numbers, stakes and clutter. Free, no sign-in, nothing saved.', body: `
 ${hero('Free YouTube title checker.', 'Type the title you are thinking of. Get a checklist of what works and what to change.', `<div class="ap-ctas"><a class="pill" href="${APP}/title-checker">Check a title free</a><a class="more" href="youtube-channel-audit.html">Audit a whole channel</a></div>`)}
   <section class="ap-sec first">${frame('s-title', 'The free title checker: a checklist score out of 100, what to change and what already works.')}${SAMPLE}</section>
 ${sec('What it checks.', specs([
@@ -474,7 +477,7 @@ ${sec('Then test it for real.', pts([
 ]))}
 ${end('Test titles on your own channel.')}` });
 
-pages.push({ file: 'youtube-analytics-chatgpt-claude.html', og: 'shots/s-apps.jpg', title: 'YouTube analytics in ChatGPT and Claude | TubeDesk', desc: 'Connect your YouTube channel to ChatGPT or Claude with TubeDesk and ask about views, watch time, traffic and what to make next. Changes only happen when you approve them.', body: `
+pages.push({ file: 'youtube-analytics-chatgpt-claude.html', og: 'shots/s-apps.jpg', title: 'YouTube analytics in ChatGPT and Claude | TubeDesk', crumb: 'YouTube analytics in ChatGPT and Claude', desc: 'Connect your YouTube channel to ChatGPT or Claude and ask about views, watch time, traffic and what to make next. Nothing changes until you approve.', body: `
 ${hero('Your YouTube analytics, in ChatGPT and Claude.', 'Ask about your channel in your own words. TubeDesk answers from your real numbers.', go('<a class="more" href="help.html#chatgpt">How to connect</a>'))}
   <section class="ap-sec first"><div class="chatstage" aria-hidden="true"><div class="m-chat"><p class="you">Where did my views come from last month?</p><p class="ai">71% came from YouTube search, mostly "medicaid lookback". Suggested videos brought 18%. Want the searches that found you?</p></div></div><p class="ap-note">Illustration.</p></section>
 ${sec('What your AI can read.', specs([
@@ -501,19 +504,50 @@ ${sec('Questions.', faq([
 ${end('Connect your channel, then your AI.')}` });
 
 for (const p of pages) fs.writeFileSync(path.join(DOCS, p.file), page(p));
-// search engines: every page, generated and hand-written
-const ALL = [...pages.map(p => p.file), 'help.html', 'privacy.html', 'terms.html'];
-fs.writeFileSync(path.join(DOCS, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${ALL.map(f => `  <url><loc>${url(f)}</loc></url>`).join('\n')}
-</urlset>
-`);
-fs.writeFileSync(path.join(DOCS, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
-// hand-written pages: swap in the shared header and footer
-for (const f of ['help.html', 'privacy.html', 'terms.html']) {
+// hand-written pages: the shared header and footer, and the same search and share tags as the generated pages
+const HAND = {
+  'help.html': { title: 'TubeDesk help: connect ChatGPT and Claude, undo, delete', crumb: 'Help' },
+  'privacy.html': { crumb: 'Privacy Policy', desc: 'How TubeDesk, the YouTube analytics app from LLCreativity LLC, collects, uses, keeps and deletes your data, including your Google and YouTube data.' },
+  'terms.html': { crumb: 'Terms of Service', desc: 'The terms for using TubeDesk, the YouTube analytics app from LLCreativity LLC: accounts, plans, YouTube data, changes with undo, and your rights.' },
+};
+const handPages = [];
+for (const [f, o] of Object.entries(HAND)) {
   let t = fs.readFileSync(path.join(DOCS, f), 'utf8');
   t = t.replace(/ {2}<header class="site">[\s\S]*?<\/header>/, header(f));
   t = t.replace(/ {2}<footer class="site">[\s\S]*?<\/footer>(\s*<script>[\s\S]*?<\/script>)?/, footer);
+  const title = o.title || t.match(/<title>([\s\S]*?)<\/title>/)[1];
+  const desc = o.desc || t.match(/<meta name="description" content="([^"]*)">/)[1];
+  // everything between <title> and the stylesheet is ours to write
+  t = t.replace(/<title>[\s\S]*?<\/title>[\s\S]*?(?=<link rel="stylesheet")/, `<title>${title}</title>\n${headTags({ file: f, title, desc })}\n${jsonLd({ file: f, title, desc, body: t, crumb: o.crumb, docs: DOCS })}\n`);
   fs.writeFileSync(path.join(DOCS, f), t);
+  handPages.push({ file: f, title, desc });
 }
+// the TikTok sign-in return page is for the Mac app, not for search
+{
+  const f = path.join(DOCS, 'tiktok-callback.html'); let t = fs.readFileSync(f, 'utf8');
+  if (!t.includes('name="robots"')) fs.writeFileSync(f, t.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">'));
+}
+// GitHub Pages serves 404.html for any missing address, so its links and styles are absolute
+fs.writeFileSync(path.join(DOCS, '404.html'), notFound('<link rel="icon" href="/tubedesk-icon.png" type="image/png">\n<link rel="stylesheet" href="/styles.css">'));
+// IndexNow: the key file proves the site owns the key used to announce changed pages to Bing and others
+fs.writeFileSync(path.join(DOCS, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
+// AI assistants: a short guide to the site, and every page as plain text
+const ALLP = [...pages, ...handPages];
+fs.writeFileSync(path.join(DOCS, 'llms.txt'), llmsTxt(ALLP));
+fs.writeFileSync(path.join(DOCS, 'llms-full.txt'), `# TubeDesk: every page of gettubedesk.com as plain text\n\n` + ALLP.map(p => `----\nURL: ${url(p.file)}\n\n${pageText(fs.readFileSync(path.join(DOCS, p.file), 'utf8'))}`).join('\n\n') + '\n');
+// search engines: every page, with the day it last changed (today if this build changed it, else its last commit)
+const today = new Date().toISOString().slice(0, 10);
+const git = (...a) => execFileSync('git', a, { cwd: path.join(DOCS, '..'), encoding: 'utf8' }).trim();
+const lastmod = f => {
+  try {
+    try { git('diff', '--quiet', 'HEAD', '--', `docs/${f}`); } catch { return today; } // changed and not yet committed
+    return git('log', '-1', '--format=%cs', '--', `docs/${f}`) || today;
+  } catch { return today; }
+};
+fs.writeFileSync(path.join(DOCS, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${ALLP.map(p => `  <url><loc>${url(p.file)}</loc><lastmod>${lastmod(p.file)}</lastmod></url>`).join('\n')}
+</urlset>
+`);
+fs.writeFileSync(path.join(DOCS, 'robots.txt'), ROBOTS);
 console.log(`built ${pages.length} pages`);
