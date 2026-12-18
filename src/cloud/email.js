@@ -168,7 +168,12 @@ function compose({ greeting, lines, button = null, footer }) {
     + `<p style="color:#5b6472;font-size:13px;margin-top:28px">${footer.map(esc).join('<br>')}</p></body></html>`;
   return { text, html };
 }
-const hello = account => `Hi ${String(account.name || '').trim().split(/\s+/)[0] || 'there'},`;
+// A Brand Account signs in under the channel's name ("The Unseen Map"), not a person's, so greet it plainly.
+const NOT_A_NAME = new Set(['the', 'a', 'an', 'my', 'our', 'your']);
+const hello = account => {
+  const first = isRelayAddress(account.email) ? '' : String(account.name || '').trim().split(/\s+/)[0] || '';
+  return `Hi ${first && !NOT_A_NAME.has(first.toLowerCase()) ? first : 'there'},`;
+};
 
 /**
  * A product email to the account's owner: skipped when they unsubscribed, when it was already sent, or when there
