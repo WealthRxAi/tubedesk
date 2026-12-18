@@ -1,10 +1,21 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sign in to TubeDesk</title>
-<link rel="icon" href="/icon.png">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TubeDesk">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="/icons/icon-167.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/mobile.css">
 </head>
 <body>
 <main class="signin">
@@ -16,5 +27,6 @@
   <p class="note">By continuing you agree to the <a href="https://gettubedesk.com/terms.html">Terms of Service</a> and <a href="https://gettubedesk.com/privacy.html">Privacy Policy</a>. TubeDesk uses YouTube API Services, so the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a> apply too.</p>
 </main>
 <script src="/signin.js"></script>
+<script type="module" src="/pwa.js"></script>
 </body>
 </html>

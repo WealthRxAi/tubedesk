@@ -31,6 +31,7 @@ import { sendWelcome, sendTeamInvite, readUnsubscribeToken, setOptOut, optedOut,
 import { buildExport } from './export.js';
 import { withActor, changeHooks } from '../services/changelog.js';
 import * as ops from './ops.js';
+import { shellRoutes } from './shell.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
@@ -515,8 +516,10 @@ export function createCloudApp() {
   });
 
   // ---------- pages ----------
+  const shell = shellRoutes(PAGES); // the installable web app: service worker and the version mark on pages
+  app.get('/sw.js', shell.serviceWorker);
   app.use(express.static(PAGES, { index: false, extensions: ['html'] }));
-  app.get('/', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(PAGES, req.account ? 'app.html' : 'signin.html')); });
+  app.get('/', shell.mark, (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(PAGES, req.account ? 'app.html' : 'signin.html')); });
   app.use((req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err, req, res, _next) => {
     const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
