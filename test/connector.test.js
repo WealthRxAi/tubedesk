@@ -297,6 +297,13 @@ test('each token reaches only its own account', async () => {
   assert.equal(bobCountry, 'US');
 });
 
+test('an impressions report with no data says the zeros are missing, not real', async () => {
+  const r = await tool(aliceTok.access_token, 'click_through_report', { days: 28 });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.data.totals.impressions, 0);
+  assert.match(r.data.note, /The zeros here are missing data, not real numbers/);
+});
+
 test('bad tool calls come back as readable errors, not crashes', async () => {
   const t = aliceTok.access_token;
   for (const [name, args, re] of [

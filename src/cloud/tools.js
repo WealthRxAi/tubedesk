@@ -124,7 +124,12 @@ export const HOSTED_TOOLS = [
     async (a, ctx) => ctx.call('GET', `/api/analytics/${enc(await ownedChannel(ctx, a.channelId))}/overview${q({ days: a.days || 28 })}`)),
   read('click_through_report', 'Impressions and click-through report', 'Impressions and click-through rate by video for the user\'s channel, to find titles and thumbnails that lose viewers.',
     obj({ channelId: CHANNEL, days: int('Days to look back (default 28)', { minimum: 7, maximum: 90 }) }),
-    async (a, ctx) => ctx.call('GET', `/api/reach/${enc(await ownedChannel(ctx, a.channelId))}${q({ days: a.days || 28 })}`)),
+    async (a, ctx) => {
+      const r = await ctx.call('GET', `/api/reach/${enc(await ownedChannel(ctx, a.channelId))}${q({ days: a.days || 28 })}`);
+      // without a report the totals are zeros: say they are missing, so an AI app does not quote them as real
+      const why = { 'not-connected': 'YouTube Analytics is not connected for this channel.', error: 'TubeDesk could not read YouTube\'s impressions report the last time it tried.', 'not-started': 'TubeDesk has not started YouTube\'s impressions report for this channel.', 'waiting-for-first-report': 'YouTube is still preparing the first impressions report; it takes about two days.' }[r?.status];
+      return why ? { ...r, note: `${why} The zeros here are missing data, not real numbers: do not quote them. channel_analytics has views and watch time.` } : r;
+    }),
   read('keyword_research', 'Keyword research', 'What people search for around a topic on YouTube: related searches, an estimate of demand and how strong the competition is. Search numbers are estimates.',
     obj({ q: str('Topic or keyword'), country: str('Two-letter country (default from settings)') }, ['q']), (a, ctx) => ctx.runner('keyword_research', a)),
   read('find_outliers', 'Find outlier videos', 'Videos on a topic that did far better than their channel usually does. Answers from TubeDesk\'s shared research index when it has matches (free); otherwise uses YouTube search, which is limited each day. The multiples are TubeDesk calculations, not YouTube data: say so when you quote them.',
