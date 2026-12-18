@@ -3,6 +3,7 @@
 import { answerReport, answerShorts, answerDo, answerChanges, answerNext, answerKeyword } from './answers.js';
 import { $, h, fill, num, when, ApiError, api, store, state, view, enc, notice, problem, busy, loading, setTitle, loadMe, loadHome } from './ui.js';
 import { foundingHomeCard, lockInCard, startsNotice } from './founding.js';
+import { sentenceCase } from './answers.js';
 
 // ---------- where account emails go ----------
 /** A one-line form for the inbox account emails go to. done() runs after a save. */
@@ -148,7 +149,7 @@ async function showNext() {
     state.researchOn ? h('p', { class: 'sub' }, h('a', { href: '#/research' }, 'See videos that beat their channel\'s usual views, and the titles they used')) : null,
     rest.length ? h('h2', {}, 'More material from your channel') : null,
     rest.length
-      ? h('ul', { class: 'rows' }, rest.slice(0, 12).map(s => h('li', {}, h('div', { class: 'meta' }, s.type || 'Signal'), String(s.text))))
+      ? h('ul', { class: 'rows' }, rest.slice(0, 12).map(s => h('li', {}, h('div', { class: 'meta' }, sentenceCase(s.type) || 'Signal'), String(s.text))))
       : wins.length ? null : h('p', { class: 'sub' }, 'Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
     h('p', {}, h('a', { href: '#/changes-seen' }, 'See what your competitors changed on their videos')),
     slots.length ? h('div', {}, h('h2', {}, 'Good times to publish'), h('ul', { class: 'rows' }, slots.map(s => h('li', {}, slotWhen(s))))) : null,

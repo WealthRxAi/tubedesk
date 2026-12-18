@@ -9,6 +9,21 @@ const plural = (k, word, many = `${word}s`) => `${n(k)} ${k === 1 ? word : many}
 /** "March 3, 2027" for a calendar day ("2027-03-03"), never moved by a time zone. */
 export const longDay = d => new Date(`${String(d).slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const WEAKEST = { packaging: 'titles, descriptions and tags', consistency: 'how often you upload', hitRate: 'how many videos take off', engagement: 'likes and comments', growth: 'subscriber growth' };
+/** A label from data written in lower case ("search term bringing you viewers"), in sentence case. */
+export const sentenceCase = t => (t ? String(t).charAt(0).toUpperCase() + String(t).slice(1) : '');
+
+/**
+ * When A/B tests switch, in the creator's own words. The switch happens just after midnight Pacific (the day YouTube
+ * Analytics counts by); this says that, plus the same moment on the creator's clock when their zone is not Pacific.
+ */
+export function pacificSwitch(timeZone, now = Date.now()) {
+  const at = (ms, tz) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }).replace(/\s/g, ' ');
+  let t = Math.ceil(now / 3600000) * 3600000; // Pacific midnight always falls on a whole UTC hour
+  for (let i = 0; i < 26 && at(t, 'America/Los_Angeles') !== '12:00 AM'; i++) t += 3600000;
+  let mine = null;
+  try { if (timeZone) mine = at(t, timeZone); } catch { /* not a zone: say Pacific only */ }
+  return mine && mine !== '12:00 AM' ? `just after midnight Pacific time (${mine} your time)` : 'just after midnight Pacific time';
+}
 
 /** Channel report: why isn't my channel growing? (The score itself sits in the header above this screen.) */
 export function answerReport(home) {

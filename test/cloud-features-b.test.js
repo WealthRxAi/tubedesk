@@ -58,6 +58,7 @@ test('a full run rotates one title a day, reads each day from Analytics and keep
   const v = VIDS[0], B = 'The Medicaid Rule Nobody Explains', C = 'Medicaid: What It Pays For';
   const started = await post('/api/tests', { channelId: CH, videoId: v.id, titles: [B, C], minViews: 150, confirm: true });
   assert.equal(started.status, 'running'); assert.equal(started.showingNow, 'A');
+  assert.match(started.startedAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/, 'the start moment, so the app can show it as the creator\'s own day');
   assert.match((await post('/api/tests', { channelId: CH, videoId: v.id, titles: ['Another'], confirm: true })).error, /already has a test running/);
   const day0 = started.startedDay, titleOn = { [day0]: v.title };
   ANALYTICS.videoDay = (id, day) => (id !== v.id ? 0 : titleOn[day] === B ? 300 : titleOn[day] === C ? 150 : 100);
