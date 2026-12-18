@@ -15,8 +15,9 @@ final class SignInController {
     enum Outcome {
         /// Signed in: the session to store and the notices to show on the first page (welcome=new, channels=…).
         case signedIn(session: String, maxAge: TimeInterval, notices: [URLQueryItem])
-        /// "Add another channel" finished: what to tell the person (channels=added, limit, taken…).
-        case channelsChanged([URLQueryItem])
+        /// "Add another channel": Google is done; the app finishes it with this code and verifier and its own
+        /// session (POST /auth/app/add-complete). Nothing is connected before that.
+        case addPending(code: String, verifier: String)
         /// The server stopped the sign-in for a reason the sign-in page explains (signin=cancelled, needs_youtube…).
         case refused(reason: String)
         /// The person closed the sheet.
@@ -54,13 +55,15 @@ final class SignInController {
 
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let value = { (name: String) in items.first(where: { $0.name == name })?.value }
+        if let code = value("code"), value("mode") == "add" {
+            return .addPending(code: code, verifier: verifier)
+        }
         if let code = value("code") {
             let (token, maxAge) = try await exchange(code: code, verifier: verifier)
             let notices = items.filter { $0.name == "welcome" || $0.name == "channels" }
             return .signedIn(session: token, maxAge: maxAge, notices: notices)
         }
         if let reason = value("signin") { return .refused(reason: reason) }
-        if value("channels") != nil { return .channelsChanged(items.filter { $0.name == "channels" }) }
         throw SignInError.badAnswer
     }
 

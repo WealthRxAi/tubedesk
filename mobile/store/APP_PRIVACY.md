@@ -25,4 +25,4 @@ What each one is:
 
 **Not collected:** location, contacts, health, financial info (no payments in the app), browsing history, search history, diagnostics, advertising data, device identifiers. The push notification token is used only to deliver notices. Apple does not count it as a data type.
 
-Note for the privacy policy (gettubedesk.com is not part of this change): consider adding one sentence under "Information we collect": "If you turn on notifications in the iPhone app, we store your device's push token to send them, and delete it when you sign out."
+The privacy policy (docs/privacy.html, "Notifications in the iPhone app") says what the push token is for and that signing out deletes it.

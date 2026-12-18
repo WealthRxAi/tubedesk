@@ -133,3 +133,28 @@ test('the daily run sends each due notice to accounts with a signed-in phone and
   const off = await runPushNotices();
   assert.equal(off.skipped, 'not configured', 'without the Apple key nothing is sent or marked');
 });
+
+test('a waiting channel add keeps the Google tokens sealed, works once with its verifier, and hands back tokens to revoke otherwise', () => {
+  const t0 = Date.now();
+  const tokens = { access_token: 'AT_secret', refresh_token: 'RT_secret' };
+  const a = pkce();
+  const { code } = native.issuePendingAdd({ accountId: account.id, userId: account.id, challenge: a.challenge, tokens, email: 'x@example.com' }, { now: t0 });
+  const raw = control.control.prepare('SELECT * FROM app_pending_adds').all();
+  assert.ok(!JSON.stringify(raw).includes('RT_secret') && !JSON.stringify(raw).includes(code), 'tokens sealed, code stored as a hash');
+  assert.deepEqual(native.redeemPendingAdd(code, a.verifier, { now: t0 + 1000 }), { ok: true, accountId: account.id, userId: account.id, tokens, email: 'x@example.com' });
+  assert.deepEqual(native.redeemPendingAdd(code, a.verifier, { now: t0 + 2000 }), { ok: false, tokens: null }, 'once');
+
+  const b = pkce();
+  const wrong = native.issuePendingAdd({ accountId: account.id, userId: account.id, challenge: b.challenge, tokens }, { now: t0 }).code;
+  assert.deepEqual(native.redeemPendingAdd(wrong, pkce().verifier, { now: t0 }), { ok: false, tokens }, 'wrong verifier: the tokens come back to be revoked');
+  assert.equal(native.redeemPendingAdd(wrong, b.verifier, { now: t0 }).ok, false, 'and the code is gone');
+
+  const c = pkce();
+  const late = native.issuePendingAdd({ accountId: account.id, userId: account.id, challenge: c.challenge, tokens }, { now: t0 }).code;
+  assert.deepEqual(native.redeemPendingAdd(late, c.verifier, { now: t0 + 121_000 }), { ok: false, tokens }, 'expired');
+
+  native.issuePendingAdd({ accountId: account.id, userId: account.id, challenge: pkce().challenge, tokens }, { now: t0 });
+  const { stale } = native.issuePendingAdd({ accountId: account.id, userId: account.id, challenge: pkce().challenge, tokens }, { now: t0 + 121_000 });
+  assert.deepEqual(stale, [tokens], 'unclaimed adds are cleared, their tokens returned for revoking');
+  assert.deepEqual(native.prunePendingAdds({ now: t0 + 300_000 }), [tokens]);
+});

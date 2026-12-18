@@ -118,6 +118,20 @@ final class WebController: NSObject {
         return start?.isEmpty == false ? start : nil
     }
 
+    /// Finishes "Add another channel" with the code from the sign-in sheet, this app's verifier and the page's session.
+    /// Returns the outcome the web app shows (added, limit, taken, none, failed), or nil.
+    func completeAddChannel(code: String, verifier: String) async -> String? {
+        let body = """
+        const r = await fetch('/auth/app/add-complete', { method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-requested-with': 'tubedesk' },
+          body: JSON.stringify({ code, verifier }) });
+        if (!r.ok) return '';
+        return (await r.json()).channels || '';
+        """
+        let result = await callPage(body, ["code": code, "verifier": verifier]) as? String
+        return result?.isEmpty == false ? result : nil
+    }
+
     func signOut() async {
         _ = await callPage("await fetch('/auth/signout', { method: 'POST', headers: { 'x-requested-with': 'tubedesk' } }); return true;")
         load(Config.baseURL)

@@ -200,7 +200,7 @@ export function createCloudApp() {
   });
 
   // ---------- sign-in ----------
-  const authLimit = limiter({ windowMs: 60_000, max: 30, keyOf: req => req.ip });
+  const authLimit = limiter({ windowMs: 60_000, max: Number(process.env.TUBEDESK_AUTH_PER_MINUTE || 30), keyOf: req => req.ip });
   app.get('/auth/google', authLimit, (req, res) => {
     const state = crypto.randomBytes(18).toString('base64url');
     setCookie(res, STATE_COOKIE, `${state}.${sign(state)}`, { maxAge: 600 });
@@ -237,6 +237,39 @@ export function createCloudApp() {
     res.redirect('/auth/google?app=1');
   });
 
+  // Connect channels up to the plan's limit; channels beyond it are left unconnected, never half-connected.
+  // A YouTube channel belongs to ONE TubeDesk account at a time: a channel another account has connected is left
+  // alone (ids.taken) until it is disconnected there. A teammate of that account is simply not given a second copy.
+  // The plan's channel limit is checked first, so an account with no room is told about the limit.
+  // (Also used when the iPhone app completes "Add another channel": POST /auth/app/add-complete.)
+  const connectChannels = async (acct, personId, tokens, email) => {
+    const limit = limitsOf(acct).channels;
+    const have = new Set(runAs(acct.id, () => listChannels('owned')).map(c => c.id));
+    const taken = [], elsewhere = new Set();
+    const free = id => {
+      const owner = control.channelOwner(id);
+      if (!owner || owner === acct.id) return true;
+      elsewhere.add(id);
+      if (!control.isMember(owner, personId)) taken.push(id);
+      return false;
+    };
+    let ids = [];
+    try {
+      ids = await runAs(acct.id, () => connectGoogleChannels(tokens, email, { allow: id => (have.has(id) ? free(id) : have.size < limit && free(id) && !!have.add(id)) }));
+    } catch (e) { console.error('[signin] channel connect failed for', acct.id, e.message); ids = Object.assign([], { skipped: [], failed: true }); }
+    let fresh = 0;
+    const kept = [];
+    for (const id of ids) {
+      const r = control.linkChannel(acct.id, id);
+      if (r === 'taken') { taken.push(id); elsewhere.add(id); runAs(acct.id, () => purgeChannel(id)); continue; } // another sign-in connected it a moment ago
+      if (r === 'linked') fresh++;
+      kept.push(id);
+    }
+    if (fresh) track(acct.id, 'channel_connected', { channels: fresh });
+    return Object.assign(kept, { failed: !!ids.failed, skipped: (ids.skipped || []).filter(id => !elsewhere.has(id)), taken, viaTeam: elsewhere.size > taken.length });
+  };
+  // what to tell the person afterwards; a teammate whose channel lives in the team's account is told nothing
+  const outcome = ids => (ids.taken.length ? 'taken' : ids.skipped.length ? 'limit' : ids.length || ids.viaTeam ? '' : 'none');
   app.get('/oauth/callback', authLimit, w(async (req, res) => {
     const { code, state, error } = req.query;
     const [cookieState, mac] = String(cookies(req)[STATE_COOKIE] || '').split('.');
@@ -255,45 +288,16 @@ export function createCloudApp() {
     const r = await fetch(process.env.GOOGLE_USERINFO_URL || 'https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tokens.access_token}` }, signal: AbortSignal.timeout(15_000) });
     const who = await r.json().catch(() => ({}));
     if (!r.ok || !who.sub) return stop('failed');
-    // Connect channels up to the plan's limit; channels beyond it are left unconnected, never half-connected.
-    // A YouTube channel belongs to ONE TubeDesk account at a time: a channel another account has connected is left
-    // alone (ids.taken) until it is disconnected there. A teammate of that account is simply not given a second copy.
-    // The plan's channel limit is checked first, so an account with no room is told about the limit.
-    const connectInto = async (acct, personId) => {
-      const limit = limitsOf(acct).channels;
-      const have = new Set(runAs(acct.id, () => listChannels('owned')).map(c => c.id));
-      const taken = [], elsewhere = new Set();
-      const free = id => {
-        const owner = control.channelOwner(id);
-        if (!owner || owner === acct.id) return true;
-        elsewhere.add(id);
-        if (!control.isMember(owner, personId)) taken.push(id);
-        return false;
-      };
-      let ids = [];
-      try {
-        ids = await runAs(acct.id, () => connectGoogleChannels(tokens, who.email || null, { allow: id => (have.has(id) ? free(id) : have.size < limit && free(id) && !!have.add(id)) }));
-      } catch (e) { console.error('[signin] channel connect failed for', acct.id, e.message); ids = Object.assign([], { skipped: [], failed: true }); }
-      let fresh = 0;
-      const kept = [];
-      for (const id of ids) {
-        const r = control.linkChannel(acct.id, id);
-        if (r === 'taken') { taken.push(id); elsewhere.add(id); runAs(acct.id, () => purgeChannel(id)); continue; } // another sign-in connected it a moment ago
-        if (r === 'linked') fresh++;
-        kept.push(id);
-      }
-      if (fresh) track(acct.id, 'channel_connected', { channels: fresh });
-      return Object.assign(kept, { failed: !!ids.failed, skipped: (ids.skipped || []).filter(id => !elsewhere.has(id)), taken, viaTeam: elsewhere.size > taken.length });
-    };
-    // what to tell the person afterwards; a teammate whose channel lives in the team's account is told nothing
-    const outcome = ids => (ids.taken.length ? 'taken' : ids.skipped.length ? 'limit' : ids.length || ids.viaTeam ? '' : 'none');
-    // "Add another channel" from the iPhone app: the ticket inside the app cookie names the account and the person
+    const connectInto = (acct, personId) => connectChannels(acct, personId, tokens, who.email || null);
+    // "Add another channel" from the iPhone app: nothing is connected here. The Google tokens wait, sealed, under a
+    // one-time code until the app that started this proves itself with its verifier and its own session
+    // (POST /auth/app/add-complete), so a ticket sent to someone else as a link connects nothing.
     if (forApp?.add) {
       const acct = control.getAccount(forApp.add);
       if (!acct || !(forApp.user === acct.id || control.isMember(acct.id, forApp.user))) { await revoke(tokens.refresh_token || tokens.access_token); return stop('expired'); }
-      const ids = await connectInto(acct, forApp.user);
-      if (!ids.length) await revoke(tokens.refresh_token || tokens.access_token);
-      return res.redirect(native.appReturn({ channels: ids.failed ? 'failed' : outcome(ids) || 'added' }));
+      const pending = native.issuePendingAdd({ accountId: acct.id, userId: forApp.user, challenge: forApp.challenge, tokens, email: who.email || null });
+      for (const t of pending.stale) revoke(t.refresh_token || t.access_token);
+      return res.redirect(native.appReturn({ code: pending.code, mode: 'add' }));
     }
     const [addAccount, addMac] = String(cookies(req)[ADD_COOKIE] || '').split('.');
     clearCookie(res, ADD_COOKIE);
@@ -344,6 +348,21 @@ export function createCloudApp() {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ start: `/auth/app/start?add=${encodeURIComponent(native.addTicket(req.account.id, req.user.id))}` });
   });
+  // The app finishes "Add another channel": the one-time code from the sign-in sheet, the app's PKCE verifier and the
+  // app's own session together. Only then are the waiting Google tokens used; otherwise they are revoked.
+  app.post('/auth/app/add-complete', requireAccount, apiLimit, w(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    for (const t of native.prunePendingAdds()) revoke(t.refresh_token || t.access_token);
+    const p = native.redeemPendingAdd(req.body?.code, req.body?.verifier);
+    const drop = () => (p.tokens ? revoke(p.tokens.refresh_token || p.tokens.access_token) : null);
+    if (!p.ok) { await drop(); return res.status(400).json({ error: 'That did not work. Start adding the channel again from the app.' }); }
+    const acct = control.getAccount(p.accountId);
+    const mayUse = acct && acct.id === req.account.id && p.userId === req.user.id && (p.userId === acct.id || control.isMember(acct.id, p.userId));
+    if (!mayUse) { await drop(); return res.status(403).json({ error: 'That channel was being added to a different account.' }); }
+    const ids = await connectChannels(acct, p.userId, p.tokens, p.email);
+    if (!ids.length) await drop(); // nothing was connected, so nothing of that sign-in is kept
+    res.json({ channels: ids.failed ? 'failed' : outcome(ids) || 'added' });
+  }));
   // The phone's Apple push token, for "weekly summary ready" and "your fix worked". Tied to this session.
   app.post('/api/app/push/devices', requireAccount, apiLimit, (req, res) => {
     const ok = native.registerDevice({ token: req.body?.token, accountId: req.account.id, userId: req.user.id, sessionToken: req.sessionToken, environment: req.body?.environment });

@@ -119,8 +119,9 @@ final class AppModel: ObservableObject {
                     await web.storeSession(session, maxAge: maxAge)
                     web.load(pageURL(with: notices))
                     invitePushIfUseful()
-                case .channelsChanged(let notices):
-                    web.load(pageURL(with: notices))
+                case .addPending(let code, let verifier):
+                    let result = await web.completeAddChannel(code: code, verifier: verifier) ?? "failed"
+                    web.load(pageURL(with: [URLQueryItem(name: "channels", value: result)]))
                 case .refused(let reason):
                     web.load(pageURL(with: [URLQueryItem(name: "signin", value: reason)]))
                 case .cancelled:

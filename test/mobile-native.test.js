@@ -23,7 +23,7 @@ before(async () => {
   });
   await new Promise(r => appleServer.listen(0, '127.0.0.1', r));
   s = await boot(5240 + Math.floor(Math.random() * 40), {
-    TUBEDESK_LAUNCH_PLAN: 'creator', TUBEDESK_ADMIN_EMAILS: 'alice@example.com',
+    TUBEDESK_LAUNCH_PLAN: 'creator', TUBEDESK_ADMIN_EMAILS: 'alice@example.com', TUBEDESK_AUTH_PER_MINUTE: '200', // these tests sign in many times a minute from one address
     TUBEDESK_APNS_KEY: keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).replace(/\n/g, '\\n'), // as one line, the way a host's settings hold it
     TUBEDESK_APNS_KEY_ID: 'KEY1234567', TUBEDESK_APNS_TEAM_ID: 'TEAM123456', TUBEDESK_APNS_HOST: `http://127.0.0.1:${appleServer.address().port}`,
   });
@@ -54,20 +54,58 @@ async function sheet(name, { challenge, add, sheetJar = jar(), beforeGoogle } = 
 const exchange = (code, verifier) => fetch(s.base + '/auth/app/exchange', { method: 'POST', headers: { 'content-type': 'application/json', 'x-requested-with': 'tubedesk' }, body: JSON.stringify({ code, verifier }) });
 const asApp = session => (p, { method = 'GET', body } = {}) => fetch(s.base + p, { method, headers: { cookie: `td_session=${session}`, origin: s.base, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
 
-test('"Add another channel" in the app joins the new Google account\'s channel to the account that asked', async () => {
-  const ticket = await fetch(s.base + '/auth/app/add-ticket', { method: 'POST', headers: { cookie: s.cookie, origin: s.base } }).then(r => r.json());
-  assert.match(ticket.start, /^\/auth\/app\/start\?add=/);
+const addComplete = (cookie, body) => fetch(s.base + '/auth/app/add-complete', { method: 'POST', headers: { cookie, origin: s.base, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const ownChannels = async () => (await s.call('/api/me')).channels.map(c => c.id).sort();
+
+test('"Add another channel": a ticket sent to someone else as a link connects nothing; only the app that started it can finish', async () => {
+  const getTicket = async () => {
+    const t = await fetch(s.base + '/auth/app/add-ticket', { method: 'POST', headers: { cookie: s.cookie, origin: s.base } }).then(r => r.json());
+    assert.match(t.start, /^\/auth\/app\/start\?add=/);
+    return new URLSearchParams(t.start.split('?')[1]).get('add');
+  };
   const refused = await fetch(s.base + '/auth/app/add-ticket', { method: 'POST', headers: { cookie: s.cookie, origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' } });
   assert.equal(refused.status, 403, 'another site cannot get a ticket for a signed-in creator');
   assert.equal((await fetch(s.base + '/auth/app/add-ticket', { method: 'POST', headers: { origin: s.base } })).status, 401);
+  const tamper = (await getTicket()).replace(/.$/, c => (c === 'A' ? 'B' : 'A'));
+  assert.equal((await get(jar(), `/auth/app/start?challenge=${pkce().challenge}&add=${encodeURIComponent(tamper)}`)).status, 400, 'a changed ticket is refused');
+  const before = await ownChannels();
+  assert.deepEqual(before, ['UCowner00000000000000001']);
 
-  const add = new URLSearchParams(ticket.start.split('?')[1]).get('add');
-  assert.equal((await get(jar(), `/auth/app/start?challenge=${pkce().challenge}&add=${encodeURIComponent(add.replace(/.$/, c => (c === 'A' ? 'B' : 'A')))}`)).status, 400, 'a changed ticket is refused');
-  const { location, cookies } = await sheet('carol', { challenge: pkce().challenge, add });
-  assert.equal(location, 'tubedesk://signin?channels=added');
-  assert.ok(!cookies.some(c => c.startsWith('td_session=')), 'the sign-in sheet is not signed in');
-  const me = await s.call('/api/me');
-  assert.deepEqual(me.channels.map(c => c.id).sort(), ['UCboo0000000000000000004', 'UCowner00000000000000001']);
+  // The attack: the ticket holder (alice) makes her own PKCE pair and sends the start link to carol, who opens it in
+  // Safari and approves Google's screen. Carol's channel must not join alice's account.
+  const attacker = pkce();
+  const victim = await sheet('carol', { challenge: attacker.challenge, add: await getTicket() });
+  assert.match(victim.location, /^tubedesk:\/\/signin\?code=[A-Za-z0-9_-]{43}&mode=add$/, 'the code goes only to the device that opened the link');
+  assert.ok(!victim.cookies.some(c => c.startsWith('td_session=')), 'the sign-in sheet is not signed in');
+  assert.deepEqual(await ownChannels(), before, 'nothing was connected in the sign-in sheet');
+  // without that code the attacker's verifier is worth nothing
+  assert.equal((await addComplete(s.cookie, { code: 'x'.repeat(43), verifier: attacker.verifier })).status, 400);
+  // and a different signed-in account cannot finish someone else's add, even with the code and the verifier
+  const b = pkce();
+  const bobCode = new URL((await sheet('bob', { challenge: b.challenge })).location).searchParams.get('code');
+  const { session: bobSession } = await exchange(bobCode, b.verifier).then(r => r.json());
+  const victimCode = new URL(victim.location).searchParams.get('code');
+  assert.equal((await addComplete(`td_session=${bobSession}`, { code: victimCode, verifier: attacker.verifier })).status, 403);
+  assert.equal((await addComplete(s.cookie, { code: victimCode, verifier: attacker.verifier })).status, 400, 'used up by the refused attempt, and its Google access revoked');
+  assert.deepEqual(await ownChannels(), before);
+
+  // a wrong verifier: refused, the code is used up, nothing is connected
+  const w = pkce();
+  const wrong = new URL((await sheet('carol', { challenge: w.challenge, add: await getTicket() })).location).searchParams.get('code');
+  assert.equal((await addComplete(s.cookie, { code: wrong, verifier: pkce().verifier })).status, 400);
+  assert.equal((await addComplete(s.cookie, { code: wrong, verifier: w.verifier })).status, 400);
+  assert.equal((await addComplete('', { code: wrong, verifier: w.verifier })).status, 401, 'the app\'s own session is required');
+  assert.deepEqual(await ownChannels(), before);
+
+  // the honest app: its own ticket, its own verifier, its own session
+  const ok = pkce();
+  const honest = await sheet('carol', { challenge: ok.challenge, add: await getTicket() });
+  const code = new URL(honest.location).searchParams.get('code');
+  const done = await addComplete(s.cookie, { code, verifier: ok.verifier });
+  assert.equal(done.status, 200);
+  assert.deepEqual(await done.json(), { channels: 'added' });
+  assert.deepEqual(await ownChannels(), ['UCboo0000000000000000004', 'UCowner00000000000000001']);
+  assert.equal((await addComplete(s.cookie, { code, verifier: ok.verifier })).status, 400, 'a code works once');
 });
 
 test('the app signs in through the sign-in sheet and trades a one-time code for its own session', async () => {

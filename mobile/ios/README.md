@@ -43,7 +43,7 @@ App                              Sign-in sheet (Safari)                 TubeDesk
 - A wrong verifier uses the code up. Codes are stored as SHA-256 hashes.
 - The sign-in sheet is never left signed in: the server does not set a session cookie there.
 - A changed `td_app` cookie, or one left from an abandoned app sign-in, turns the next sign-in back into an ordinary web sign-in.
-- "Add another channel" (`/auth/google?add=1` in the web app) asks the signed-in page for a 10-minute signed ticket (`POST /auth/app/add-ticket`, same-origin only). It then runs the same sheet with `add=<ticket>`. The new Google account's channels join the account that asked.
+- "Add another channel" (`/auth/google?add=1` in the web app) asks the signed-in page for a 10-minute signed ticket (`POST /auth/app/add-ticket`, same-origin only), then runs the same sheet with `add=<ticket>`. Nothing is connected in the sheet. The Google tokens wait, sealed, under a one-time code (`tubedesk://signin?code=…&mode=add`). The app finishes with `POST /auth/app/add-complete {code, verifier}` from its signed-in page, and the server checks that the session is the ticket's account and person. A ticket sent to someone else as a link therefore connects nothing: that person's device gets the code, but not the verifier, and has no session for the account. Unclaimed, refused or expired adds have their Google access revoked.
 
 ## How notifications work
 

@@ -8,15 +8,18 @@
 // hashes, live two minutes, and work once: a wrong verifier uses the code up too. No session token ever travels in
 // an address.
 //
-// "Add another channel" from inside the app works the same way: the signed-in page asks for a ten-minute signed
-// ticket (POST /auth/app/add-ticket), and the sign-in sheet carries it through Google and back.
+// "Add another channel" from inside the app: the signed-in page asks for a ten-minute signed ticket
+// (POST /auth/app/add-ticket), and the sign-in sheet carries it through Google and back. Nothing is connected in the
+// sheet: the Google tokens wait, sealed, under a one-time code like the sign-in one, and the channel joins the account
+// only when the app that started it sends that code, its PKCE verifier and its own session
+// (POST /auth/app/add-complete). A ticket sent to someone else as a link therefore cannot pull their channel in.
 //
 // Notifications. The app registers its Apple push token for the account it is signed in to. Each token is tied to
 // the session that registered it: signing out, or the session expiring, stops notices to that phone at once.
 import crypto from 'node:crypto';
 import { control } from './control.js';
 import * as accounts from './control.js';
-import { sign, verify } from '../lib/secretbox.js';
+import { sign, verify, seal, open } from '../lib/secretbox.js';
 
 control.exec(`
 CREATE TABLE IF NOT EXISTS app_signin_codes (
@@ -25,6 +28,15 @@ CREATE TABLE IF NOT EXISTS app_signin_codes (
   challenge TEXT NOT NULL,              -- PKCE S256 from the app
   expires_at INTEGER NOT NULL,
   used INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS app_pending_adds (
+  code_hash TEXT PRIMARY KEY,           -- sha256 of the one-time code
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,   -- the account the ticket was for
+  user_id TEXT NOT NULL,                -- the person who asked for the ticket
+  challenge TEXT NOT NULL,              -- PKCE S256 from the app
+  tokens TEXT NOT NULL,                 -- the Google tokens of the sign-in, sealed (secretbox)
+  email TEXT,
+  expires_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS push_devices (
   token TEXT PRIMARY KEY,               -- the Apple push token (hex)
@@ -104,6 +116,38 @@ export function redeemCode(code, verifier, { now = Date.now() } = {}) {
   if (!row || row.expires_at < now) return null;
   const a = Buffer.from(b64sha(verifier)), b = Buffer.from(row.challenge);
   return a.length === b.length && crypto.timingSafeEqual(a, b) ? row.account_id : null;
+}
+
+// ---------- "add a channel": waiting for the app ----------
+const pkceMatches = (verifier, challenge) => {
+  if (typeof verifier !== 'string' || !VERIFIER.test(verifier)) return false;
+  const a = Buffer.from(b64sha(verifier)), b = Buffer.from(String(challenge));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+const unseal = v => { try { return open(v); } catch { return null; } };
+/** Google tokens of pending adds that ran out of time, removed; the caller revokes them. */
+export function prunePendingAdds({ now = Date.now() } = {}) {
+  return control.prepare('DELETE FROM app_pending_adds WHERE expires_at < ? RETURNING tokens').all(now).map(r => unseal(r.tokens)).filter(Boolean);
+}
+/** Keep a sign-in's Google tokens until the app proves itself. Returns the one-time code and any expired tokens to revoke. */
+export function issuePendingAdd({ accountId, userId, challenge, tokens, email }, { now = Date.now() } = {}) {
+  const stale = prunePendingAdds({ now });
+  const code = crypto.randomBytes(32).toString('base64url');
+  control.prepare('INSERT INTO app_pending_adds (code_hash, account_id, user_id, challenge, tokens, email, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(sha(code), accountId, userId, challenge, seal(tokens), email || null, now + CODE_TTL_MS());
+  return { code, stale };
+}
+/**
+ * The pending add for a code and verifier: { ok: true, accountId, userId, tokens, email }, or { ok: false, tokens }
+ * (tokens to revoke, when the code existed). Any attempt uses the code up, right or wrong.
+ */
+export function redeemPendingAdd(code, verifier, { now = Date.now() } = {}) {
+  if (typeof code !== 'string' || code.length > 100) return { ok: false, tokens: null };
+  const row = control.prepare('DELETE FROM app_pending_adds WHERE code_hash = ? RETURNING account_id, user_id, challenge, tokens, email, expires_at').get(sha(code));
+  if (!row) return { ok: false, tokens: null };
+  const tokens = unseal(row.tokens);
+  if (row.expires_at < now || !pkceMatches(verifier, row.challenge)) return { ok: false, tokens };
+  return { ok: true, accountId: row.account_id, userId: row.user_id, tokens, email: row.email };
 }
 
 // ---------- push devices ----------
