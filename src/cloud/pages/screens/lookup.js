@@ -1,5 +1,6 @@
 // #/lookup: public numbers for any YouTube channel, with labelled earnings estimates. Looking a channel up does not
 // add it to the account; the "Track" button does that, and the plan's competitor limit applies there.
+import { answerLookup } from '../answers.js';
 import { h, fill, num, when, api, state, view, enc, notice, problem, busy, loading, setTitle } from '../ui.js';
 
 export const needsChannel = false;
@@ -33,6 +34,7 @@ function result(r, again) {
   }
   const e = r.monthlyEarnings;
   return h('div', { class: 'lookup' },
+    h('p', { class: 'headline answer' }, answerLookup(r)),
     h('div', { class: 'who' },
       c.thumbnail ? h('img', { src: c.thumbnail, alt: '', width: '64', height: '64', loading: 'lazy', referrerpolicy: 'no-referrer' }) : null,
       h('div', {}, h('h2', {}, c.title || c.id),

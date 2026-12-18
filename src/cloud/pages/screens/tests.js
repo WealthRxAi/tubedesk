@@ -1,5 +1,6 @@
 // A/B tests: try two or three titles (or thumbnails TubeDesk made) on one of your videos, one a day, and keep the
 // one that does better. The plan is shown before anything starts, and Stop puts the original back.
+import { answerTests } from '../answers.js';
 import { h, fill, num, api, state, view, enc, notice, problem, busy, loading, setTitle } from '../ui.js';
 
 const dayLabel = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -12,6 +13,7 @@ export default async function showTests() {
   const [vids, first] = await Promise.all([api(`/api/channels/${enc(state.channelId)}/videos?limit=60&sort=published_at&dir=desc`), api(`/api/tests?channelId=${enc(state.channelId)}`)]);
   const videos = (vids.videos || []).filter(v => !v.is_live);
   const rules = first.rules;
+  const lead = h('p', { class: 'headline answer' });
   const listBox = h('div', {}), formOut = h('div', {}), extra = h('div', {});
 
   // ---------- the tests ----------
@@ -42,6 +44,7 @@ export default async function showTests() {
     try {
       const { tests } = given || await api(`/api/tests?channelId=${enc(state.channelId)}`);
       const running = tests.filter(t => t.status === 'running'), past = tests.filter(t => t.status !== 'running');
+      lead.textContent = answerTests({ tests, paid, videos: videos.length, rules });
       fill(listBox,
         h('h2', {}, 'Running now'),
         running.length ? h('ul', { class: 'rows' }, running.map(testRow)) : h('p', { class: 'sub' }, 'No test is running.'),
@@ -101,6 +104,8 @@ export default async function showTests() {
 
   fill(view, h('section', { class: 'view tests' },
     h('h2', {}, 'A/B tests'),
+    lead,
+    paid || first.tests.length ? null : h('p', {}, h('a', { class: 'button small', href: '#/plan' }, 'See plans')),
     h('p', { class: 'sub' }, `Try up to three titles or thumbnails on one of your videos. TubeDesk shows one a day, reads each day's views from YouTube Analytics, keeps the one that does better and tells you why.`),
     h('ul', { class: 'facts' },
       h('li', {}, 'What decides: views per day. If YouTube reports click-through for every day of the test, click-through rate decides instead, and the result says which one was used.'),
@@ -108,7 +113,6 @@ export default async function showTests() {
       h('li', {}, `With no clear winner after ${rules.maxDays} days, the original is put back. If you edit the title in YouTube Studio during a test, the test stops and leaves your edit alone.`),
       h('li', {}, 'One switch a day means weekdays and weekends can tilt the result. Treat a close call as a tie.')),
     h('p', { class: 'sub' }, 'YouTube Studio has its own thumbnail test, called Test & Compare, which splits viewers at the same moment. Use it for thumbnails when your channel has it.'),
-    paid ? null : notice('A/B tests come with the Creator plan.', 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans')),
     listBox,
     h('h2', {}, 'Start a test'),
     videos.length ? form : notice('This channel has no videos to test yet.'),

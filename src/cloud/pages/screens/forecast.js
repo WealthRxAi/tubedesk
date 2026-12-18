@@ -1,5 +1,6 @@
 // #/forecast: when the channel reaches the YouTube Partner Program numbers at its current pace. A projection, with
 // every input shown and anything missing said plainly.
+import { answerForecast } from '../answers.js';
 import { h, fill, num, when, api, state, view, enc, notice, loading, setTitle } from '../ui.js';
 
 function meter(title, now, needed, unit, part, pace) {
@@ -19,19 +20,19 @@ export default async function () {
   const f = await api(`/api/channels/${enc(state.channelId)}/partner-forecast`);
   const s = f.subscribers, w = f.watchHours, sh = f.shortsViews;
   const route = f.fastestRoute === 'shorts' ? 'the Shorts route' : 'the watch hours route';
-  const head = f.alreadyEligible
-    ? notice('Your channel already meets the numbers for the YouTube Partner Program. If you have not applied yet, open YouTube Studio and choose Earn.', 'good')
-    : f.eligibleOn
-      ? h('div', { class: 'estimate' }, h('div', { class: 'label' }, 'Projected date'), h('div', { class: 'value' }, `Around ${when(f.eligibleOn)}`), h('p', { class: 'meta' }, `By ${route}, if the channel keeps its current pace.`))
-      : notice('There is no projected date yet. The boxes below show what is holding it back.', 'warn');
+  // the sentence on top answers the question; the date box backs it up when there is a date
+  const head = !f.alreadyEligible && f.eligibleOn
+    ? h('div', { class: 'estimate' }, h('div', { class: 'label' }, 'Projected date'), h('div', { class: 'value' }, `Around ${when(f.eligibleOn)}`), h('p', { class: 'meta' }, `By ${route}, if the channel keeps its current pace.`))
+    : null;
   const inputs = [
     f.inputs.subscribersSource ? `Subscriber pace: ${f.inputs.subscribersSource}.` : null,
     f.inputs.watchHoursSource, f.inputs.watchHoursNote, f.inputs.shortsSource,
   ].filter(Boolean);
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'When can this channel earn from ads?'),
-    h('p', { class: 'sub' }, `YouTube asks for ${f.thresholds.rule}`),
+    h('p', { class: 'headline answer' }, answerForecast(f)),
     head,
+    h('p', { class: 'sub' }, `YouTube asks for ${f.thresholds.rule}`),
     h('p', { class: 'sub fine' }, f.label),
     h('div', { class: 'today' },
       meter('Subscribers', s.now, s.needed, 'subscribers', s, s.perDay === null ? null : `${s.perDay > 0 ? '+' : ''}${s.perDay} a day right now.`),

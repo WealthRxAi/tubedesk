@@ -257,6 +257,40 @@ test('a run of daily views is read as a trend, a best day and a strongest weekda
   assert.equal(readTrend(days.map(d => ({ ...d, views: 0 }))), 'No views were recorded in this period.');
 });
 
+test('every screen opens with one plain sentence that answers its question', async () => {
+  const a = await import('../src/cloud/pages/answers.js');
+  const fix = { problem: 'Descriptions are too thin', videosAffected: 24, of: 24 };
+  assert.equal(a.answerReport({ report: { score: { score: 46, weakest: 'packaging' } }, fixes: [fix] }), 'The biggest thing holding your channel back: descriptions are too thin on all 24 videos. Fix that first.');
+  assert.match(a.answerReport({ report: { score: { score: 46 } }, fixes: [{ ...fix, videosAffected: 3 }] }), /on 3 of 24 videos\./);
+  assert.equal(a.answerReport({ report: { score: { score: 81, weakest: 'consistency' } }, fixes: [] }), 'Your titles, descriptions and tags are in order. The part to work on is how often you upload.');
+  assert.match(a.answerReport({}), /not finished reading/);
+
+  const run = { status: 'running', kind: 'title', videoTitle: 'Medicaid Pays This', showingNow: 'B', minViews: 100 };
+  assert.equal(a.answerTests({ tests: [run], rules: { minDays: 2 } }), '"Medicaid Pays This" is being tested now: title B is showing today. There is no winner yet; each title needs 2 full days and 100 views first.');
+  assert.match(a.answerTests({ tests: [{ ...run, status: 'done', winner: 'C' }] }), /found a winner: title C on "Medicaid Pays This"/);
+  assert.match(a.answerTests({ tests: [{ ...run, status: 'ended' }] }), /no clear winner, so the original title is back/);
+  assert.match(a.answerTests({ tests: [] }), /^No test has run yet/);
+  assert.match(a.answerTests({ tests: [], paid: false }), /does not include A\/B tests/);
+  assert.match(a.answerTests({ tests: [], videos: 0 }), /no videos to test yet/);
+
+  assert.equal(a.answerShorts({ clips: [{ status: 'ready' }, { status: 'ready' }, { status: 'scheduled' }], videos: [{}] }), 'You have 2 Shorts ready to download and 1 scheduled.');
+  assert.match(a.answerShorts({ clips: [{ status: 'rendering' }], videos: [{}] }), /cutting your Shorts now/);
+  assert.match(a.answerShorts({ videos: [], clips: [] }), /none yet/);
+  assert.match(a.answerShorts({ videos: [{}], video: { title: 'Power of Attorney' } }), /^No Shorts yet\. Upload the original file of "Power of Attorney"/);
+  assert.match(a.answerShorts({ videos: [{}], upload: {}, video: { title: 'Power of Attorney' } }), /is uploaded\. Press Cut 3 Shorts/);
+
+  assert.match(a.answerForecast({ alreadyEligible: true }), /already has the numbers/);
+  assert.equal(a.answerForecast({ eligibleOn: '2027-03-03', fastestRoute: 'longForm' }), 'At its current pace, your channel reaches the numbers to earn from ads around March 3, 2027, through watch hours.');
+  assert.equal(a.answerForecast({ subscribers: { met: false, reason: 'Subscribers are falling.' }, missing: [] }), 'At its current pace, your channel does not reach the numbers to earn from ads yet. Subscribers are falling.');
+
+  assert.equal(a.answerKit({ numbers: { subscribers: 1240, averageViews: 2083 }, audience: { views: 52000, period: 'last 28 days' } }), 'Your page is ready for sponsors: 1,240 subscribers, about 2,083 views a video, and 52,000 views in the last 28 days.');
+  assert.equal(a.answerKit({ numbers: { subscribers: 1, averageViews: 5 }, audience: null }), 'Your page is ready for sponsors: 1 subscriber, about 5 views a video.');
+
+  assert.equal(a.answerLookup({ channel: { title: 'Ali Abdaal', subscribers: 5600000 }, uploadsPerWeek: 2, monthlyEarnings: { low: 12000, high: 48000 } }), 'Ali Abdaal has 5,600,000 subscribers, uploads about 2 videos a week, and probably earns $12,000 to $48,000 a month from ads (an estimate).');
+  assert.match(a.answerLookup({ channel: { title: 'Slow', subscribers: 10 }, uploadsPerWeek: 0.8 }), /uploads about 3 videos a month\./);
+  assert.equal(a.answerLookup({ channel: { title: 'Quiet', subscribers: 10 }, uploadsPerWeek: 0, monthlyEarnings: { low: null } }), 'Quiet has 10 subscribers and has not uploaded in the last 8 weeks.');
+});
+
 test('the home read uses the server ranking of the best video when it is given one', async () => {
   const { readChannel } = await import('../src/cloud/pages/brief.js');
   const now = Date.parse('2026-12-14T00:00:00Z');

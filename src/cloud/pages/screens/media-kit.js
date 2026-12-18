@@ -1,4 +1,5 @@
 // #/media-kit: one printable page of the channel's real numbers for sponsors, with a labelled rate estimate.
+import { answerKit } from '../answers.js';
 import { h, fill, num, when, api, state, view, enc, notice, loading, setTitle } from '../ui.js';
 
 const stat = (label, value, note) => h('div', { class: 'stat' }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), note ? h('div', { class: 'meta' }, note) : null);
@@ -15,7 +16,8 @@ export default async function () {
   fill(view, h('section', { class: 'view' },
     h('div', { class: 'noprint' },
       h('h2', {}, 'Media kit'),
-      h('p', { class: 'sub' }, 'One page of your real numbers to send to sponsors. Edit the contact line, then print it or save it as a PDF.'),
+      h('p', { class: 'headline answer' }, answerKit(k)),
+      h('p', { class: 'sub' }, 'Below is one page of your real numbers to send to sponsors. Edit the contact line, then print it or save it as a PDF.'),
       h('div', { class: 'acts' }, print),
       k.missing.map(m => notice(m, 'warn'))),
     h('article', { class: 'kit' },
