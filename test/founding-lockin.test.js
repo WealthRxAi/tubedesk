@@ -63,7 +63,7 @@ test('during launch a founding member can lock in Creator: card now, trial to th
     const a = account();
     const offer = billing.billingSummary(a).lockIn;
     assert.ok(offer, 'offered on the billing screen');
-    assert.equal(offer.creatorMonth, '$6'); assert.equal(offer.creatorYear, '$52.67');
+    assert.equal(offer.creatorMonth, '$6'); assert.equal(offer.creatorYear, '$52.66');
     assert.deepEqual(offer.intervals, ['month', 'year']);
     assert.equal(Date.parse(offer.startsAt), paid);
 

@@ -31,7 +31,7 @@ export const launchFree = (now = Date.now()) => (process.env.TUBEDESK_LAUNCH_PLA
   && !(paidFrom() !== null && now >= paidFrom()); // free launch ends by itself on the paid date
 export const LAUNCH_NOTE = 'When paid plans open, everyone who joined free gets 30 days\' notice and a founding-member discount.';
 /** Founding members joined before paid plans opened. They keep the Creator plan at the founding price for as long as they stay subscribed. */
-export const FOUNDING = { percentOff: 33.34, creatorMonth: '$6', creatorYear: '$52.67' };
+export const FOUNDING = { percentOff: 33.34, creatorMonth: '$6', creatorYear: '$52.66' };
 export function foundingMember(account) {
   const p = paidFrom(), c = Date.parse(account?.created_at || '');
   return p !== null && Number.isFinite(c) && c < p;
