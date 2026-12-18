@@ -28,7 +28,7 @@ function addressAsk() {
 // ---------- the home screen ----------
 function standing(home) {
   const s = home.report?.score;
-  if (!s || typeof s.score !== 'number') return 'Pick a question to start.';
+  if (!s || typeof s.score !== 'number') return home.stillLoading ? 'TubeDesk is reading your channel for the first time.' : home.noVideos ? 'This channel has no public videos yet.' : '';
   const word = s.score >= 75 ? 'in good shape' : s.score >= 50 ? 'doing okay, with room to grow' : 'held back by a few fixable things';
   const weakest = { packaging: 'titles, descriptions and tags', consistency: 'how often you upload', hitRate: 'how many videos take off', engagement: 'likes and comments' }[s.weakest];
   return `Your channel scores ${s.score} out of 100: ${word}.${weakest ? ` The weakest part is ${weakest}.` : ''}`;
@@ -47,6 +47,24 @@ function todayCards(home) {
   if (slot?.at) cards.push(h('div', { class: 'card' }, h('span', { class: 'kind' }, 'Your next good time to publish'), h('h3', {}, slotWhen(slot)), h('p', {}, 'Based on when your own uploads did best.'), h('a', { class: 'button small quiet go', href: '#/next' }, 'More times')));
   return cards.slice(0, 3);
 }
+/** The first minute after sign-in: what TubeDesk is doing, what will appear, and one thing to do meanwhile. */
+function firstRun(home) {
+  state.firstReadSince = state.firstReadSince || Date.now();
+  const slow = Date.now() - state.firstReadSince > 3 * 60000;
+  const count = home.channel?.videos ? `${num(home.channel.videos)} ${home.channel.videos === 1 ? 'video' : 'videos'}` : 'videos';
+  return h('section', { class: 'view start' },
+    h('p', { class: 'headline answer' }, 'Your first read is on its way. It takes about a minute, and this page fills in by itself.'),
+    slow ? notice('This is taking longer than usual, usually because YouTube is slow to answer. TubeDesk keeps trying by itself, so you can leave this page and come back.', 'warn') : null,
+    h('h2', {}, 'What TubeDesk is doing now'),
+    h('ol', { class: 'steps start-steps' },
+      h('li', {}, h('strong', {}, `Reading your ${count}. `), 'Titles, descriptions, tags and views, straight from YouTube.'),
+      h('li', {}, h('strong', {}, 'Checking each one. '), 'Against a checklist of what helps videos get found and clicked.'),
+      h('li', {}, h('strong', {}, 'Writing your read. '), 'How the channel is doing in plain sentences, and the one thing to fix first.')),
+    h('p', { class: 'sub' }, 'Nothing on your channel changes. TubeDesk only reads until you ask it to change something, and every change is shown to you first.'),
+    h('h2', {}, 'While you wait'),
+    h('p', { class: 'sub' }, 'Type the topic of your next video and see what people search for around it.'),
+    h('div', { class: 'acts' }, h('a', { class: 'button', href: '#/next' }, 'Research your next video')));
+}
 async function showHome() {
   setTitle('');
   fill(view, loading('Reading your channel…'));
@@ -60,13 +78,20 @@ async function showHome() {
   $('#hello').textContent = home.channel?.title || 'Your channel';
   if (home.stillLoading) {
     $('#standing').textContent = 'TubeDesk is reading your channel for the first time.';
-    fill(view, notice('This takes about a minute. The page updates by itself.'));
+    fill(view, firstRun(home));
     setTimeout(() => { if (location.hash.replace(/^#\/?/, '') === '') { state.home = null; route(); } }, 5000);
     return;
   }
+  state.firstReadSince = null;
   if (home.noVideos) {
     $('#standing').textContent = 'This channel has no public videos yet.';
-    fill(view, notice('There is nothing to grade until the first video is public. You can still research topics, look up other channels and connect your AI app.', '', h('a', { class: 'button small', href: '#/next' }, 'Research a topic')));
+    fill(view, h('section', { class: 'view start' },
+      h('p', { class: 'headline answer' }, 'There is nothing to grade until your first video is public. Until then, TubeDesk helps you plan it.'),
+      h('ol', { class: 'steps start-steps' },
+        h('li', {}, h('strong', {}, 'Research the topic. '), 'See what people search for around it and the questions they ask.'),
+        h('li', {}, h('strong', {}, 'Look at channels like yours. '), 'Their public numbers and what their recent uploads earned, as an estimate.'),
+        h('li', {}, h('strong', {}, 'Publish, then come back. '), 'Your first report appears here by itself the day after your first public video.')),
+      h('div', { class: 'acts' }, h('a', { class: 'button', href: '#/next' }, 'Research your first video'), h('a', { class: 'button quiet', href: '#/lookup' }, 'Look up a channel'))));
     return;
   }
   $('#standing').textContent = standing(home);
@@ -213,6 +238,13 @@ async function showGrowth() {
   fill(view, loading('Checking your channel…'));
   const home = await loadHome();
   const card = home.report?.card, score = home.report?.score;
+  // nothing to grade yet: say why and when, never "no problems found"
+  if (home.stillLoading || home.noVideos || typeof score?.score !== 'number') {
+    fill(view, h('section', { class: 'view' }, h('h2', {}, 'Your channel report'),
+      notice(home.noVideos ? 'There is nothing to grade until your first video is public. The report appears here by itself the day after.' : 'TubeDesk is still reading your channel. The report appears here in about a minute, and this page does not need to stay open.', '',
+        h('a', { class: 'button small', href: '#/next' }, 'Research your next video'))));
+    return;
+  }
   const grades = Array.isArray(card?.grades) ? card.grades : [];
   const gradeClass = g => (/^A|^B/.test(g) ? 'good' : /^C/.test(g) ? 'mid' : 'bad');
   const fixList = h('ul', { class: 'rows' });

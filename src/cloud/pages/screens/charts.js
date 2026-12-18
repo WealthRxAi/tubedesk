@@ -1,7 +1,7 @@
 // Growth charts, drawn as inline SVG with DOM methods from the creator's own numbers. No chart library.
 // Every chart has a sentence for a title, its source and fetch date, a text summary for screen readers (role=img
 // with aria-label) and the same numbers as a table behind "Show the numbers".
-import { h, fill, num, api, state, view, enc, notice, problem, loading, setTitle } from '../ui.js';
+import { h, fill, num, api, state, view, enc, notice, problem, loading, setTitle, loadHome } from '../ui.js';
 import { readTrend } from '../brief.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -114,6 +114,13 @@ export const dateTicks = days => w => { const n = Math.max(2, Math.min(5, Math.f
 export default async function showCharts() {
   setTitle('Growth charts');
   const id = state.channelId;
+  // every chart here comes from YouTube Analytics: without that access, say so once instead of four errors
+  const home = await loadHome().catch(() => null);
+  if (home?.channel && !home.channel.analyticsConnected) {
+    fill(view, h('section', { class: 'view charts' }, h('h2', {}, 'Growth charts'),
+      notice('These charts are drawn from YouTube Analytics, which this channel has not shared with TubeDesk yet. Sign in again and tick the box for YouTube Analytics to see them.', 'warn', h('a', { class: 'button small', href: '/auth/google?add=1' }, 'Sign in again'))));
+    return;
+  }
   const slots = { daily: h('div', {}, loading('Reading 90 days of numbers…')), videos: h('div', {}, loading()), traffic: h('div', {}, loading()), retention: h('div', {}, loading()) };
   fill(view, h('section', { class: 'view charts' },
     h('h2', {}, 'Growth charts'),

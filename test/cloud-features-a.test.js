@@ -372,3 +372,12 @@ test('the new screens are served, linked from the More menu, and hold no inline 
   assert.equal((app.match(/#\/changes-seen/g) || []).length, 1, 'one link from "What should I make next?"');
   assert.match(await (await fetch(s.base + '/app.css')).text(), /@media print/);
 });
+
+test('a brand-new account gets a guided start, and an empty channel is never told "no problems found"', async () => {
+  const app = await (await fetch(s.base + '/app.js')).text();
+  assert.match(app, /Your first read is on its way/);
+  assert.match(app, /What TubeDesk is doing now/);
+  assert.match(app, /There is nothing to grade until your first video is public/);
+  assert.doesNotMatch(app, /Pick a question to start/);
+  assert.match(await (await fetch(s.base + '/screens/charts.js')).text(), /has not shared with TubeDesk yet/);
+});

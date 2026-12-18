@@ -357,3 +357,5 @@ form.inline input[type="email"] { padding: 8px 12px; }
 form.inline .button { white-space: nowrap; }
 .notice .acts > div { flex: 1; }
 @media (max-width: 520px) { form.inline { flex-direction: column; } }
+/* the first minute after sign-in, and a channel with no public videos yet */
+.start ol.start-steps { color: var(--ink); max-width: 62ch; margin: 0 0 14px; } .start ol.start-steps li { margin-bottom: 10px; } .start ol.start-steps strong { font-weight: 600; }
