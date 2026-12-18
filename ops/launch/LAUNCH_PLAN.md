@@ -59,7 +59,7 @@ Milestones:
    YouTube tool is listed there, and people searching there already use the AI app TubeDesk works inside. Submitting
    to the Claude directory goes through claude.ai/directory/manage. It needs a paid Claude plan, OAuth (which TubeDesk
    has), a title and read/write annotation on every tool (TubeDesk has these), a privacy policy URL and a reviewer test
-   account. Details are in `DIRECTORIES.md`. **Effort:** one afternoon. **Return:** steady, compounding.
+   account. Details are in `DIRECTORIES.md`, and the filled-in submission is in `drafts/claude-directory.md`. **Effort:** one afternoon. **Return:** steady, compounding.
 2. **SalStack Labs on YouTube** (Salman on camera): one honest 8 to 10 minute video plus three Shorts
    (`video/`). The audience is creators on the same platform. Every video links to the free check.
    **Effort:** one recording day. **Return:** high, and the video keeps working after launch week.

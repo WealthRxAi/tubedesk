@@ -55,4 +55,4 @@ I'd love to hear what's confusing, what's missing, and what you'd pay for.
 5. `docs/shots/s-check.jpg`: "Free channel check for any channel, no sign-up. (Sample channel)"
 6. `docs/shots/app-phone.jpg`: "The same channel on your phone, in the browser. (Sample channel)"
 
-Product Hunt asks for 1270 × 760 images. Crop or pad the shots to that size before uploading.
+Ready-made 1270 × 760 versions of images 1 to 5 are in `ops/launch/assets/ph-*.jpg`.
