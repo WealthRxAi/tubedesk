@@ -1,5 +1,6 @@
 // #/changes-seen: title and thumbnail changes TubeDesk saw on tracked competitors' videos, with the video's average
 // daily views before and after. Built from saved readings only.
+import { answerCompetitorChanges } from '../answers.js';
 import { h, fill, num, when, api, state, view, enc, notice, loading, setTitle } from '../ui.js';
 
 function viewsLine(d) {
@@ -18,10 +19,11 @@ export default async function () {
   fill(view, loading());
   const r = await api(`/api/competitors/${enc(state.channelId)}/changes`);
   const empty = !r.competitorsTracked
-    ? notice('You are not tracking any competitors yet. Look a channel up and choose "Track as a competitor". TubeDesk then checks it once a day.', '', h('a', { class: 'button small', href: '#/lookup' }, 'Look up a channel'))
-    : h('p', { class: 'sub' }, `No title or thumbnail changes seen in the last ${r.days} days on the ${r.competitorsTracked} channel${r.competitorsTracked === 1 ? '' : 's'} you track. TubeDesk checks once a day, so changes start to show from the second day.`);
+    ? notice('To track one, look a channel up and choose "Track as a competitor". TubeDesk then checks it once a day.', '', h('a', { class: 'button small', href: '#/lookup' }, 'Look up a channel'))
+    : h('p', { class: 'sub' }, 'TubeDesk checks once a day, so changes start to show from the second day after you start tracking a channel.');
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'What competitors changed'),
+    h('p', { class: 'headline answer' }, answerCompetitorChanges(r)),
     h('p', { class: 'sub' }, 'When a channel you track rewrites a title or swaps a thumbnail, it shows here with how the video did before and after.'),
     r.changes.length ? h('ul', { class: 'rows' }, r.changes.map(c => h('li', {},
       h('div', { class: 'meta' }, `${c.channel.title} · ${c.kind === 'title' ? 'Title changed' : 'Thumbnail changed'} · seen ${when(c.seenOn)}`),

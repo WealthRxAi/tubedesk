@@ -99,3 +99,75 @@ export function answerChanges({ changes = [], results = [] } = {}) {
   const r = results.find(x => ['worked', 'worse', 'no-change'].includes(x.state));
   return r ? `${base} Your fixes on ${longDay(r.day)}: ${lower(r.text)}` : base;
 }
+
+/** What to make next: the strongest evidence from the channel itself. Signal texts read `"title" — detail`. */
+export function answerNext(signals = []) {
+  const quoted = s => String(s?.text || '').match(/^[“"](.+?)[”"]\s*—\s*(.*)$/) || [];
+  const win = signals.find(s => /winner/i.test(s.type || ''));
+  if (win) {
+    const [, t, rest] = quoted(win), x = String(rest || '').match(/([\d.]+)×/)?.[1];
+    if (t && x) return `Your strongest lead is "${clip(t)}": it got ${x} times your usual views. Another video on that subject is the place to start.`;
+  }
+  const term = signals.find(s => /search term/i.test(s.type || ''));
+  if (term) {
+    const [, t, rest] = quoted(term);
+    if (t) return `People already find you by searching "${clip(t)}"${rest ? ` (${rest})` : ''}. A video that answers that search is the place to start.`;
+  }
+  const ask = signals.find(s => /question/i.test(s.type || ''));
+  if (ask) {
+    const [, t, rest] = quoted(ask), many = String(rest || '').match(/^(\d+) questions?/)?.[1];
+    if (t) return `Your viewers are asking: "${clip(t, 90)}"${many ? ` (${plural(Number(many), 'question')} like it)` : ''}. That question is a ready subject for your next video.`;
+  }
+  const breakout = signals.find(s => /breakout/i.test(s.type || ''));
+  if (breakout) {
+    const [, t, rest] = quoted(breakout), m = String(rest || '').match(/^(.*?),\s*([\d.]+)× their usual views/);
+    if (t && m) return `A channel you track just did well with "${clip(t)}": ${m[2]} times ${m[1]}'s usual views. Your own take on that subject is worth a look.`;
+  }
+  return 'TubeDesk has nothing from your channel to point to yet. Type a subject below to see what people search for around it.';
+}
+
+/** Keyword research inside What to make next: how much interest, and the searches next to it. */
+export function answerKeyword({ q = '', band = null, autocomplete = [], questions = [] } = {}) {
+  const near = autocomplete.filter(k => String(k).toLowerCase() !== String(q).toLowerCase()).slice(0, 3).map(k => `"${clip(k, 50)}"`);
+  const list = near.length > 1 ? `${near.slice(0, -1).join(', ')} and ${near.at(-1)}` : near[0];
+  const how = band === 'high' ? `Lots of people search for "${clip(q)}".` : band === 'medium' ? `A fair number of people search for "${clip(q)}".` : band ? `Few people search for "${clip(q)}" in exactly those words.` : '';
+  if (!near.length && !questions.length) return `${how ? `${how} ` : ''}YouTube suggested nothing around "${clip(q)}". Try a shorter or more common phrase.`;
+  return [how, list ? `Searches close to it: ${list}.` : `People ask ${plural(questions.length, 'question')} about it, listed below.`].filter(Boolean).join(' ');
+}
+
+/** Competitor changes: did a channel you track rewrite a title or swap a thumbnail, and did it help them? */
+export function answerCompetitorChanges(r) {
+  if (!r) return '';
+  if (!r.competitorsTracked) return 'You are not tracking any competitors yet, so there are no changes to show.';
+  const changes = r.changes || [], tracked = plural(r.competitorsTracked, 'channel');
+  if (!changes.length) return `None of the ${tracked} you track changed a title or thumbnail in the last ${n(r.days)} days.`;
+  const titles = changes.filter(c => c.kind === 'title').length, thumbs = changes.length - titles;
+  const what = [titles ? plural(titles, 'title') : null, thumbs ? plural(thumbs, 'thumbnail') : null].filter(Boolean).join(' and ');
+  const base = `The channels you track changed ${what} in the last ${n(r.days)} days.`;
+  const measured = changes.filter(c => c.dailyViews?.status === 'measured' && typeof c.dailyViews.changePct === 'number');
+  if (!measured.length) return `${base} It is too early to say whether any of them helped.`;
+  const big = measured.reduce((a, c) => (Math.abs(c.dailyViews.changePct) > Math.abs(a.dailyViews.changePct) ? c : a));
+  const d = big.dailyViews, up = d.changePct >= 0;
+  return `${base} The biggest move: a new ${big.kind === 'title' ? 'title' : 'thumbnail'} on "${clip(big.video?.title || big.after || '')}" (${big.channel?.title || 'a tracked channel'}), where daily views went ${up ? 'up' : 'down'} from ${n(d.before)} to ${n(d.after)}.`;
+}
+
+/** The most watched video of a list (the first one when none has views), or null for an empty list. */
+export const mostWatched = (videos = []) => (videos.length ? videos.reduce((a, v) => ((Number(v.view_count) || 0) > (Number(a.view_count) || 0) ? v : a)) : null);
+
+/** Translate titles: which video to translate first, from the channel's own view counts. */
+export function answerTranslate({ videos = [] } = {}) {
+  if (!videos.length) return 'This channel has no videos to translate yet. Once one is public, you can add a title in another language here.';
+  const top = mostWatched(videos);
+  if (!(Number(top.view_count) > 0)) return `Start with your newest video, "${clip(videos[0].title)}". Type its title in another language below and preview it.`;
+  return `Start with "${clip(top.title)}": with ${plural(top.view_count, 'view')}, it is the most watched of your ${plural(videos.length, 'recent video')}. It is picked below.`;
+}
+
+/** Research across YouTube: the clearest standout video for the topic, or why there is none. */
+export function answerResearch({ q = '', out = null } = {}) {
+  if (!out) return '';
+  if (!out.on || !out.ready) return out.message || 'Research across YouTube is being switched on soon. Your own channel\'s research already works.';
+  const list = out.results || [], about = q ? ` about "${clip(q)}"` : '';
+  if (!list.length) return `No video${about} stands out from its channel's usual views in the index yet. Try a broader word.`;
+  const top = list.reduce((a, v) => ((v.score?.value || 0) > (a.score?.value || 0) ? v : a));
+  return `The biggest standout${about}: "${clip(top.title)}" by ${top.channel}, with ${top.score.label} (a TubeDesk calculation). ${plural(list.length, 'standout video')} ${list.length === 1 ? 'is' : 'are'} listed below.`;
+}

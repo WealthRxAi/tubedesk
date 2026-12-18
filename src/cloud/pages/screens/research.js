@@ -1,7 +1,8 @@
 // #/research: the shared research index. Videos that did far better than their channel usually does, smaller
 // channels with room, and the title shapes standout videos share. Every multiple is TubeDesk's own calculation and
 // says so; the data under it is public YouTube data with the day it was fetched.
-import { h, fill, num, when, api, view, enc, notice, problem, loading, setTitle } from '../ui.js';
+import { answerResearch } from '../answers.js';
+import { h, fill, num, when, api, view, enc, problem, loading, setTitle } from '../ui.js';
 
 export const needsChannel = false;
 
@@ -34,16 +35,19 @@ function formulaRow(f) {
 export default async function () {
   setTitle('Research across YouTube');
   const results = h('div', {});
+  const lead = h('p', { class: 'headline answer' }, 'Looking through the research index…');
   const input = h('input', { type: 'text', name: 'q', placeholder: 'A topic, for example: sourdough', 'aria-label': 'Topic to research', maxlength: '80' });
   const go = h('button', { class: 'button', type: 'submit' }, 'Search');
-  const soon = text => notice(text || 'Research across YouTube is being switched on soon. Your own channel\'s research already works.', '', h('a', { class: 'button small quiet', href: '#/next' }, 'Research a topic'));
+  // while the index is off or empty, the sentence on top says so; this only offers the way to the channel's own research
+  const soon = () => h('div', { class: 'acts' }, h('a', { class: 'button small quiet', href: '#/next' }, 'Research a topic'));
 
   async function search(q) {
     q = String(q || '').trim();
     fill(results, loading('Looking through the research index…'));
     try {
       const [out, nic, form] = await Promise.all([api(`/api/research/outliers?q=${enc(q)}&limit=12`), api(`/api/research/niches?q=${enc(q)}&limit=8`), api(`/api/research/formulas?q=${enc(q)}&limit=8`)]);
-      if (!out.on || !out.ready) return fill(results, soon(out.message));
+      lead.textContent = answerResearch({ q, out });
+      if (!out.on || !out.ready) return fill(results, soon());
       const fetched = out.fetched?.oldest === out.fetched?.newest ? day(out.fetched?.newest) : `${day(out.fetched?.oldest)} to ${day(out.fetched?.newest)}`;
       const none = what => h('p', { class: 'sub' }, q ? `No ${what} for "${q}" yet. The index covers more topics every day. Try a broader word.` : `No ${what} yet. The index is still filling.`);
       fill(results,
@@ -56,11 +60,12 @@ export default async function () {
         form.results?.length ? h('ul', { class: 'rows' }, form.results.map(formulaRow)) : none('repeating title shapes'),
         src(out, fetched),
       );
-    } catch (e) { fill(results, problem(e)); }
+    } catch (e) { lead.textContent = ''; fill(results, problem(e)); }
   }
 
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Research across YouTube'),
+    lead,
     h('p', { class: 'sub' }, 'Find videos that did far better than their channel usually does, and the titles they used. Free on every plan.'),
     h('form', { class: 'search', onsubmit: ev => { ev.preventDefault(); search(input.value); } }, input, go),
     results,
