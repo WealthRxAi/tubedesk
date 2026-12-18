@@ -129,6 +129,13 @@ export function createCloudApp() {
     if (isHttps()) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     next();
   });
+  // Search: gettubedesk.com is the public site that should rank; the app's own addresses stay out of search results
+  // so they do not compete with it. Crawlers may still fetch pages (that is how they see the noindex) and follow links.
+  app.use((req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, follow'); next(); });
+  app.get('/robots.txt', (req, res) => {
+    res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600');
+    res.send('# app.gettubedesk.com is the signed-in app. The public site is https://gettubedesk.com\nUser-agent: *\nDisallow: /api/\nDisallow: /public/\nDisallow: /mcp\nAllow: /\n\nSitemap: https://gettubedesk.com/sitemap.xml\n');
+  });
   // Is the service well? 200 { ok: true }, or 503 with the names of the checks that fail (ops.js). Nothing else is
   // said here: this address is public.
   app.get('/healthz', (req, res) => {
