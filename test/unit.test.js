@@ -281,6 +281,18 @@ test('dates in the app read as the creator\'s own days, whatever zone the browse
   } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; state.me = null; }
 });
 
+test('A/B test switches are told in the creator\'s own time, and idea labels are in sentence case', async () => {
+  const a = await import('../src/cloud/pages/answers.js');
+  const night = Date.parse('2026-12-18T07:40:00Z'); // 11:40 PM in Los Angeles, 2:40 AM in New York
+  assert.equal(a.pacificSwitch('America/New_York', night), 'just after midnight Pacific time (3:00 AM your time)');
+  assert.equal(a.pacificSwitch('Asia/Kolkata', night), 'just after midnight Pacific time (1:30 PM your time)');
+  assert.equal(a.pacificSwitch('America/Los_Angeles', night), 'just after midnight Pacific time', 'no second time when the creator is on Pacific time');
+  assert.equal(a.pacificSwitch('Not/AZone', night), 'just after midnight Pacific time');
+  assert.equal(a.pacificSwitch('America/New_York', Date.parse('2026-07-01T12:00:00Z')), 'just after midnight Pacific time (3:00 AM your time)', 'summer time on both sides');
+  assert.equal(a.sentenceCase('search term bringing you viewers'), 'Search term bringing you viewers');
+  assert.equal(a.sentenceCase(''), '');
+});
+
 test('a run of daily views is read as a trend, a best day and a strongest weekday', async () => {
   const { readTrend } = await import('../src/cloud/pages/brief.js');
   const days = Array.from({ length: 56 }, (_, i) => { const t = Date.parse('2026-10-12T00:00:00Z') + i * 86400000; const dow = new Date(t).getUTCDay(); return { day: new Date(t).toISOString().slice(0, 10), views: (i < 28 ? 100 : 150) * (dow === 0 ? 2 : 1) }; });

@@ -116,7 +116,7 @@ function view(test) {
   const last = days.at(-1);
   return {
     id: test.id, channelId: test.channel_id, videoId: test.video_id, videoTitle: test.kind === 'title' ? variants[0].title : video?.title || test.video_id,
-    kind: test.kind, status: test.status, startedDay: test.started_day, endedAt: test.ended_at, minViews: test.min_views,
+    kind: test.kind, status: test.status, startedDay: test.started_day, startedAt: test.created_at ? `${String(test.created_at).replace(' ', 'T')}Z` : null, endedAt: test.ended_at, minViews: test.min_views,
     showingNow: variants[test.current]?.label, winner: test.winner === null ? null : variants[test.winner]?.label,
     decidedBy: test.metric || s.metric, note: test.note || null,
     variants: s.per.map(({ score, ...p }) => p),

@@ -2,6 +2,7 @@
 // Every figure is the account's own data from YouTube; nothing here is estimated unless it says so.
 import { h, fill, num, when, api, state, enc, notice, problem, loading, store } from './ui.js';
 import { readChannel } from './brief.js';
+import { sentenceCase } from './answers.js';
 import { s, short, dayLabel, lineChart, barChart, dateTicks, card, emptyCard, errorCard, SOURCES, median } from './screens/charts.js';
 
 const PERIODS = [[7, '7 days'], [28, '28 days'], [90, '90 days']];
@@ -156,7 +157,7 @@ function todo(home) {
       fixes.length ? h('ul', { class: 'rows tight' }, fixes.map(f => h('li', {}, h('div', { class: 'row' }, h('span', {}, f.problem), h('b', {}, `${f.videosAffected} of ${f.of}`)), h('div', { class: 'gauge warn', role: 'img', 'aria-label': `${f.videosAffected} of ${f.of} videos` }, h('span', { style: `width:${Math.max(2, (f.videosAffected / Math.max(1, f.of)) * 100)}%` }))))) : h('p', { class: 'sub' }, 'Nothing stands out. Your titles, descriptions and tags are in order.'),
       fixes.length ? h('a', { class: 'button small', href: '#/growth' }, 'Fix them') : null),
     h('section', { class: 'panel', 'aria-labelledby': 'p-idea' }, h('h3', { id: 'p-idea' }, 'Idea material'),
-      signals.length ? h('ul', { class: 'rows tight' }, signals.map(x => h('li', {}, h('div', { class: 'meta' }, x.type || 'Signal'), String(x.text).slice(0, 150)))) : h('p', { class: 'sub' }, 'Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
+      signals.length ? h('ul', { class: 'rows tight' }, signals.map(x => h('li', {}, h('div', { class: 'meta' }, sentenceCase(x.type) || 'Signal'), String(x.text).slice(0, 150)))) : h('p', { class: 'sub' }, 'Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
       h('a', { class: 'button small quiet', href: '#/next' }, 'Research a topic')),
   ];
 }

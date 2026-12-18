@@ -1,7 +1,7 @@
 // A/B tests: try two or three titles (or thumbnails TubeDesk made) on one of your videos, one a day, and keep the
 // one that does better. The plan is shown before anything starts, and Stop puts the original back.
-import { answerTests } from '../answers.js';
-import { h, fill, num, api, state, view, enc, notice, problem, busy, loading, setTitle } from '../ui.js';
+import { answerTests, pacificSwitch } from '../answers.js';
+import { h, fill, num, when, api, state, view, enc, notice, problem, busy, loading, setTitle } from '../ui.js';
 
 const dayLabel = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const STATUS = { running: ['Running', 'mid'], done: ['Winner kept', 'good'], ended: ['No clear winner', ''], stopped: ['Stopped', ''] };
@@ -27,7 +27,7 @@ export default async function showTests() {
     }));
     const waiting = t.variants.reduce((a, v) => a + v.waitingDays, 0);
     return h('li', {},
-      h('div', { class: 'head' }, h('div', {}, h('h3', {}, t.videoTitle), h('div', { class: 'meta' }, `${t.kind === 'title' ? 'Title' : 'Thumbnail'} test, started ${dayLabel(t.startedDay)}${t.status === 'running' ? `. Showing ${t.showingNow} today.` : ''}`)), h('span', { class: `pill ${cls}` }, word)),
+      h('div', { class: 'head' }, h('div', {}, h('h3', {}, t.videoTitle), h('div', { class: 'meta' }, `${t.kind === 'title' ? 'Title' : 'Thumbnail'} test, started ${t.startedAt ? when(t.startedAt) : dayLabel(t.startedDay)}${t.status === 'running' ? `. Showing ${t.showingNow} now; it switches ${pacificSwitch(state.me?.timeZone)}.` : ''}`)), h('span', { class: `pill ${cls}` }, word)),
       t.note ? notice(t.note, t.status === 'done' ? 'good' : '') : null,
       t.status === 'running' && t.skippedToday ? notice(t.skippedToday, 'warn') : null,
       h('div', { class: 'scroll' }, h('table', { class: 'variants' },
@@ -87,7 +87,7 @@ export default async function showTests() {
       const p = await api('/api/tests', { method: 'POST', body });
       const go = h('button', { class: 'button small', type: 'button' }, 'Start the test');
       go.addEventListener('click', busy(go, async () => {
-        try { await api('/api/tests', { method: 'POST', body: { ...body, confirm: true } }); tb.value = ''; tc.value = ''; fill(formOut, notice('The test is running. The first switch happens just after midnight Pacific time.', 'good')); await drawList(); }
+        try { await api('/api/tests', { method: 'POST', body: { ...body, confirm: true } }); tb.value = ''; tc.value = ''; fill(formOut, notice(`The test is running. The first switch happens ${pacificSwitch(state.me?.timeZone)}.`, 'good')); await drawList(); }
         catch (e) { formOut.querySelector('.notice.bad, .notice.warn')?.remove(); formOut.append(problem(e)); }
       }));
       fill(formOut,
