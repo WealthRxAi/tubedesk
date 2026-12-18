@@ -1,5 +1,7 @@
 # Reddit posts (drafts for Salman's approval)
 
+> **Final text is in [`../APPROVAL_PACK.md`](../APPROVAL_PACK.md).** This draft has been brought in line with it; if the two ever differ, the pack wins.
+
 **Read each subreddit's sidebar and rules on the day you post.** I could not load the current rules from here. As far
 as I know, r/NewTubers is strict: no promoting products or services outside its designated threads, and newer
 accounts may be filtered. r/youtubers limits self-promotion too. Treat these as **value-first posts with no link in the
@@ -10,7 +12,7 @@ Post from Salman's own account. Answer every comment for two days. Don't ask for
 
 ## Post 1: r/NewTubers
 
-**Title:** Three things worth checking on your last 15 uploads (about ten minutes a video to fix)
+**Title:** Three things worth checking on your last 15 uploads
 
 **Body:**
 
@@ -54,4 +56,4 @@ I changed one thing at a time (titles one week, descriptions another), otherwise
 
 How do you all check this? Is there a better way than a spreadsheet?
 
-[Only if asked, or if the rules allow tools: "I ended up building this check into TubeDesk. It does that comparison by itself a week after a fix, and every change can be undone. There's a free channel check at app.gettubedesk.com/check?ref=reddit"]
+[Only if asked, or if the rules allow tools: "I ended up building this check into TubeDesk. It does that comparison by itself once YouTube has a full week of numbers after a fix, and every change can be undone. There's a free channel check at app.gettubedesk.com/check?ref=reddit"]

@@ -72,7 +72,7 @@ There it is, live.
 [Screen: Recent changes → Undo]
 And if I regret it: Recent changes, Undo. It goes back exactly as it was.
 [On camera]
-A week later TubeDesk compares the changed videos with the rest of my channel and tells me in one sentence whether it worked. I'll pin a comment with what it says next week. [Salman: only promise this if you'll do it]
+Once YouTube has a full week of numbers, about ten days from now, TubeDesk compares the changed videos with the rest of my channel and tells me in one sentence whether it worked. I'll pin a comment with what it says. [Salman: only promise this if you'll do it]
 
 ## 6:05 Ask ChatGPT or Claude about your channel (about 1 min 30 s)
 
@@ -91,7 +91,7 @@ There are no AI credits to buy. It uses the ChatGPT or Claude plan you already p
 
 [On camera]
 Here's what TubeDesk doesn't do yet.
-No mobile app. It works in your phone's browser, but there's no app.
+No App Store app yet. It works in your phone's browser, and you can add it to your Home Screen, but it isn't in the App Store.
 No browser extension for the hosted version.
 No outlier search across all of YouTube.
 And no keyword search volumes. YouTube doesn't publish those, and I'd rather show you "high, medium, low" and say it's an estimate than make up a number.

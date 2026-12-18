@@ -1,4 +1,4 @@
-// Films the launch demo from the real web app: node ops/launch/video/render/film-demo.mjs (MODE=h for 1920x1080, MODE=v for 1080x1920).
+// Films the launch demo from the real web app: node ops/launch/video/render/film-demo.mjs (MODE=h for 1920x1080, MODE=v for 1080x1920; ONLY=8 re-films one scene and re-joins the rest).
 // Films the real TubeDesk web app (hosted mode, test harness with mock Google/YouTube) for the launch demo video.
 // MODE=h -> 1920x1080, MODE=v -> 1080x1920. Writes JPEG frames per scene, then one MP4 per scene.
 import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import nodePath from 'node:path';
@@ -12,8 +12,9 @@ const { boot } = await import(nodePath.join(REPO, 'test/hosted-harness.mjs'));
 const MODE = process.env.MODE || 'h';
 const V = MODE === 'v';
 const cfg = V ? { w: 432, h: 768, dsf: 2.5 } : { w: 1280, h: 720, dsf: 1.5 };
-const ROOT = `${WORK}/${MODE}`; fs.rmSync(ROOT, { recursive: true, force: true }); fs.mkdirSync(ROOT, { recursive: true });
+const ROOT = `${WORK}/${MODE}`;
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
+if (!ONLY) fs.rmSync(ROOT, { recursive: true, force: true }); fs.mkdirSync(ROOT, { recursive: true });
 const PORT = Number(process.env.PORT || (V ? 5521 : 5520));
 const t = await boot(PORT, { TUBEDESK_LAUNCH_PLAN: 'creator' });
 for (let i = 0; i < 60; i++) { const hm = await t.call('/api/app/home'); if (hm.connected && !hm.stillLoading) break; await new Promise(r => setTimeout(r, 500)); }
@@ -49,13 +50,14 @@ const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 // ---------- overlay: caption, sample-data label, cursor ----------
 const OV = { cap: '', capO: 0, label: true, cx: cfg.w * .6, cy: cfg.h * .55, cursor: false, ring: 0 };
 async function paint() {
+  const fresh = await p.evaluate(() => !document.getElementById('promo-ov'));
   await p.evaluate((o, V, base) => {
     let r = document.getElementById('promo-ov');
     if (!r) {
       r = document.createElement('div'); r.id = 'promo-ov';
       r.innerHTML = `<style>
-        @font-face { font-family: PB; src: url(${base}/fonts/bricolage.woff2); font-weight: 200 800; }
-        @font-face { font-family: PI; src: url(${base}/fonts/instrument.woff2); font-weight: 400 700; }
+        @font-face { font-family: PB; src: url(${base}/fonts/bricolage.woff2); font-weight: 200 800; font-display: swap; }
+        @font-face { font-family: PI; src: url(${base}/fonts/instrument.woff2); font-weight: 400 700; font-display: swap; }
         #promo-ov { position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; }
         #promo-ov .cap { position: absolute; left: 50%; transform: translateX(-50%); bottom: ${V ? 74 : 54}px; max-width: ${V ? 380 : 900}px; width: max-content; text-align: center;
           background: rgba(22,19,43,.94); color: #fff; font: 700 ${V ? 23 : 27}px/1.22 PB, sans-serif; letter-spacing: -0.015em; padding: ${V ? '14px 20px' : '14px 26px'}; border-radius: 16px; box-shadow: 0 12px 34px -10px rgba(22,19,43,.55); }
@@ -70,10 +72,12 @@ async function paint() {
     const c = r.querySelector('.cur'); c.style.display = o.cursor ? '' : 'none'; c.style.left = o.cx + 'px'; c.style.top = o.cy + 'px';
     const g = r.querySelector('.ring'); g.style.display = o.ring > 0 ? '' : 'none'; g.style.left = o.cx + 'px'; g.style.top = o.cy + 'px'; g.style.opacity = o.ring; g.style.transform = `scale(${1.25 - o.ring * .45})`;
   }, OV, V, t.base);
+  // a new page: wait until the caption and label fonts are really there, so no frame shows an empty pill
+  if (fresh) await p.evaluate(async () => { await document.fonts.load('700 27px PB', 'Sample'); await document.fonts.load('600 13px PI', 'Sample'); await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); });
 }
 let scene = 0, dir = '', n = 0;
 const frames = [];
-function startScene() { scene++; dir = path.join(ROOT, `s${String(scene).padStart(2, '0')}`); fs.mkdirSync(dir, { recursive: true }); n = 0; }
+function startScene() { scene++; dir = path.join(ROOT, `s${String(scene).padStart(2, '0')}`); if (!ONLY || ONLY.includes(scene)) { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(dir + '.mp4', { force: true }); } fs.mkdirSync(dir, { recursive: true }); n = 0; }
 const skip = () => ONLY && !ONLY.includes(scene);
 async function snap(hold = 1) {
   await paint();
@@ -192,6 +196,7 @@ startScene(); if (!skip()) {
 }
 // 8. ChatGPT and Claude
 startScene(); if (!skip()) {
+  if (ONLY) { await go('#/next'); await until(() => [...document.querySelectorAll('h2')].some(h => /What should I make next/.test(h.textContent))); const q = await byText('*', '^viewer question$'); if (q) await scrollToEl(q, V ? .1 : .18, 1); n = 0; for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f)); OV.cursor = false; OV.cap = 'Including the questions your viewers keep asking.'; OV.capO = 1; }
   await capOff(4);
   await go('#/apps'); await until(() => document.querySelector('pre, code, .code') || /Paste this address/.test(document.body.textContent)); await rewriteLocal();
   OV.cursor = false; OV.cap = '';
@@ -216,6 +221,7 @@ const list = [];
 for (const d of fs.readdirSync(ROOT).filter(x => /^s\d+$/.test(x)).sort()) {
   const sd = path.join(ROOT, d); if (!fs.readdirSync(sd).length) continue;
   const out = path.join(ROOT, d + '.mp4');
+  if (ONLY && !ONLY.includes(Number(d.slice(1))) && fs.existsSync(out)) { list.push(`file '${out}'`); continue; }
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', path.join(sd, 'f%05d.jpg'), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', process.env.CRF || '24', '-pix_fmt', 'yuv420p', '-r', '30', '-g', '60', '-vf', `scale=${V ? '1080:1920' : '1920:1080'}:flags=lanczos`, out]);
   list.push(`file '${out}'`);
 }

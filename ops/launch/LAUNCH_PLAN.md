@@ -110,7 +110,7 @@ Milestones:
 
 - No fake reviews, testimonials, user counts or "trusted by" lines. No countdowns that are not real.
 - Competitor prices only with the date we checked them (22 November 2026 on the current site).
-- Say what TubeDesk does not do yet: a mobile app, a browser extension for the hosted app, outlier research across all
+- Say what TubeDesk does not do yet: an App Store app, a browser extension for the hosted app, outlier research across all
   of YouTube, and monthly search volumes, which YouTube does not publish.
 - Screens show a sample channel and say so.
 - Never build contact lists from YouTube API data. That breaks the YouTube API policies (see `OUTREACH.md`).

@@ -1,5 +1,7 @@
 # Claude Connectors Directory submission packet (draft for Salman's approval)
 
+> **Final text is in [`../APPROVAL_PACK.md`](../APPROVAL_PACK.md).** This draft has been brought in line with it; if the two ever differ, the pack wins.
+
 Submit at https://claude.ai/directory/manage → **Submit new** → **MCP connector**. A paid Claude plan is needed.
 Nothing has been submitted. The field limits below come from Anthropic's submission docs
 (claude.com/docs/connectors/building/submission), read on 18 December 2026.
