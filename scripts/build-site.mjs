@@ -19,7 +19,8 @@ ${NAV.map(([href, label]) => `        <a href="${href}"${href === here ? ' aria-
 const footer = `  <footer class="site">
     <div class="foot-cols">
       <div><b>Product</b><a href="features.html">All features</a><a href="analytics.html">Analytics dashboard</a><a href="research.html">Research</a><a href="optimize.html">Fixes and tests</a><a href="create.html">Shorts and thumbnails</a><a href="ai.html">ChatGPT and Claude</a></div>
-      <div><b>Plans</b><a href="pricing.html">Pricing</a><a href="compare.html">Compare with vidIQ and TubeBuddy</a><a href="tools.html">Free tools</a></div>
+      <div><b>Plans</b><a href="pricing.html">Pricing</a><a href="compare.html">Compare with vidIQ and TubeBuddy</a><a href="vidiq-alternative.html">vidIQ alternative</a><a href="tubebuddy-alternative.html">TubeBuddy alternative</a></div>
+      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-analytics-chatgpt-claude.html">Analytics in ChatGPT and Claude</a></div>
       <div><b>Company</b><a href="help.html">Help</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="mailto:support@gettubedesk.com">Contact</a><a href="https://github.com/WealthRxAi/tubedesk">GitHub</a></div>
     </div>
     <p>&copy; 2026 LLCreativity LLC. TubeDesk uses YouTube API Services. TubeDesk is not affiliated with or endorsed by YouTube, Google, OpenAI or Anthropic. YouTube is a trademark of Google LLC.</p>
@@ -37,6 +38,8 @@ const spec = (caption, head, rows) => `<div class="compare-scroll"><table class=
 ${rows.map(r => `<tr><th scope="row">${r[0]}</th>${r.slice(1).map(c => `<td>${c}</td>`).join('')}</tr>`).join('\n')}
 </tbody></table></div>`;
 const row = (h3, body, fig, flip) => `<div class="feature${flip ? ' flip' : ''}"><div class="say"><h3>${h3}</h3>${body}</div>${fig}</div>`;
+const SITE = 'https://gettubedesk.com/';
+const url = file => SITE + (file === 'index.html' ? '' : file);
 const page = ({ file, title, desc, body, og = 'shots/app-home.jpg' }) => `<!doctype html>
 <html lang="en">
 <head>
@@ -44,10 +47,14 @@ const page = ({ file, title, desc, body, og = 'shots/app-home.jpg' }) => `<!doct
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${desc}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TubeDesk">
+<meta property="og:url" content="${url(file)}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
 <meta property="og:image" content="https://gettubedesk.com/${og}">
-<link rel="canonical" href="https://gettubedesk.com/${file === 'index.html' ? '' : file}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="${url(file)}">
 <link rel="icon" href="tubedesk-icon.png">
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
@@ -84,6 +91,7 @@ const DASH_SPEC = [
 const pages = [];
 
 const card = (lead, rest, visual) => `<article class="hl"><p>${lead} <span>${rest}</span></p><div class="hl-v" aria-hidden="true">${visual}</div></article>`;
+// The #google-data section is for Google OAuth verification: how TubeDesk uses Google data, shown before sign-in.
 pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: your YouTube channel, read for you', desc: 'Sign in with Google and TubeDesk tells you what is happening on your channel and the one thing to do first, then does it when you say yes.', body: `
   <section class="ap-hero">
     <h1>Your channel,<br>read for you.</h1>
@@ -126,6 +134,17 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: you
       <a href="optimize.html"><b>Fixes and tests.</b> Titles, tags and descriptions, plus daily A/B title tests. <i>&rsaquo;</i></a>
       <a href="create.html"><b>Shorts and thumbnails.</b> Cut from your own video, with captions. <i>&rsaquo;</i></a>
     </div>
+  </section>
+
+  <section class="ap-sec" id="google-data">
+    <div class="ap-head"><h2>What TubeDesk does with your Google account.</h2></div>
+    <div class="gdata">
+      <p><b>Sign-in.</b> Your name, email address and profile picture, to create your account.</p>
+      <p><b>Your YouTube channel.</b> Your channel's details, videos, titles, descriptions, tags and comments, to read your channel for you. TubeDesk changes a title, tag or description, or replies to a comment, only after you say yes, and you can undo any change.</p>
+      <p><b>YouTube Analytics.</b> Read-only reports such as views, watch time, retention and traffic sources, for your growth charts and the one thing to fix first.</p>
+      <p><b>What we never do.</b> We do not sell your data, show ads, or use your YouTube data to train AI models. Remove TubeDesk's access at any time in your <a href="https://myaccount.google.com/permissions">Google account settings</a>, or delete your TubeDesk account and its data.</p>
+    </div>
+    <p class="ap-note left">TubeDesk's use of information from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Details are in our <a href="privacy.html">Privacy Policy</a>.</p>
   </section>
 
   <section class="ap-end">
@@ -331,9 +350,158 @@ ${hero('Free tools. No sign-up.', 'Two quick checks, no account needed.')}
       <a href="${APP}/title-checker"><h2>Title checker</h2><p>Type a title. See whether phones cut it off, and what to try instead.</p><span class="more">Check a title</span></a>
     </div>
   </section>
+  <p class="ap-note">What each tool checks: <a href="youtube-channel-audit.html">channel audit</a> · <a href="youtube-title-checker.html">title checker</a></p>
 ${end('Want this for your whole channel?')}` });
 
+// ---------- search pages: one question each, answered with what TubeDesk really does ----------
+// Competitor prices are the ones on compare.html, with the date they were checked. Update both together.
+const CHECKED = '22 November 2026';
+const faq = items => `<div class="faq">${items.map(([q, a]) => `
+    <details><summary>${q}</summary><p>${a}</p></details>`).join('')}
+  </div>`;
+const notYet = `<ul class="maclist"><li>A mobile app</li><li>A browser extension for the hosted app</li><li>Outlier research across all of YouTube</li><li>Monthly search volumes, which YouTube does not publish</li></ul>`;
+const switchSteps = `<ol class="steps3"><li><b>Sign in with Google</b><span>Pick the channel. No extension, no card.</span></li><li><b>Read your report</b><span>What is holding the channel back, biggest problem first.</span></li><li><b>Fix one thing</b><span>Preview it, apply it, undo it if you change your mind.</span></li></ol>`;
+
+pages.push({ file: 'vidiq-alternative.html', og: 'shots/s-report.jpg', title: 'A vidIQ alternative that makes the fix | TubeDesk', desc: `TubeDesk reads your YouTube channel, names the one thing to fix first and applies it with undo. Creator is $9 a month from January 12, 2027; vidIQ Boost was $19 on ${CHECKED}.`, body: `
+${hero('Looking for a vidIQ alternative?', 'TubeDesk reads your channel, tells you what to fix first, and makes the fix when you say yes.', go(`<a class="more" href="compare.html">Full comparison</a>`))}
+  <section class="ap-sec first">
+    <div class="cmpwrap"><table class="cmp">
+      <thead><tr><th></th><th class="us">TubeDesk Creator</th><th>vidIQ Boost</th><th>vidIQ Max</th></tr></thead>
+      <tbody>
+        <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>$19</td><td>$49</td></tr>
+        <tr><th>Yearly</th><td class="us">$79<small>$52.67 for founding members</small></td><td>$199</td><td>$468</td></tr>
+        <tr><th>Channels</th><td class="us">5</td><td>1</td><td>1</td></tr>
+        <tr><th>AI credits a month</th><td class="us">None needed<small>Uses your ChatGPT or Claude</small></td><td>2,000</td><td>6,000</td></tr>
+        <tr><th>Applies fixes, with undo</th><td class="us">Yes</td><td>&mdash;</td><td>&mdash;</td></tr>
+      </tbody>
+    </table></div>
+    <p class="ap-note left">US list prices from vidiq.com on ${CHECKED}; they may have changed. "&mdash;" means we did not find it on their site. TubeDesk is free until January 12, 2027, and its Free plan stays free after that. vidIQ is a trademark of its owner; TubeDesk is not affiliated with it.</p>
+  </section>
+${sec('Why creators try TubeDesk.', pts([
+  ['It makes the fix.', 'Titles, descriptions and tags: see the before and after, apply it on YouTube, undo it in one click.'],
+  ['No credits to run out.', 'Ask about your channel inside the ChatGPT or Claude plan you already pay for.'],
+  ['Five channels on one plan.', 'Creator covers up to five channels you manage.'],
+  ['Proof a week later.', 'The changed videos against the rest of your channel, in a sentence.'],
+]))}
+  <section class="ap-sec">${frame('s-report', 'The TubeDesk channel report: a score, three graded parts and what to fix first.')}${SAMPLE}</section>
+${sec('What vidIQ has that TubeDesk does not, yet.', notYet + `<p class="ap-note left">If you rely on one of these every day, keep vidIQ and add TubeDesk for the fixes. You can run both while you compare.</p>`)}
+${sec('Try it next to vidIQ.', switchSteps)}
+${sec('Questions.', faq([
+  ['Is TubeDesk free?', 'Everything is free until January 12, 2027. After that the Free plan keeps your channel report, research, the free channel check and the open-source Mac version. Creator is $9 a month or $79 a year.'],
+  ['Do I need a browser extension?', 'No. TubeDesk runs at app.gettubedesk.com, and on your phone in the browser.'],
+  ['Does it show keyword search volume?', 'No. YouTube does not publish search numbers. TubeDesk shows the searches and questions around a topic with an interest level of high, medium or low, and says it is an estimate.'],
+  ['Will it change my videos without asking?', 'No. Every change shows its before and after first, and nothing reaches YouTube until you say yes.'],
+]))}
+${end('See your channel in TubeDesk.')}` });
+
+pages.push({ file: 'tubebuddy-alternative.html', og: 'shots/s-report.jpg', title: 'A TubeBuddy alternative with no extension | TubeDesk', desc: `TubeDesk reads your YouTube channel in plain sentences and applies fixes with undo, with no browser extension. Creator is $9 a month from January 12, 2027.`, body: `
+${hero('Looking for a TubeBuddy alternative?', 'No extension to install. Sign in with Google, read your channel, fix what holds it back.', go(`<a class="more" href="compare.html">Full comparison</a>`))}
+  <section class="ap-sec first">
+    <div class="cmpwrap"><table class="cmp">
+      <thead><tr><th></th><th class="us">TubeDesk Creator</th><th>TubeBuddy Legend</th></tr></thead>
+      <tbody>
+        <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>Not listed</td></tr>
+        <tr><th>Yearly</th><td class="us">$79<small>$52.67 for founding members</small></td><td>$408<small>on sale at $204</small></td></tr>
+        <tr><th>Channels</th><td class="us">5</td><td>Not listed</td></tr>
+        <tr><th>Run it on your own computer</th><td class="us">Yes, open source</td><td>No</td></tr>
+      </tbody>
+    </table></div>
+    <p class="ap-note left">US list prices from tubebuddy.com on ${CHECKED}; they may have changed. "Not listed" means the pricing page did not say. TubeBuddy is a trademark of its owner; TubeDesk is not affiliated with it.</p>
+  </section>
+${sec('What you get in TubeDesk.', pts([
+  ['Your channel, in sentences.', 'Where viewers find you, whether they stay, and what worked, before any chart.'],
+  ['One thing to do first.', 'The report ranks what is holding the channel back, biggest problem first.'],
+  ['Fixes with undo.', 'Bulk changes to titles, descriptions and tags, previewed first and undone in one click.'],
+  ['A/B title tests.', 'Two or three titles take turns, one a day. The winner stays.'],
+]))}
+  <section class="ap-sec">${frame('s-videos', 'The TubeDesk video table: every video against the channel\'s usual result, with things to fix.')}${SAMPLE}</section>
+${sec('Not in TubeDesk yet.', notYet)}
+${sec('Try it in two minutes.', switchSteps)}
+${sec('Questions.', faq([
+  ['Is there a browser extension?', 'Not for the hosted app. The free, open-source Mac version has one for youtube.com.'],
+  ['What does it cost?', 'Free until January 12, 2027. Then Creator is $9 a month or $79 a year, and the Free plan keeps the channel report and research. Accounts made before January 12 keep Creator at $6 a month.'],
+  ['Can I undo a bulk change?', 'Yes. Titles, descriptions and tags go back exactly as they were, from Recent changes.'],
+]))}
+${end('See your channel in TubeDesk.')}` });
+
+pages.push({ file: 'youtube-channel-audit.html', og: 'shots/s-check.jpg', title: 'Free YouTube channel audit | TubeDesk', desc: 'Audit any YouTube channel free, with no sign-up: upload rhythm, typical views, an earnings estimate and what to fix in titles, descriptions and tags. Sign in for the full report.', body: `
+${hero('Free YouTube channel audit.', 'Paste any channel. See how often it uploads, what a typical video gets, and what to fix. No sign-up.', `<div class="ap-ctas"><a class="pill" href="${APP}/check">Audit a channel free</a><a class="more" href="${APP}">Full report for your channel</a></div>`)}
+  <section class="ap-sec first">${frame('s-check', 'The free channel check: subscribers, uploads a week, typical views, an earnings estimate and three things noticed about titles, descriptions and tags.')}${SAMPLE}</section>
+${sec('What the free audit checks.', specs([
+  ['Uploads a week', 'From the dates of the last 15 uploads.', 'TubeDesk calculation'],
+  ['Typical views', 'The middle view count of the last 15 uploads, so one hit does not skew it.', 'TubeDesk calculation'],
+  ['Titles', 'Titles over 70 characters, which phones cut off, or under 20, which say too little.', 'Public video data'],
+  ['Descriptions', 'Descriptions under 100 words, which give YouTube little to go on.', 'Public video data'],
+  ['Tags', 'Videos with fewer than five tags.', 'Public video data'],
+  ['Earnings estimate', 'A range from public views and typical ad rates. Not a YouTube figure, and not the channel\'s real earnings.', 'TubeDesk estimate'],
+], ['Check', 'What it looks at', 'Source']) + `<p class="ap-note left">The free audit reads public YouTube data only and saves nothing. There is a daily limit on free checks for everyone.</p>`)}
+${sec('Your own channel: the full report.', pts([
+  ['A score from 0 to 100.', 'Built from parts you can open: titles and tags, upload rhythm, videos that take off, likes and comments, subscriber growth.'],
+  ['Biggest problem first.', 'Each problem says how many videos it affects, with a Fix it button.'],
+  ['Your private numbers.', 'Watch time, where views come from and the searches that found you, from YouTube Analytics.'],
+  ['Free after launch too.', 'The channel report stays on the Free plan.'],
+]) + frame('s-report', 'The full channel report after Google sign-in: a score, three graded parts and what to fix first.') + SAMPLE)}
+${sec('Questions.', faq([
+  ['Do I need an account?', 'Not for the free audit. The full report needs Google sign-in so TubeDesk can read your private YouTube Analytics.'],
+  ['Can I audit a competitor?', 'Yes. The free audit works on any public channel. Paste its link or @handle.'],
+  ['Will TubeDesk change my channel?', 'Not unless you approve a change. Every fix shows its before and after first, and can be undone.'],
+]))}
+${end('Audit your own channel.')}` });
+
+pages.push({ file: 'youtube-title-checker.html', og: 'shots/s-title.jpg', title: 'Free YouTube title checker | TubeDesk', desc: 'Type a YouTube title and get a checklist: length, whether phones cut it off, the hook, numbers, stakes and clutter. Free, no sign-in, nothing saved.', body: `
+${hero('Free YouTube title checker.', 'Type the title you are thinking of. Get a checklist of what works and what to change.', `<div class="ap-ctas"><a class="pill" href="${APP}/title-checker">Check a title free</a><a class="more" href="youtube-channel-audit.html">Audit a whole channel</a></div>`)}
+  <section class="ap-sec first">${frame('s-title', 'The free title checker: a checklist score out of 100, what to change and what already works.')}${SAMPLE}</section>
+${sec('What it checks.', specs([
+  ['Length', '30 to 60 characters fits most layouts.'],
+  ['Cut off on phones', 'Titles over about 70 characters get cut.'],
+  ['The hook', 'The first three words carry the subject.'],
+  ['Something specific', 'A number, a time frame or an amount.'],
+  ['Stakes or a question', 'A question, a contrast, a "why" or a consequence.'],
+  ['Strong words, not too many', 'One or two, not a pile of them.'],
+  ['Clutter', 'At most one all-caps word, no "!!!" or "???", no hashtag or emoji pile.'],
+  ['Your keyword', 'Optional: is it there, and in the first half?'],
+]) + `<p class="ap-note left">The score is a checklist, not a prediction of clicks and not a YouTube number. Your real click-through rate is in YouTube Studio.</p>`)}
+${sec('Then test it for real.', pts([
+  ['A/B title tests.', 'Two or three titles take turns on your video, one a day. The winner stays.'],
+  ['Fixed on YouTube.', 'Change a title from TubeDesk and undo it later if you want.'],
+]))}
+${end('Test titles on your own channel.')}` });
+
+pages.push({ file: 'youtube-analytics-chatgpt-claude.html', og: 'shots/s-apps.jpg', title: 'YouTube analytics in ChatGPT and Claude | TubeDesk', desc: 'Connect your YouTube channel to ChatGPT or Claude with TubeDesk and ask about views, watch time, traffic and what to make next. Changes only happen when you approve them.', body: `
+${hero('Your YouTube analytics, in ChatGPT and Claude.', 'Ask about your channel in your own words. TubeDesk answers from your real numbers.', go('<a class="more" href="help.html#chatgpt">How to connect</a>'))}
+  <section class="ap-sec first"><div class="chatstage" aria-hidden="true"><div class="m-chat"><p class="you">Where did my views come from last month?</p><p class="ai">71% came from YouTube search, mostly "medicaid lookback". Suggested videos brought 18%. Want the searches that found you?</p></div></div><p class="ap-note">Illustration.</p></section>
+${sec('What your AI can read.', specs([
+  ['Channel analytics', 'Views, watch time, subscribers and average viewing, from YouTube Analytics.'],
+  ['Traffic and searches', 'Where views come from, impressions and click-through, the searches that found you.'],
+  ['Video by video', 'Each video against your usual result, with a checklist and an earnings estimate.'],
+  ['Channel report', 'What is holding the channel back, biggest problem first.'],
+  ['Research', 'Keyword research, idea material, title formulas, similar channels, the best time to publish.'],
+  ['Competitors', 'Tracked channels, their recent uploads and what they changed.'],
+  ['Forecast and media kit', 'How far from YouTube\'s thresholds for earning, and your numbers for sponsors.'],
+]))}
+${sec('What it can change, only with your yes.', specs([
+  ['Titles, descriptions, tags', 'Previewed first, applied on YouTube, undone in one click.'],
+  ['Title A/B tests', 'Started and stopped; stopping puts the original back.'],
+  ['Comment replies', 'Posted only when you approve them.'],
+  ['Rank tracking and competitors', 'Keywords and channels you choose to follow.'],
+]) + `<p class="ap-note left">Reading is on every plan. From January 12, 2027, applying changes, replies, tests and rank tracking need the Creator plan.</p>`)}
+${sec('Three steps to connect.', `<ol class="steps3"><li><b>Sign in</b><span>Start free at app.gettubedesk.com and pick your channel.</span></li><li><b>Add the connector</b><span>In ChatGPT or Claude, add <code>https://app.gettubedesk.com/mcp</code>.</span></li><li><b>Approve</b><span>Confirm on the TubeDesk screen. Then ask.</span></li></ol>` + frame('s-apps', 'The TubeDesk screen with the connector address and the steps to add it.') + SAMPLE)}
+${sec('Questions.', faq([
+  ['Do I need AI credits?', 'No. TubeDesk has no AI of its own here; it works inside the ChatGPT or Claude plan you already have.'],
+  ['Which ChatGPT or Claude plans work?', 'Any plan that lets you add a custom connector. ChatGPT may need developer mode or custom connectors switched on. See <a href="help.html#chatgpt">Help</a>.'],
+  ['Can the AI change my channel on its own?', 'No. Reading and changing are separate tools, and every change is previewed and needs your approval.'],
+]))}
+${end('Connect your channel, then your AI.')}` });
+
 for (const p of pages) fs.writeFileSync(path.join(DOCS, p.file), page(p));
+// search engines: every page, generated and hand-written
+const ALL = [...pages.map(p => p.file), 'help.html', 'privacy.html', 'terms.html'];
+fs.writeFileSync(path.join(DOCS, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${ALL.map(f => `  <url><loc>${url(f)}</loc></url>`).join('\n')}
+</urlset>
+`);
+fs.writeFileSync(path.join(DOCS, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`);
 // hand-written pages: swap in the shared header and footer
 for (const f of ['help.html', 'privacy.html', 'terms.html']) {
   let t = fs.readFileSync(path.join(DOCS, f), 'utf8');
