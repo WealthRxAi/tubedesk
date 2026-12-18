@@ -1,5 +1,6 @@
 // Translated titles and descriptions. The creator (or their AI app) writes the translation; TubeDesk shows it next
 // to what YouTube has now, sends it only after a yes, and can take it off again.
+import { answerTranslate, mostWatched } from '../answers.js';
 import { h, fill, api, state, view, enc, notice, problem, busy, loading, setTitle } from '../ui.js';
 
 const LANGS = [['es', 'Spanish'], ['pt-BR', 'Portuguese (Brazil)'], ['hi', 'Hindi'], ['fr', 'French'], ['de', 'German'], ['id', 'Indonesian'], ['ar', 'Arabic'], ['ja', 'Japanese'], ['ko', 'Korean'], ['it', 'Italian'], ['ru', 'Russian'], ['tr', 'Turkish'], ['vi', 'Vietnamese'], ['zh-Hans', 'Chinese (Simplified)'], ['en', 'English']];
@@ -21,6 +22,7 @@ export default async function showTranslate() {
   title.addEventListener('input', tick); tick();
   const showOriginal = () => { const v = videos.find(x => x.id === pick.value); fill(original, h('div', { class: 'count' }, 'The original title'), v ? v.title : ''); fill(out); };
   pick.addEventListener('change', showOriginal);
+  if (videos.length) pick.value = mostWatched(videos).id; // the sentence on top names this one
   const side = v => (v ? h('div', {}, h('strong', {}, v.title), v.description ? h('div', { class: 'pre' }, v.description.slice(0, 600)) : null) : '(no translation yet)');
 
   const previewBtn = h('button', { class: 'button', type: 'submit' }, 'Preview the translation');
@@ -58,6 +60,7 @@ export default async function showTranslate() {
 
   fill(view, h('section', { class: 'view translate' },
     h('h2', {}, 'Translate titles and descriptions'),
+    h('p', { class: 'headline answer' }, answerTranslate({ videos })),
     h('p', { class: 'sub' }, 'Add a title and description in another language. YouTube shows them to viewers who use that language; everyone else keeps seeing the original.'),
     h('p', { class: 'sub' }, 'TubeDesk does not translate for you. Type or paste the translation here, or connect ChatGPT or Claude and ask it to translate your videos: it prepares the same preview for you to approve.'),
     paid ? null : notice('You can preview on any plan. Putting a translation on YouTube comes with the Creator plan.', 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans')),

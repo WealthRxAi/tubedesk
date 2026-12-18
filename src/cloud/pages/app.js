@@ -1,6 +1,6 @@
 // The TubeDesk web app. No framework and no build step: one module that draws each screen from the hosted API.
 // Everything shown comes from the signed-in account; every piece of text is set as text, never as HTML.
-import { answerReport, answerShorts, answerDo, answerChanges } from './answers.js';
+import { answerReport, answerShorts, answerDo, answerChanges, answerNext, answerKeyword } from './answers.js';
 import { $, h, fill, num, when, ApiError, api, store, state, view, enc, notice, problem, busy, loading, setTitle, loadMe, loadHome } from './ui.js';
 import { foundingHomeCard, lockInCard, startsNotice } from './founding.js';
 
@@ -118,14 +118,13 @@ async function showNext() {
     try {
       const [explore, demand] = await Promise.all([api(`/api/keywords/explore?q=${enc(q)}`), api(`/api/keywords/demand?q=${enc(q)}`).catch(() => null)]);
       const band = demand?.band;
-      const line = band === 'high' ? 'Lots of people search for this.' : band === 'medium' ? 'A fair number of people search for this.' : band ? 'Few people search for this exact phrase.' : '';
+      const line = answerKeyword({ q, band, autocomplete: explore.autocomplete || [], questions: explore.questions || [] });
       const chips = list => h('ul', { class: 'chips' }, list.slice(0, 14).map(k => h('li', {}, h('button', { type: 'button', onclick: () => search(k) }, k))));
       fill(results, 
-        band ? h('p', {}, h('span', { class: `pill ${band === 'high' ? 'good' : band === 'medium' ? 'mid' : ''}` }, `Interest: ${band}`), ' ', line) : null,
+        h('p', {}, band ? h('span', { class: `pill ${band === 'high' ? 'good' : band === 'medium' ? 'mid' : ''}` }, `Interest: ${band}`) : null, band ? ' ' : null, line),
         h('p', { class: 'sub' }, 'This is an estimate from YouTube\'s own search suggestions. YouTube does not publish search numbers.'),
         explore.autocomplete?.length ? h('div', {}, h('h3', {}, 'People also search for'), chips(explore.autocomplete)) : null,
         explore.questions?.length ? h('div', {}, h('h3', { style: 'margin-top:20px' }, 'Questions people ask'), chips([...explore.questions].sort((a, b) => (a.source === 'autocomplete' ? 0 : 1) - (b.source === 'autocomplete' ? 0 : 1)).map(x => x.keyword))) : null,
-        !explore.autocomplete?.length && !explore.questions?.length ? notice('No suggestions came back for that. Try a shorter or more common phrase.') : null,
       );
     } catch (e) { fill(results, problem(e)); }
   }
@@ -137,6 +136,7 @@ async function showNext() {
   const topicOf = text => (String(text).match(/^[“"](.+?)[”"]/)?.[1] || String(text)).replace(/#\w+/g, '').replace(/\s+/g, ' ').trim();
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'What should I make next?'),
+    h('p', { class: 'headline answer' }, answerNext(signals)),
     wins.length
       ? [h('p', { class: 'sub' }, 'Start from what already worked. These videos beat your usual result, so your viewers have told you what they want more of.'),
         h('ul', { class: 'rows picks' }, wins.map(s => { const t = topicOf(s.text); const b = h('button', { class: 'button small', type: 'button' }, 'Research this subject'); b.addEventListener('click', () => { search(t); input.scrollIntoView?.({ block: 'center' }); }); return h('li', {}, h('div', {}, String(s.text)), h('div', { class: 'acts' }, b)); }))]

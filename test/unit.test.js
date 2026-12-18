@@ -336,6 +336,48 @@ test('Do it for me and Recent changes open with what is waiting and what changed
     'TubeDesk has made 1 change on your channel. The newest: tags changed on 1 video. Your fixes on December 1, 2026: it worked. The changed videos rose 80%.');
 });
 
+test('Competitor changes, Translate, Research and What to make next open with an answer from the data', async () => {
+  const a = await import('../src/cloud/pages/answers.js');
+  // What to make next: the channel's own winner first, then search terms, viewer questions, competitor breakouts
+  const win = { type: 'your winner', text: '"Is a Trust Worth It?" — 5.1× your usual views' };
+  const term = { type: 'search term bringing you viewers', text: '"medicaid for parents" — 5,000 views in 28 days' };
+  const ask = { type: 'viewer question', text: '"Does Medicaid pay for assisted living?" — 4 questions about "medicaid", 36 likes' };
+  const brk = { type: 'competitor breakout', text: '"Elder Law Basics" — Care Talk, 6.2× their usual views, 3 days old' };
+  assert.equal(a.answerNext([term, win]), 'Your strongest lead is "Is a Trust Worth It?": it got 5.1 times your usual views. Another video on that subject is the place to start.');
+  assert.equal(a.answerNext([ask, term]), 'People already find you by searching "medicaid for parents" (5,000 views in 28 days). A video that answers that search is the place to start.');
+  assert.equal(a.answerNext([brk, ask]), 'Your viewers are asking: "Does Medicaid pay for assisted living?" (4 questions like it). That question is a ready subject for your next video.');
+  assert.equal(a.answerNext([brk]), 'A channel you track just did well with "Elder Law Basics": 6.2 times Care Talk\'s usual views. Your own take on that subject is worth a look.');
+  assert.match(a.answerNext([]), /^TubeDesk has nothing from your channel to point to yet\./);
+  assert.match(a.answerNext([{ type: 'autocomplete suggestion', text: '"x"' }]), /nothing from your channel/, 'no claim from a signal it cannot read');
+  // keyword research
+  assert.equal(a.answerKeyword({ q: 'medicaid', band: 'high', autocomplete: ['medicaid', 'medicaid lookback', 'medicaid florida', 'medicaid nursing home'] }),
+    'Lots of people search for "medicaid". Searches close to it: "medicaid lookback", "medicaid florida" and "medicaid nursing home".');
+  assert.equal(a.answerKeyword({ q: 'zzq', band: null }), 'YouTube suggested nothing around "zzq". Try a shorter or more common phrase.');
+  assert.equal(a.answerKeyword({ q: 'trust', band: 'low', questions: [{ keyword: 'what is a trust' }] }), 'Few people search for "trust" in exactly those words. People ask 1 question about it, listed below.');
+  // competitor changes
+  assert.match(a.answerCompetitorChanges({ competitorsTracked: 0, changes: [], days: 30 }), /not tracking any competitors yet/);
+  assert.equal(a.answerCompetitorChanges({ competitorsTracked: 2, changes: [], days: 30 }), 'None of the 2 channels you track changed a title or thumbnail in the last 30 days.');
+  const ch = (kind, title, d) => ({ kind, channel: { title: 'Care Talk' }, video: { title }, after: title, dailyViews: d });
+  assert.equal(a.answerCompetitorChanges({ competitorsTracked: 1, days: 30, changes: [ch('title', 'New A', { status: 'waiting', before: 10, after: null })] }),
+    'The channels you track changed 1 title in the last 30 days. It is too early to say whether any of them helped.');
+  assert.equal(a.answerCompetitorChanges({ competitorsTracked: 3, days: 30, changes: [
+    ch('title', 'New A', { status: 'measured', before: 100, after: 120, changePct: 20 }),
+    ch('thumbnail', 'Video B', { status: 'measured', before: 400, after: 120, changePct: -70 }),
+    ch('title', 'New C', { status: 'waiting', before: 5, after: null, changePct: null })] }),
+  'The channels you track changed 2 titles and 1 thumbnail in the last 30 days. The biggest move: a new thumbnail on "Video B" (Care Talk), where daily views went down from 400 to 120.');
+  // translate
+  const vids = [{ id: 'n', title: 'Newest', view_count: 40 }, { id: 't', title: 'Top one', view_count: 12000 }, { id: 'o', title: 'Old', view_count: 900 }];
+  assert.equal(a.mostWatched(vids).id, 't');
+  assert.equal(a.answerTranslate({ videos: vids }), 'Start with "Top one": with 12,000 views, it is the most watched of your 3 recent videos. It is picked below.');
+  assert.equal(a.answerTranslate({ videos: [{ id: 'n', title: 'Newest', view_count: 0 }] }), 'Start with your newest video, "Newest". Type its title in another language below and preview it.');
+  assert.match(a.answerTranslate({ videos: [] }), /no videos to translate yet/);
+  // research across YouTube
+  assert.match(a.answerResearch({ out: { on: false, ready: false, message: 'Research across YouTube is being switched on soon.' } }), /switched on soon/);
+  const out = { on: true, ready: true, results: [{ title: 'Small', channel: 'X', score: { value: 4, label: '4x this channel\'s usual views' } }, { title: 'Big one', channel: 'Care Talk', score: { value: 12, label: '12x this channel\'s usual views' } }] };
+  assert.equal(a.answerResearch({ q: 'medicaid', out }), 'The biggest standout about "medicaid": "Big one" by Care Talk, with 12x this channel\'s usual views (a TubeDesk calculation). 2 standout videos are listed below.');
+  assert.equal(a.answerResearch({ q: 'zzq', out: { on: true, ready: true, results: [] } }), 'No video about "zzq" stands out from its channel\'s usual views in the index yet. Try a broader word.');
+});
+
 test('the home read uses the server ranking of the best video when it is given one', async () => {
   const { readChannel } = await import('../src/cloud/pages/brief.js');
   const now = Date.parse('2026-12-14T00:00:00Z');
