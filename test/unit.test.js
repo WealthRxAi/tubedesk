@@ -273,3 +273,24 @@ test('the week is read in a sentence', async () => {
   assert.equal(readWeek({ growth: { available: true, subscribers: 0, views: 0, days: 7 }, uploadsThisWeek: 0, changes: [] }), 'Subscribers and views did not move over the last 7 days. You did not upload. A week with no upload rarely grows a channel this size.');
   assert.equal(readWeek({ growth: { available: false }, uploadsThisWeek: 0, changes: [] }), 'You did not upload this week. Subscriber and view changes show here once TubeDesk has two days of readings.');
 });
+
+test('chart axes never repeat a label, even for tiny values', async () => {
+  globalThis.document ??= { querySelector: () => null }; // the chart module reads the page on import; its maths does not need one
+  const { ticks, tickLabels, short } = await import('../src/cloud/pages/screens/charts.js');
+  for (const max of [0.004, 0.03, 0.12, 0.2, 0.45, 0.9, 1.2, 3, 9, 47, 1234, 98765]) {
+    const labels = tickLabels(ticks(max));
+    assert.equal(new Set(labels).size, labels.length, `ticks for ${max}: ${labels.join(', ')}`);
+  }
+  assert.deepEqual(tickLabels(ticks(0.2)), ['0', '0.05', '0.1', '0.15', '0.2']);
+  assert.equal(short(0.03), '0.03', 'a small value is not rounded away to 0');
+  assert.equal(short(1500), '1.5K');
+  assert.deepEqual(tickLabels([0, 50, 100], v => `${v}%`), ['0%', '50%', '100%'], 'a chart\'s own format is kept when it reads clearly');
+});
+test('counts that come in whole numbers get whole-number axis steps', async () => {
+  globalThis.document ??= { querySelector: () => null };
+  const { wholeTicks } = await import('../src/cloud/pages/screens/charts.js');
+  assert.deepEqual(wholeTicks(1), [0, 1]);
+  assert.deepEqual(wholeTicks(2), [0, 1, 2]);
+  assert.deepEqual(wholeTicks(9), [0, 5, 10]);
+  assert.deepEqual(wholeTicks(0), [0, 1]);
+});
