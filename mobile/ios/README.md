@@ -22,7 +22,7 @@ To build and submit it from the Mac, follow **[APP_STORE.md](APP_STORE.md)**.
 5. **Offline screen.** It says plainly that TubeDesk needs a connection, and it reloads by itself when the connection returns.
 6. **App settings** sits in the web app's own "More" menu (added by the app): notifications, the lock, account and data, sign out, help and policies.
 
-The app sells nothing. Plan and billing links are hidden inside the app, and payment pages (stripe.com) are never opened from it.
+The app sells nothing. Plan and billing links and the founding-price card are hidden inside the app, and payment pages (stripe.com) are never opened from it.
 
 ## How sign-in works
 

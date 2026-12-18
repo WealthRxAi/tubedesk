@@ -25,7 +25,7 @@ await page.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) 
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 for (const c of s.cookie.split('; ')) { const [n, v] = c.split('='); await page.setCookie({ name: n, value: v, url: s.base }); }
 // what the iPhone app adds to every page (mobile/ios/TubeDesk/InAppScript.swift): no plans or billing
-await page.evaluateOnNewDocument(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'a[href="#/plan"], #plan { display: none !important; }'; document.head.append(st); }));
+await page.evaluateOnNewDocument(() => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'a[href="#/plan"], #plan, .card.founding { display: none !important; }'; document.head.append(st); }));
 const routes = ['', 'growth', 'next', 'do', 'media-kit', 'charts'];
 for (const r of routes) {
   await page.goto(s.base + '/#/' + r, { waitUntil: 'networkidle0' });

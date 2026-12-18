@@ -2,7 +2,7 @@
 ///
 /// - "Print or save as PDF" (the media kit) opens the iPhone's share sheet with a PDF instead of doing nothing.
 /// - "App settings" (notifications, Face ID lock) is added to the web app's own menus.
-/// - Plans and billing are left out: the app sells nothing.
+/// - Plans, billing and the founding-price offer are left out: the app sells nothing.
 enum InAppScript {
     static let handlerName = "tubedesk"
 
@@ -13,7 +13,7 @@ enum InAppScript {
       document.documentElement.classList.add('in-ios-app');
 
       const style = document.createElement('style');
-      style.textContent = 'a[href="#/plan"], #plan { display: none !important; }';
+      style.textContent = 'a[href="#/plan"], #plan, .card.founding { display: none !important; }';
       document.head.appendChild(style);
       const away = () => { if (location.hash.startsWith('#/plan')) location.replace('#/account'); };
       window.addEventListener('hashchange', away);
