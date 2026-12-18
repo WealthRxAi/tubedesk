@@ -9,7 +9,7 @@ import { getSetting, runAs } from '../db.js';
 import { sign, verify } from '../lib/secretbox.js';
 import * as control from './control.js';
 import { hasEvent } from './events.js';
-import { paidFrom, FOUNDING } from './plans.js';
+import { paidFrom, FOUNDING, PRICES } from './plans.js';
 
 const cdb = control.control;
 cdb.exec(`
@@ -227,11 +227,14 @@ async function sendServiceEmail(account, kind, { subject, lines, button }, { now
 export async function paidNoticeFor(account, { now = Date.now() } = {}) {
   const p = paidFrom();
   if (p === null || now >= p || !(Date.parse(account.created_at) < p)) return null;
+  if (account.stripe_subscription_id && account.plan !== 'free') return null; // already subscribed: nothing changes for them
   const day = longDate(p), plan = `${publicUrl()}/#/plan`;
+  const { lockInOffer } = await import('./billing.js');
   const what = [
     `On ${day} paid plans open. Your channel report, research, the free channel check and the open-source Mac version stay free.`,
-    'Applying fixes on YouTube, replying to comments, rank tracking, Shorts, thumbnails and more than one channel move to the Creator plan: $9 a month or $79 a year.',
+    `Applying fixes on YouTube, A/B title tests, replying to comments, rank tracking, Shorts, thumbnails and more than one channel move to the Creator plan: ${PRICES.creator.month} a month or ${PRICES.creator.year} a year.`,
     `Because you joined during the launch, you keep Creator at ${FOUNDING.creatorMonth} a month (${FOUNDING.creatorYear} a year) for as long as you stay subscribed. The discount is applied for you at checkout, with no code to remember.`,
+    ...(lockInOffer(account, now) ? [`You can lock it in now from Plan and billing: add a card, and nothing is charged until ${day}. Cancel any time before then and you pay nothing.`] : []),
     `If you do nothing, your account moves to the Free plan on ${day}. Nothing is deleted, and you can download your data from the Account screen at any time.`,
   ];
   if (!sentRow(account.id, 'paid_notice')) {
@@ -243,7 +246,7 @@ export async function paidNoticeFor(account, { now = Date.now() } = {}) {
   }
   if (now >= p - 3 * DAY && !sentRow(account.id, 'paid_reminder')) {
     return { kind: 'paid_reminder', ...(await sendServiceEmail(account, 'paid_reminder', {
-      subject: `3 days left: keep TubeDesk Creator at ${FOUNDING.creatorMonth} a month`,
+      subject: `3 days left of the free launch: your founding price is ${FOUNDING.creatorMonth} a month`,
       lines: [`A reminder: paid plans open on ${day}.`, ...what.slice(1)],
       button: { label: 'Keep my founding price', url: plan },
     }, { now })) };

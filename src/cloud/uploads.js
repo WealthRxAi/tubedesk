@@ -120,7 +120,7 @@ export function uploadRoutes({ requireAccount, limit }) {
     const release = holdAccount(req.account.id);
     try { res.json(await withAccount(req.account.id, () => fn(req))); }
     catch (e) {
-      if (!res.headersSent) { if (e.status === 413 || e.status === 415 || e.status === 411) res.setHeader('Connection', 'close'); res.status(e.status && e.status < 600 ? e.status : 500).json({ error: e.status ? e.message : 'The upload could not be saved. Try again.', ...(e.upgrade ? { upgrade: e.upgrade, needs: e.needs } : {}) }); }
+      if (!res.headersSent) { if (e.status === 413 || e.status === 415 || e.status === 411) res.setHeader('Connection', 'close'); res.status(e.status && e.status < 600 ? e.status : 500).json({ error: e.status ? e.message : 'The upload could not be saved. Try again.', ...(e.upgrade ? { upgrade: e.upgrade, needs: e.needs, ...(e.adds ? { adds: e.adds } : {}) } : {}) }); }
       if (!e.status) console.error('[uploads]', e);
     } finally { release(); }
   };

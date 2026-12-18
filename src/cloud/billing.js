@@ -6,7 +6,7 @@ import express, { Router } from 'express';
 import { getSetting } from '../db.js';
 import { fetchRetry } from '../lib/http.js';
 import * as control from './control.js';
-import { PLANS, GRACE_DAYS, limitsOf, effectivePlan, launchFree, launchNote, foundingMember, paidFrom, FOUNDING } from './plans.js';
+import { PLANS, PRICES, GRACE_DAYS, limitsOf, effectivePlan, launchFree, launchNote, foundingMember, paidFrom, FOUNDING } from './plans.js';
 import { track } from './events.js';
 
 const env = n => (process.env[n] || '').trim();
@@ -49,9 +49,31 @@ async function stripe(path, body, { idempotencyKey } = {}) {
 
 /** The Stripe coupon for a founding member's Creator plan, or '' when it does not apply. */
 export const foundingDiscount = (account, plan) => (plan === 'creator' && foundingMember(account) ? env('TUBEDESK_STRIPE_FOUNDING_COUPON') : '');
+// Stripe Checkout needs a trial to end at least 48 hours after the session is made; an hour more covers a slow checkout.
+export const LOCK_IN_CLOSES_MS = 49 * 3600_000;
+const longDay = t => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric' });
+/**
+ * "Lock in your founding price now": during free launch a founding member may start Creator before paid plans open.
+ * The card is taken now, the subscription is in a trial until the paid date, and the first charge is on that date at the
+ * founding price. Returns when the first charge would be, or null when this account cannot do this now.
+ */
+export function lockInOffer(account, now = Date.now()) {
+  const p = paidFrom();
+  if (!account || p === null || !launchFree(now) || p - now < LOCK_IN_CLOSES_MS) return null;
+  if (!billingReady() || !priceFor('creator', 'month') || !foundingDiscount(account, 'creator')) return null; // never promise $6 without the coupon
+  if (account.plan !== 'free' || account.stripe_subscription_id) return null; // already subscribed
+  return { startsAt: p, intervals: ['month', 'year'].filter(i => priceFor('creator', i)) };
+}
+/** What a founding member's Creator plan costs each period, as shown before and after checkout. */
+const creatorPrice = (account, interval) => (foundingMember(account) && env('TUBEDESK_STRIPE_FOUNDING_COUPON')
+  ? (interval === 'year' ? FOUNDING.creatorYear : FOUNDING.creatorMonth) : (interval === 'year' ? PRICES.creator.year : PRICES.creator.month));
+
 /** A Stripe Checkout page for this account to start a plan. */
-export async function createCheckout(account, { plan, interval = 'month', quantity = 1 }) {
+export async function createCheckout(account, { plan, interval = 'month', quantity = 1 }, { now = Date.now() } = {}) {
   if (!PLANS[plan] || plan === 'free') throw Object.assign(new Error('Choose the Creator, Agency or Managed plan.'), { status: 400 });
+  // During free launch the only thing for sale is the founding lock-in: Creator, first charged on the paid date.
+  const lockIn = launchFree(now) ? lockInOffer(account, now) : null;
+  if (launchFree(now) && !(lockIn && plan === 'creator')) throw Object.assign(new Error(`TubeDesk is free while we launch, so there is nothing to pay for yet. ${launchNote()}`), { status: 409, launchFree: true });
   const price = priceFor(plan, interval);
   if (!price) throw Object.assign(new Error(`The ${PLANS[plan].name} plan is not available ${interval === 'year' ? 'yearly' : 'monthly'}.`), { status: 400 });
   if (effectivePlan(account).id !== 'free' && account.stripe_subscription_id) throw Object.assign(new Error('This account already has a plan. Change or cancel it from the billing page.'), { status: 409 });
@@ -60,11 +82,14 @@ export async function createCheckout(account, { plan, interval = 'month', quanti
     mode: 'subscription', client_reference_id: account.id,
     line_items: { 0: { price, quantity: qty } },
     ...(account.stripe_customer_id ? { customer: account.stripe_customer_id } : { customer_email: account.email || undefined }),
-    subscription_data: { metadata: { account_id: account.id } }, metadata: { account_id: account.id },
+    // a lock-in: nothing is charged until the paid date; cancelling before then costs nothing
+    subscription_data: { metadata: { account_id: account.id, ...(lockIn ? { founding_lock_in: '1' } : {}) }, ...(lockIn ? { trial_end: Math.floor(lockIn.startsAt / 1000) } : {}) },
+    ...(lockIn ? { custom_text: { submit: { message: `No charge until ${longDay(lockIn.startsAt)}. Cancel any time before then and you pay nothing.` } } } : {}),
+    metadata: { account_id: account.id },
     // Founding members get the founding price on Creator automatically; Stripe allows a discount or a promotion-code box, not both.
     ...(foundingDiscount(account, plan) ? { discounts: { 0: { coupon: foundingDiscount(account, plan) } } } : { allow_promotion_codes: true }),
     success_url: `${publicUrl()}/?billing=success`, cancel_url: `${publicUrl()}/?billing=cancelled`,
-  }, { idempotencyKey: `co_${account.id}_${plan}_${interval}_${qty}_${Math.floor(Date.now() / 60_000)}` });
+  }, { idempotencyKey: `co_${account.id}_${plan}_${interval}_${qty}${lockIn ? '_lockin' : ''}_${Math.floor(Date.now() / 60_000)}` });
   if (!session.url) throw Object.assign(new Error('The payment page could not be created.'), { status: 502 });
   return { url: session.url };
 }
@@ -75,6 +100,15 @@ export async function cancelSubscription(account) {
   const res = await fetch(`${API()}/v1/subscriptions/${encodeURIComponent(account.stripe_subscription_id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${env('TUBEDESK_STRIPE_SECRET_KEY')}` }, signal: AbortSignal.timeout(20_000) });
   if (!res.ok && res.status !== 404) throw Object.assign(new Error('Your subscription could not be cancelled just now, so the account was not deleted. Try again in a minute, or cancel under Plan and billing first.'), { status: 503 });
   return { cancelled: res.ok };
+}
+/**
+ * Cancel a subscription that has not been charged yet (a founding lock-in still in its trial). Stripe ends it at once,
+ * so nothing is ever charged; the plan itself changes when Stripe's verified event arrives, as with every change.
+ */
+export async function cancelBeforeFirstCharge(account) {
+  if (account?.plan_status !== 'trialing' || !account.stripe_subscription_id) throw Object.assign(new Error('There is no plan waiting to start. To change a running plan, use Change card, plan or cancel.'), { status: 409 });
+  await cancelSubscription(account);
+  return { cancelled: true, message: 'Cancelled. Nothing was charged and nothing will be.' };
 }
 export async function createPortal(account) {
   if (!account.stripe_customer_id) throw Object.assign(new Error('This account has no paid plan to manage.'), { status: 400 });
@@ -176,5 +210,9 @@ export function billingSummary(account, usage = {}) {
     launchFree: launchFree(), ...(launchFree() ? { launchNote: launchNote(), includes: { shortsPerMonth: l.shortsPerMonth, uploadGb: Math.round(l.uploadMb / 1024), aiPerMonth: l.aiPerMonth } } : {}),
     paidFrom: paidFrom() !== null ? new Date(paidFrom()).toISOString() : null,
     founding: foundingMember(account) ? { creatorMonth: FOUNDING.creatorMonth, creatorYear: FOUNDING.creatorYear, automatic: !!env('TUBEDESK_STRIPE_FOUNDING_COUPON') } : null,
+    lockIn: (o => (o ? { startsAt: new Date(o.startsAt).toISOString(), intervals: o.intervals, creatorMonth: creatorPrice(account, 'month'), creatorYear: creatorPrice(account, 'year') } : null))(lockInOffer(account)),
+    // a plan that has not been charged yet: when it starts and what the first charge will be
+    starts: account.plan !== 'free' && account.plan_status === 'trialing' && account.plan_renews_at
+      ? { at: new Date(account.plan_renews_at).toISOString(), price: account.plan === 'creator' ? creatorPrice(account, account.plan_interval) : PRICES[account.plan]?.month || null, per: account.plan_interval === 'year' ? 'year' : 'month' } : null,
   };
 }

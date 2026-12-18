@@ -13,8 +13,8 @@ import { connectGoogleChannels } from '../youtube/connect.js';
 import { listChannels, getChannel } from '../services/channels.js';
 import * as control from './control.js';
 import { hostedRules } from './guard.js';
-import { limitsOf, launchFree, launchNote } from './plans.js';
-import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady } from './billing.js';
+import { limitsOf, launchFree, launchNote, planAdds } from './plans.js';
+import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady, lockInOffer, cancelBeforeFirstCharge } from './billing.js';
 import { purgeChannel } from './retention.js';
 import { weeklySummary } from '../services/weekly.js';
 import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
@@ -367,8 +367,10 @@ export function createCloudApp() {
   app.get('/api/billing', requireAccount, (req, res) => res.json(billingSummary(req.account, usageOf(req.account))));
   const needBilling = (req, res, next) => (billingReady() ? next() : res.status(503).json({ error: 'Paid plans are not open yet.' }));
   // Free launch mode: nothing is for sale, so checkout says so plainly instead of opening a payment page.
-  const notInLaunch = (req, res, next) => (launchFree() ? res.status(409).json({ error: `TubeDesk is free while we launch, so there is nothing to pay for yet. ${launchNote()}`, launchFree: true }) : next());
+  // The one exception: a founding member may lock in Creator now, with no charge until paid plans open.
+  const notInLaunch = (req, res, next) => (launchFree() && !(req.body?.plan === 'creator' && lockInOffer(req.account)) ? res.status(409).json({ error: `TubeDesk is free while we launch, so there is nothing to pay for yet. ${launchNote()}`, launchFree: true }) : next());
   app.post('/api/billing/checkout', requireAccount, requireOwner, notInLaunch, needBilling, apiLimit, w(async (req, res) => res.json(await createCheckout(req.account, req.body || {}))));
+  app.post('/api/billing/cancel-before-start', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await cancelBeforeFirstCharge(req.account))));
   app.post('/api/billing/portal', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await createPortal(req.account))));
 
   // ---------- team seats ----------
@@ -379,7 +381,7 @@ export function createCloudApp() {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (email && email === String(req.account.email || '').toLowerCase()) return res.status(400).json({ error: 'That is your own address.' });
     if (!members.some(m => m.email === email) && 1 + members.length >= l.seats) {
-      return res.status(402).json({ error: l.seats <= 1 ? 'Team seats come with the Agency plan.' : `The ${l.planName} plan includes ${l.seats} seats, and they are all in use.`, upgrade: '/?upgrade=1' });
+      return res.status(402).json({ error: l.seats <= 1 ? 'Team seats come with the Agency plan.' : `The ${l.planName} plan includes ${l.seats} seats, and they are all in use.`, upgrade: '/?upgrade=1', ...(l.seats <= 1 ? { needs: 'agency', adds: planAdds('agency', req.account) } : {}) });
     }
     try {
       const invited = control.inviteMember(req.account.id, email);
@@ -467,7 +469,7 @@ export function createCloudApp() {
     try { req.body = await hostedRules(req.account, req.method, req.path, req.body); }
     catch (e) {
       if (e.retryAfter) res.setHeader('Retry-After', e.retryAfter);
-      return res.status(e.status || 500).json({ error: e.message, ...(e.upgrade ? { upgrade: e.upgrade, needs: e.needs } : {}), ...(e.feature ? { feature: e.feature } : {}) });
+      return res.status(e.status || 500).json({ error: e.message, ...(e.upgrade ? { upgrade: e.upgrade, needs: e.needs, ...(e.adds ? { adds: e.adds } : {}) } : {}), ...(e.feature ? { feature: e.feature } : {}) });
     }
     req.headers['x-tubedesk-origin'] = 'remote'; // also apply the rules TubeDesk already has for callers that are not on the owner's Mac
     // "Refresh this channel": when YouTube is down or today's allowance is used up, answer from what is stored,
