@@ -2,6 +2,7 @@
 
 ## Recent changes
 
+- 2026-12-18 · mobile-installable-web-app · TubeDesk installs from the browser: manifest and Home Screen icons, a service worker that keeps only the app's own files (never /api/, sign-in or account files) with an offline page and an "Update ready" prompt, a one-time iPhone "Add to Home Screen" hint, an Install button on Android/Chrome, and 44 pt tap targets and notch/home-indicator room on phones.
 - 2026-12-18 · revenue/marketing-pages · Site: 5 search pages (vidIQ/TubeBuddy alternative, channel audit, title checker, analytics in ChatGPT/Claude), sitemap.xml, robots.txt, og:url/twitter tags; generator now owns the #google-data home section. ops/launch/: launch plan, drafts, directories, video scripts, outreach.
 - 2026-12-18 · main session · Founding yearly price shown as $52.66 everywhere, matching what Stripe charges with the 33.34% coupon (was $52.67).
 - 2026-12-18 · revenue/founding-lock-in · Founding members can lock in Creator ($6/mo or $52.66/yr) during launch: card now, Stripe trial to Jan 12, no charge before, cancel-before-start; plan screen + dismissible Home card; upgrade notices now say what the plan adds.
