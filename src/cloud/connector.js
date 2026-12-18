@@ -30,7 +30,7 @@ function plainError(e) {
   const m = String(e?.message || '');
   if (e?.feature || e?.status === 429 || e?.status === 503) return m; // switched off for maintenance, or a limit: the message is already plain
   if (/fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|timed out|aborted/i.test(m)) return 'YouTube did not answer. Nothing was changed. Do not retry more than once; tell the user to try again in a few minutes.';
-  if (e?.status === 402) return m.replace(/\s*Upgrade at https?:\S+/, '').replace(/:\s*https?:\S+$/, '.') + ' Tell the user; do not retry.';
+  if (e?.status === 402) return m.replace(/\s*Upgrade at https?:\S+/, '').replace(/:\s*https?:\S+$/, '.') + (e.adds ? ` ${e.adds}` : '') + ' Tell the user; do not retry.';
   if (/No source file|captions not allowed|Upload the original video file/i.test(m)) return `This video has no source file in TubeDesk. Ask the user to upload the original video file on the Shorts page of the TubeDesk website, then try again.`;
   if (/^not found$/i.test(m) || /No such batch/i.test(m)) return 'TubeDesk has no such item in this account. Check the id: list the videos or make a new preview first.';
   if (e?.status >= 500 || !e?.status && !(e instanceof Error && e.constructor === Error)) return 'TubeDesk could not complete that because of a fault on its side. Do not retry more than once; tell the user to try again later.';

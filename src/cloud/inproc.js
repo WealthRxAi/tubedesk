@@ -50,7 +50,7 @@ export async function callApi(accountId, method, fullPath, body) {
       const text = Buffer.concat(chunks).toString('utf8');
       let data; try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text.slice(0, 2000) }; }
       const status = res.statusCode || 200;
-      finish(() => (status >= 400 ? reject(new ApiError(data?.error || `${method} ${pathname} failed (${status})`, status)) : resolve(data)));
+      finish(() => (status >= 400 ? reject(new ApiError(data?.error || `${method} ${pathname} failed (${status})`, status, data?.adds ? { adds: data.adds } : undefined)) : resolve(data)));
       return res;
     };
     try {

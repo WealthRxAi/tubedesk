@@ -88,12 +88,23 @@ export function routeNeeds(method, pathname) {
   for (const [m, re, plan, what] of PAID_ROUTES) if (m === method && re.test(p)) return { plan, what };
   return null;
 }
+/** List prices, the same ones the site, the emails and the plan screen show. */
+export const PRICES = { creator: { month: '$9', year: '$79' }, agency: { month: '$49' }, managed: { month: '$199' } };
+/** One plain sentence on what a plan adds and what it costs this account: shown where a feature needs that plan. */
+export function planAdds(needs, account) {
+  if (needs === 'creator') {
+    const price = foundingMember(account) ? `${FOUNDING.creatorMonth} a month at your founding price` : `${PRICES.creator.month} a month or ${PRICES.creator.year} a year`;
+    return `Creator adds fixes on YouTube with undo, A/B title tests, comment replies, rank tracking, Shorts and thumbnails, and up to ${PLANS.creator.channels} channels, for ${price}.`;
+  }
+  if (needs === 'agency') return `Agency adds up to ${PLANS.agency.channels} channels, ${PLANS.agency.seats} team seats and ${PLANS.agency.competitors} tracked competitors, for ${PRICES.agency.month} a month.`;
+  return '';
+}
 export class PlanError extends Error {
-  constructor(what, needs, upgradeUrl) {
+  constructor(what, needs, upgradeUrl, account = null) {
     super(`${what} needs the ${PLANS[needs].name} plan. Upgrade at ${upgradeUrl}`);
-    this.status = 402; this.needs = needs; this.upgrade = upgradeUrl;
+    this.status = 402; this.needs = needs; this.upgrade = upgradeUrl; this.adds = planAdds(needs, account);
   }
 }
 export function assertPlan(account, needs, what, upgradeUrl) {
-  if (effectivePlan(account).rank < PLANS[needs].rank) throw new PlanError(what, needs, upgradeUrl);
+  if (effectivePlan(account).rank < PLANS[needs].rank) throw new PlanError(what, needs, upgradeUrl, account);
 }
