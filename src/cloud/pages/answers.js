@@ -83,3 +83,19 @@ export function answerLookup(r) {
   if (!e || e.low === null || e.low === undefined) return `${who} and ${pace}.`;
   return `${who}, ${pace}, and probably earns ${money(e.low)} to ${money(e.high)} a month from ads (an estimate).`;
 }
+
+/** Do it for me: what is waiting for the creator right now. `open` is the number of unanswered viewer questions. */
+export function answerDo({ open = 0, shown = open } = {}) {
+  if (open) return `${plural(open, 'viewer question')} on your recent videos ${open === 1 ? 'has' : 'have'} no reply yet.${open > shown ? ` The ${n(shown)} newest are below.` : ''}`;
+  return 'Every question on your recent videos has a reply. Next, track where you rank in search, or fix titles and tags from the report.';
+}
+
+/** Recent changes: what TubeDesk changed, and whether the latest fix worked. */
+export function answerChanges({ changes = [], results = [] } = {}) {
+  const made = changes.filter(c => !/_undo$/.test(c.kind || '')), back = made.filter(c => c.undoneAt).length;
+  if (!made.length) return 'TubeDesk has not changed anything on your channel yet. Every change you approve shows here, with a way to undo it.';
+  const newest = made[0];
+  const base = `TubeDesk has made ${plural(made.length, 'change')} on your channel${back ? `, and ${n(back)} ${back === 1 ? 'was' : 'were'} put back` : ''}. The newest: ${lower(newest.summary)}.`;
+  const r = results.find(x => ['worked', 'worse', 'no-change'].includes(x.state));
+  return r ? `${base} Your fixes on ${longDay(r.day)}: ${lower(r.text)}` : base;
+}

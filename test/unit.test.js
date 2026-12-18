@@ -323,6 +323,19 @@ test('every screen opens with one plain sentence that answers its question', asy
   assert.equal(a.answerLookup({ channel: { title: 'Quiet', subscribers: 10 }, uploadsPerWeek: 0, monthlyEarnings: { low: null } }), 'Quiet has 10 subscribers and has not uploaded in the last 8 weeks.');
 });
 
+test('Do it for me and Recent changes open with what is waiting and what changed', async () => {
+  const a = await import('../src/cloud/pages/answers.js');
+  assert.equal(a.answerDo({ open: 3 }), '3 viewer questions on your recent videos have no reply yet.');
+  assert.equal(a.answerDo({ open: 15, shown: 6 }), '15 viewer questions on your recent videos have no reply yet. The 6 newest are below.');
+  assert.match(a.answerDo({ open: 1 }), /^1 viewer question on your recent videos has no reply yet\./);
+  assert.match(a.answerDo({ open: 0 }), /^Every question on your recent videos has a reply\./);
+  assert.match(a.answerChanges({ changes: [] }), /has not changed anything/);
+  const changes = [{ kind: 'bulk', summary: 'Tags changed on 1 video' }, { kind: 'bulk', summary: 'Title changed', undoneAt: '2026-12-17T10:00:00Z' }, { kind: 'bulk_undo', summary: 'Put back' }];
+  assert.equal(a.answerChanges({ changes }), 'TubeDesk has made 2 changes on your channel, and 1 was put back. The newest: tags changed on 1 video.');
+  assert.equal(a.answerChanges({ changes: changes.slice(0, 1), results: [{ day: '2026-12-16', state: 'waiting', text: 'Too early.' }, { day: '2026-12-01', state: 'worked', text: 'It worked. The changed videos rose 80%.' }] }),
+    'TubeDesk has made 1 change on your channel. The newest: tags changed on 1 video. Your fixes on December 1, 2026: it worked. The changed videos rose 80%.');
+});
+
 test('the home read uses the server ranking of the best video when it is given one', async () => {
   const { readChannel } = await import('../src/cloud/pages/brief.js');
   const now = Date.parse('2026-12-14T00:00:00Z');
