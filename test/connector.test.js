@@ -287,12 +287,21 @@ test('each token reaches only its own account', async () => {
   assert.deepEqual(aliceList, [COMPETITOR, USERS.alice.channel].sort());
   assert.deepEqual(bobList, [USERS.bob.channel]);
   assert.equal((await tool(bobTok.access_token, 'list_competitors')).data.competitors.length, 0);
-  // asking for the other customer's channel by id finds nothing in this account
+  // asking for the other customer's channel by id finds nothing in this account, and says so
   const peek = await tool(bobTok.access_token, 'channel_videos', { channelId: USERS.alice.channel });
-  assert.deepEqual(peek.data, { total: 0, videos: [] });
+  assert.equal(peek.isError, true);
+  assert.match(peek.text, /is not a channel in this TubeDesk account/);
+  assert.ok(!peek.text.includes('The Parent Plan'), 'nothing about the other account comes back');
   await tool(aliceTok.access_token, 'update_settings', { settings: { default_country: 'GB' } });
   const bobCountry = (await tool(bobTok.access_token, 'get_settings', { group: 'youtube' })).data.settings.find(x => x.key === 'default_country').value;
   assert.equal(bobCountry, 'US');
+});
+
+test('an impressions report with no data says the zeros are missing, not real', async () => {
+  const r = await tool(aliceTok.access_token, 'click_through_report', { days: 28 });
+  assert.equal(r.isError, false, r.text);
+  assert.equal(r.data.totals.impressions, 0);
+  assert.match(r.data.note, /The zeros here are missing data, not real numbers/);
 });
 
 test('bad tool calls come back as readable errors, not crashes', async () => {
@@ -301,6 +310,9 @@ test('bad tool calls come back as readable errors, not crashes', async () => {
     ['keyword_research', {}, /needs "q"/], ['keyword_research', { q: 'x', file: '/etc/passwd' }, /"file" is not an input/], ['channel_videos', { limit: 'ten' }, /must be a whole number/],
     ['channel_videos', { sort: 'random' }, /must be one of/], ['no_such_tool', {}, /Unknown tool/], ['tubedesk_api', { path: '/api/settings' }, /Unknown tool/],
     ['update_settings', { settings: { yt_api_key: 'x' } }, /./], ['update_settings', { settings: { ffmpeg_path: '/bin/sh' } }, /./], ['apply_bulk_edit', { batchId: 999999 }, /./],
+    ['channel_report', { channelId: 'UCnotinthisaccount000099' }, /"UCnotinthisaccount000099" is not a channel in this TubeDesk account\. Leave channelId out/],
+    ['untrack_keyword', { id: 424242 }, /^Error: No tracked keyword has id 424242\./], ['remove_competitor', { competitorId: 'UCnotinthisaccount000099' }, /is not a tracked competitor of this channel/],
+    ['start_title_test', { videoId: 'x', titles: ['B'] }, /^Error: Running A\/B tests needs the Creator plan\./],
   ]) {
     const r = await tool(t, name, args);
     assert.equal(r.isError, true, `${name} ${JSON.stringify(args)}`);
@@ -328,6 +340,7 @@ test('edits are previewed first, change YouTube only when applied, and can be un
   const putsBefore = calls.filter(c => c.method === 'PUT' && c.path.endsWith('/videos')).length;
   const preview = await tool(t, 'preview_bulk_edit', { videoIds: [id], ops: [{ field: 'title', action: 'set', value: 'A clearer title for this video' }] });
   assert.equal(preview.isError, false, preview.text);
+  assert.match(preview.data.next, /call apply_bulk_edit with batchId \d+/, 'the next step names this connector\'s own tool');
   const batchId = preview.data.id ?? preview.data.batchId ?? preview.data.batch?.id;
   assert.ok(Number.isInteger(batchId), preview.text.slice(0, 300));
   assert.equal(calls.filter(c => c.method === 'PUT' && c.path.endsWith('/videos')).length, putsBefore, 'a preview changes nothing on YouTube');
@@ -339,6 +352,8 @@ test('edits are previewed first, change YouTube only when applied, and can be un
   assert.equal(puts.at(-1).auth, 'Bearer AT_alice', 'the change is made with this customer\'s own Google access');
   const undone = await tool(t, 'undo_bulk_edit', { batchId });
   assert.equal(undone.isError, false, undone.text);
+  assert.ok(!/bulk_undo|bulk_apply/.test(undone.text + preview.text), 'no tool names this connector does not have');
+  assert.match(undone.data.summary, /^Put the earlier values back on 1 video\.$/);
   assert.equal(calls.filter(c => c.method === 'PUT' && c.path.endsWith('/videos')).at(-1).body.snippet.title, vids[0].title);
   // the other customer cannot apply or undo this batch
   assert.equal((await tool(bobTok.access_token, 'undo_bulk_edit', { batchId })).isError, true);
@@ -363,7 +378,8 @@ test('the daily allowance is enforced per customer and for everyone together', a
   let aliceErr = null, aliceOk = 0;
   for (let i = 0; i < 6 && !aliceErr; i++) { const r = await search(aliceTok.access_token, i); if (r.isError) aliceErr = r.text; else aliceOk++; }
   assert.ok(aliceOk >= 1, 'some research works before the limit');
-  assert.match(aliceErr, /This account has used today's YouTube data allowance/);
+  // the refusal is exact: either nothing is left, or this request needs more than what is left
+  assert.match(aliceErr, /This account has used today's YouTube data allowance|This needs 100 units of YouTube data and this account has \d+ left today \(\d+ of 260 used\)/);
   const usage = (await tool(aliceTok.access_token, 'usage_today')).data;
   assert.equal(usage.account.limit, 260);
   assert.ok(usage.account.units > 100 && usage.account.units <= 260);
