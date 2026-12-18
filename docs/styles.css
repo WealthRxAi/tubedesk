@@ -295,6 +295,11 @@ header.site nav a.button { border-radius: 999px; padding: 9px 16px; font-size: 1
 .tile .lab { font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
 .tile .foot { color: var(--grey); font-size: 16px; }
 
+.gdata { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; border-top: 1px solid #e3e3e8; padding-top: 24px; }
+.gdata p { margin: 0 0 16px; color: var(--grey); font-size: 17px; line-height: 1.5; }
+.gdata b { color: var(--ink); font-weight: 600; }
+.gdata a { color: inherit; }
+@media (max-width: 760px) { .gdata { grid-template-columns: minmax(0, 1fr); } }
 .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #e3e3e8; }
 .trio a { position: relative; display: block; padding: 28px 56px 28px 0; color: var(--grey); text-decoration: none; font-size: 19px; line-height: 1.4; }
 .trio a + a { padding-left: 28px; border-left: 1px solid #e3e3e8; }
