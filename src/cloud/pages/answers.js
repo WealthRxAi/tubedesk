@@ -114,4 +114,3 @@ export function answerChanges({ changes = [], results = [] } = {}) {
   const r = results.find(x => ['worked', 'worse', 'no-change'].includes(x.state));
   return r ? `${base} Your fixes on ${longDay(r.day)}: ${lower(r.text)}` : base;
 }
-
