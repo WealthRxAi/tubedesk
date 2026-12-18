@@ -181,7 +181,7 @@ export function preflight(videoId, { moments = null } = {}) {
   if (!video) throw Object.assign(new Error('Video not synced'), { status: 404 });
   const ch = getChannel(video.channel_id);
   if (!ch || ch.kind !== 'owned') throw Object.assign(new Error('Shorts can only be cut from your own videos'), { status: 400 });
-  if (video.is_short) throw Object.assign(new Error('This upload is already a Short'), { status: 400 });
+  if (video.is_short) throw Object.assign(new Error('This video is already a Short, so there is nothing to cut from it. Choose a video longer than a minute.'), { status: 400 });
   if (!CLOUD && !moments && !aiAvailable()) throw Object.assign(new Error('Cutting Shorts needs the AI provider (Settings → AI) to pick the moments.'), { status: 400 });
   const file = sourceFileFor(videoId);
   if (!file) throw Object.assign(new Error(CLOUD ? 'Upload the original video file for this video first.' : 'No source file for this video on this Mac. Link it in Virality radar → Autopilot → Source file (videos published through TubeDesk are linked automatically).'), { status: 400 });

@@ -121,7 +121,9 @@ function assertQuota(units, { essential = false } = {}) {
   const reserve = essential ? 0 : Number(getSetting('yt_quota_reserve', 500));
   if (q.units + units > q.limit - reserve) {
     throw new YouTubeError(CLOUD
-      ? `This account has used today's YouTube data allowance (${q.units} of ${q.limit} units). It resets at midnight Pacific; everything already loaded still works.`
+      ? (q.units >= q.limit - reserve
+        ? `This account has used today's YouTube data allowance (${q.units} of ${q.limit} units). It resets at midnight Pacific; everything already loaded still works.`
+        : `This needs ${units} units of YouTube data and this account has ${q.limit - reserve - q.units} left today (${q.units} of ${q.limit} used). Smaller requests may still fit; the allowance resets at midnight Pacific, and everything already loaded still works.`)
       : `Daily YouTube API quota guard: ${q.units}/${q.limit} units used today; this call needs ${units}. Resets at midnight Pacific. Raise the limit in Settings if your project has a higher quota.`, { status: 429, reason: 'quotaGuard' });
   }
 }

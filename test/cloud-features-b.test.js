@@ -37,7 +37,7 @@ test('starting a test needs the Creator plan, shows the plan first and checks th
   assert.ok(VIDS.length >= 6, 'the test channel has long videos');
   const v = VIDS[0];
   let r = await post('/api/tests', { channelId: CH, videoId: v.id, titles: ['B title'], confirm: true });
-  assert.match(r.error, /A\/B tests needs the Creator plan/);
+  assert.match(r.error, /Running A\/B tests needs the Creator plan/);
   assert.match((await post(`/api/videos/${v.id}/chapters/suggest`, {})).error, /Creator plan/);
   setPlan('creator');
   r = await post('/api/tests', { channelId: CH, videoId: v.id, titles: ['Title B', 'Title C'] });

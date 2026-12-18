@@ -22,12 +22,21 @@ const write = (name, title, description, inputSchema, run, { destructive = false
 const HOSTED_SETTINGS = new Set(['default_country', 'timezone', 'default_publish_hour', 'ideas_count', 'clips_count', 'clips_min_seconds', 'clips_max_seconds', 'radar_breakout_x', 'radar_watch_days', 'radar_watch_competitor_days', 'rank_max_keywords']);
 
 async function ownedChannel(ctx, given) {
-  if (given) return given;
+  if (given) {
+    // an id from another account, or a typo, gets a plain answer instead of empty or broken results
+    const known = await ctx.call('GET', '/api/channels');
+    if (!(Array.isArray(known) ? known : []).some(c => c.id === given)) throw new Error(`"${String(given).slice(0, 40)}" is not a channel in this TubeDesk account. Leave channelId out to use the user's own channel, or call list_channels for the ids.`);
+    return given;
+  }
   const owned = await ctx.call('GET', '/api/channels?kind=owned');
   if (!owned.length) throw new Error('No YouTube channel is connected to this TubeDesk account. Ask the user to sign in at the TubeDesk website with the Google account that manages their channel.');
   return owned[0].id;
 }
 const shortOut = (c, base) => ({ id: c.id, fromVideo: c.video_id, title: c.title, seconds: c.end && c.start !== null ? +(c.end - c.start).toFixed(1) : null, status: c.status, watchOrDownload: c.url ? base + c.url : null, error: c.error || undefined });
+/** A preview's next step in this connector's own tool names (the shared preview names the self-hosted ones). */
+const nextStep = p => (p && p.batchId && p.ready ? { ...p, next: `Show the user each video's before and after. Only if they say yes, call apply_bulk_edit with batchId ${p.batchId}.` } : p);
+/** A removal that matched nothing says so, instead of reading as done. */
+const removedOrSay = (r, what) => { if (r && r.removed === 0) throw new Error(what); return r; };
 const soft = async fn => { try { return await fn(); } catch (e) { return { unavailable: e.message }; } };
 
 /** The first thing an AI app calls: who this is, how the channel is doing, what to fix, and material for ideas. */
@@ -193,10 +202,10 @@ export const HOSTED_TOOLS = [
     async (a, ctx) => ctx.call('POST', `/api/competitors/${enc(await ownedChannel(ctx, a.channelId))}`, { input: a.input, note: a.note || '' })),
   write('remove_competitor', 'Stop tracking a competitor', 'Stop tracking a competitor and delete what TubeDesk stored about it. Changes nothing on YouTube.',
     obj({ competitorId: str('The competitor channel id'), channelId: CHANNEL }, ['competitorId']),
-    async (a, ctx) => ctx.call('DELETE', `/api/competitors/${enc(await ownedChannel(ctx, a.channelId))}/${enc(a.competitorId)}`), { destructive: true, idempotent: true }),
+    async (a, ctx) => removedOrSay(await ctx.call('DELETE', `/api/competitors/${enc(await ownedChannel(ctx, a.channelId))}/${enc(a.competitorId)}`), `"${String(a.competitorId).slice(0, 40)}" is not a tracked competitor of this channel. Call list_competitors for the ids.`), { destructive: true, idempotent: true }),
   write('preview_bulk_edit', 'Preview edits to titles, descriptions or tags', 'Prepare edits to one or many of the user\'s videos and return a preview with a batch id. Nothing changes on YouTube until apply_bulk_edit. ops: [{field: title|description|tags, action: set|append|prepend|replace|remove-line (text) or set|add|remove (tags), value, find, values}].',
     obj({ channelId: CHANNEL, videoIds: { type: 'array', items: { type: 'string' }, description: 'The videos to edit' }, q: str('Or: every video whose title contains this'), format: { type: 'string', enum: ['all', 'long', 'shorts'] }, since: str('Published on or after (YYYY-MM-DD)'), until: str('Published on or before'), ops: { type: 'array', items: { type: 'object' }, description: 'The edits' } }, ['ops']),
-    async (a, ctx) => ctx.call('POST', '/api/bulk/preview', { channelId: await ownedChannel(ctx, a.channelId), videoIds: a.videoIds, q: a.q, format: a.format, since: a.since, until: a.until, ops: a.ops })),
+    async (a, ctx) => nextStep(await ctx.call('POST', '/api/bulk/preview', { channelId: await ownedChannel(ctx, a.channelId), videoIds: a.videoIds, q: a.q, format: a.format, since: a.since, until: a.until, ops: a.ops }))),
   write('apply_bulk_edit', 'Apply previewed edits to YouTube', 'Change the videos on YouTube as shown in a preview. Only call this after the user has seen the preview and said yes. The old values are kept so undo_bulk_edit can put them back.',
     obj({ batchId: int('The batch id from preview_bulk_edit') }, ['batchId']), async (a, ctx) => {
       const r = await ctx.call('POST', `/api/bulk/${enc(a.batchId)}/apply`, {});
@@ -205,13 +214,13 @@ export const HOSTED_TOOLS = [
       return { ...rest, undo: `undo_bulk_edit with batchId ${a.batchId} puts the old values back.` };
     }, { destructive: true }),
   write('undo_bulk_edit', 'Undo applied edits', 'Put back the titles, descriptions and tags that an applied batch replaced.',
-    obj({ batchId: int('The batch id') }, ['batchId']), async (a, ctx) => { const r = await ctx.call('POST', `/api/bulk/${enc(a.batchId)}/undo`, {}); if (!r.applied) throw new Error(r.summary || 'Nothing was put back.'); const { next: _n, ...rest } = r; return rest; }, { idempotent: true }),
+    obj({ batchId: int('The batch id') }, ['batchId']), async (a, ctx) => { const r = await ctx.call('POST', `/api/bulk/${enc(a.batchId)}/undo`, {}); if (!r.applied) throw new Error(r.summary || 'Nothing was put back.'); const { next: _n, undo: _u, ...rest } = r; return { ...rest, summary: `Put the earlier values back on ${rest.applied} video${rest.applied === 1 ? '' : 's'}.` }; }, { idempotent: true }),
   write('preview_translations', 'Preview a translated title and description', 'Prepare a translated title and description (a YouTube localization) for one or more of the user\'s videos and return a preview with a batch id. You write the translation; TubeDesk does not translate. Nothing changes on YouTube until apply_bulk_edit with that batch id, and undo_bulk_edit takes the translation off again. The same text goes on every video listed, so pass one video unless they share a title.',
     obj({ channelId: CHANNEL, videoId: str('The video to translate'), videoIds: { type: 'array', items: { type: 'string' }, description: 'Or several videos that get the same translated text' }, lang: str('Language code of the translation, for example es, pt-BR, hi'), title: str('The translated title (up to 100 characters)'), description: str('The translated description'), defaultLanguage: str('Only if the video has no language set: the language the video itself is in (default en)') }, ['lang', 'title']),
     async (a, ctx) => {
       const videoIds = [...new Set([a.videoId, ...(a.videoIds || [])].filter(Boolean).map(String))];
       if (!videoIds.length) throw new Error('preview_translations needs "videoId" or "videoIds".');
-      return ctx.call('POST', '/api/bulk/preview', { channelId: await ownedChannel(ctx, a.channelId), videoIds, ops: [{ field: 'localizations', action: 'set', lang: a.lang, title: a.title, description: a.description || '', defaultLanguage: a.defaultLanguage }] });
+      return nextStep(await ctx.call('POST', '/api/bulk/preview', { channelId: await ownedChannel(ctx, a.channelId), videoIds, ops: [{ field: 'localizations', action: 'set', lang: a.lang, title: a.title, description: a.description || '', defaultLanguage: a.defaultLanguage }] }));
     }),
   read('list_title_tests', 'A/B tests and their results', 'The title and thumbnail A/B tests on the user\'s channel: which variant is showing now, each variant\'s views per day, and the winner once there is one.',
     obj({ channelId: CHANNEL }), async (a, ctx) => ctx.call('GET', `/api/tests${q({ channelId: await ownedChannel(ctx, a.channelId) })}`)),
@@ -226,7 +235,7 @@ export const HOSTED_TOOLS = [
   write('track_keyword', 'Track a search ranking', 'Start tracking where the user\'s videos rank for a keyword. Changes nothing on YouTube.',
     obj({ keyword: str('The search phrase'), channelId: CHANNEL }, ['keyword']), async (a, ctx) => ctx.call('POST', '/api/ranks', { channelId: await ownedChannel(ctx, a.channelId), keyword: a.keyword })),
   write('untrack_keyword', 'Stop tracking a search ranking', 'Stop tracking a keyword and delete its ranking history.',
-    obj({ id: int('The tracked keyword id from list_tracked_keywords') }, ['id']), (a, ctx) => ctx.call('DELETE', `/api/ranks/${enc(a.id)}`), { destructive: true, idempotent: true }),
+    obj({ id: int('The tracked keyword id from list_tracked_keywords') }, ['id']), async (a, ctx) => removedOrSay(await ctx.call('DELETE', `/api/ranks/${enc(a.id)}`), `No tracked keyword has id ${a.id}. Call list_tracked_keywords for the ids.`), { destructive: true, idempotent: true }),
   write('update_settings', 'Change settings', 'Change TubeDesk settings for this account, for example the default country or how many ideas to prepare.',
     obj({ settings: { type: 'object', description: 'key: value pairs, from get_settings' } }, ['settings']),
     (a, ctx) => { if (!a.settings || typeof a.settings !== 'object' || Array.isArray(a.settings)) throw new Error('settings must be an object of key: value pairs'); return ctx.call('PUT', '/api/config', a.settings); }, { idempotent: true }),

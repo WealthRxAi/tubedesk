@@ -26,6 +26,7 @@ export function removeCompetitor(ownedId, competitorId) {
 
 function channelMetrics(id, days = 30) {
   const ch = db.prepare('SELECT * FROM channels WHERE id = ?').get(id);
+  if (!ch) throw Object.assign(new Error('not found'), { status: 404 }); // an unknown channel is a 404, not a crash
   const vids = db.prepare('SELECT * FROM videos WHERE channel_id = ? AND is_live = 0').all(id).map(hydrateVideo);
   const recent = vids.filter(v => daysSince(v.published_at) <= days);
   const long = vids.filter(v => !v.is_short), shorts = vids.filter(v => v.is_short);

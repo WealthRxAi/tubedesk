@@ -135,6 +135,7 @@ test('competitors: link, compare, feed, refresh → alerts, report card, remove'
   assert.equal((await ok(`/alerts/${OWNER}?unread=1`)).length, 0);
   const rc = await ok(`/channels/${COMP}/report-card`);
   assert.equal(rc.title, 'Caregiver Money');
+  assert.equal((await api('/channels/UCnotsynced0000000000099/report-card')).status, 404, 'an unknown channel is a 404, not a crash');
   await ok(`/competitors/${OWNER}/UCcomp000000000000000003`, { method: 'DELETE' });
   assert.equal((await ok(`/competitors/${OWNER}`)).length, 1);
   assert.equal((await api('/channels/UCcomp000000000000000003')).status, 404, 'unlinked competitor is cleaned up');
