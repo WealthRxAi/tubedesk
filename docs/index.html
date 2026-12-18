@@ -46,6 +46,12 @@
     <p class="ap-note">Sample channel.</p>
   </section>
 
+  <section class="ap-sec" id="demo">
+    <div class="ap-head"><h2>See it work in a minute.</h2></div>
+    <figure class="demo-v"><video src="media/tubedesk-demo.mp4" poster="media/tubedesk-demo.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-describedby="demo-say"></video></figure>
+    <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound.</p>
+  </section>
+
   <section class="ap-sec">
     <div class="ap-head"><h2>Get the highlights.</h2><div class="paddles"><button type="button" class="pd" data-dir="-1" aria-label="Previous">&#8249;</button><button type="button" class="pd" data-dir="1" aria-label="Next">&#8250;</button></div></div>
     <div class="hl-row" tabindex="0" aria-label="Highlights">
@@ -94,6 +100,7 @@
     <div class="ap-ctas"><a class="pill" href="https://app.gettubedesk.com">Start free with Google</a></div>
     <p class="ap-note">Free until January 12, then $9 a month.</p>
   </section>
+  <script>(function(){var v=document.querySelector('.demo-v video');if(!v||!('IntersectionObserver' in window))return;var m=matchMedia('(prefers-reduced-motion: reduce)');var done=false;new IntersectionObserver(function(es){es.forEach(function(e){if(m.matches)return;if(e.isIntersecting&&!done){done=true;v.play().catch(function(){});}else if(!e.isIntersecting&&!v.paused){v.pause();}});},{threshold:0.6}).observe(v);v.addEventListener('ended',function(){done=true;});})();</script>
   <script>(function(){var r=document.querySelector('.hl-row');if(!r)return;document.querySelectorAll('.pd').forEach(function(b){b.addEventListener('click',function(){var c=r.querySelector('.hl');r.scrollBy({left:(c?c.offsetWidth+20:400)*Number(b.dataset.dir),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});})();</script>
   </main>
   <footer class="site">

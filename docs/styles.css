@@ -264,6 +264,9 @@ header.site nav a.button { border-radius: 999px; padding: 9px 16px; font-size: 1
 .ap-phone img { height: 100%; object-fit: cover; object-position: top; }
 
 .ap-sec { padding: clamp(80px, 11vw, 140px) 0 0; }
+.demo-v { margin: 0 auto; max-width: 1120px; }
+.demo-v video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 16px; background: #16132b; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 40px 80px -30px rgba(22, 19, 43, 0.35); }
+#demo .ap-note.left { max-width: 1120px; margin-left: auto; margin-right: auto; }
 .ap-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 32px; }
 .ap-head h2, .ap-end h2 { font-family: var(--display); font-weight: 700; font-size: clamp(36px, 5.4vw, 64px); line-height: 1; letter-spacing: -0.04em; margin: 0; }
 .paddles { display: flex; gap: 12px; }
