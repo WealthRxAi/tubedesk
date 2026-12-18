@@ -102,13 +102,15 @@ export function readChannel({ overview = null, traffic = null, videos = null, he
   const sum = health?.summary || {}, issues = health?.issues || [];
   const viewsOf = p => issues.filter(i => (i.problems || []).includes(p)).reduce((a, i) => a + (i.view_count || 0), 0);
   let first = null;
+  // tags or descriptions: the one the Channel report lists first (most videos affected; ties keep the report's order)
+  const meta = Object.entries(sum).sort((x, y) => y[1] - x[1]).map(([k]) => k).find(k => (k === 'few tags' || k === 'thin description') && health.total && sum[k] / health.total >= 0.3);
   if (sum['file name as title']) {
     first = { title: `Give ${sum['file name as title']} ${sum['file name as title'] === 1 ? 'video a real title' : 'videos real titles'}`, why: `They still carry a working file name, and together they have ${n(viewsOf('file name as title'))} views. Nobody searches for a file name.`, label: 'Fix the titles', href: '#/growth' };
   } else if (gap !== null && gap >= 14) {
     first = { title: 'Publish your next video', why: hit ? `It has been ${gap} days. "${clip(hit.v.title, 48)}" is your proof of what viewers want.` : `It has been ${gap} days since your last upload.`, label: 'See what to make', href: '#/next' };
-  } else if (sum['few tags'] && health.total && sum['few tags'] / health.total >= 0.3) {
+  } else if (meta === 'few tags') {
     first = { title: `Add tags to ${sum['few tags']} videos`, why: all > 0 && types.some(x => x.insightTrafficSourceType === 'YT_SEARCH' && x.views / all >= 0.4) ? 'Most of your viewers arrive from search, and these videos give search almost nothing to match.' : 'These videos give YouTube search almost nothing to match.', label: 'Fix them', href: '#/growth' };
-  } else if (sum['thin description'] && health.total && sum['thin description'] / health.total >= 0.3) {
+  } else if (meta === 'thin description') {
     first = { title: `Write real descriptions for ${sum['thin description']} videos`, why: 'The first two lines of a description show in search results. These videos leave them almost empty.', label: 'Fix them', href: '#/growth' };
   } else if (hit) {
     first = { title: 'Make the follow-up to your best video', why: `"${clip(hit.v.title, 48)}" did ${hit.x >= 10 ? Math.round(hit.x) : hit.x.toFixed(1)} times your usual. Viewers have told you what they want.`, label: 'Plan it', href: '#/next' };

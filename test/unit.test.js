@@ -390,6 +390,18 @@ test('Competitor changes, Translate, Research and What to make next open with an
   assert.equal(a.answerResearch({ q: 'zzq', out: { on: true, ready: true, results: [] } }), 'No video about "zzq" stands out from its channel\'s usual views in the index yet. Try a broader word.');
 });
 
+test('the first step names the same metadata problem the Channel report lists first', async () => {
+  const { readChannel } = await import('../src/cloud/pages/brief.js');
+  const now = Date.parse('2026-12-14T00:00:00Z');
+  const videos = Array.from({ length: 4 }, (_, i) => ({ id: 'v' + i, title: 'Video ' + i, is_short: false, view_count: 50, published_at: new Date(now - (i + 2) * 86400000).toISOString() }));
+  // a tie: the report keeps the summary's order, so descriptions come first
+  const tie = readChannel({ now, videos, health: { total: 4, summary: { 'thin description': 4, 'few tags': 4 }, issues: [] } });
+  assert.match(tie.first.title, /^Write real descriptions for 4 videos$/);
+  // more videos lack tags: tags come first, as in the report
+  const tags = readChannel({ now, videos, health: { total: 4, summary: { 'thin description': 2, 'few tags': 4 }, issues: [] } });
+  assert.match(tags.first.title, /^Add tags to 4 videos$/);
+});
+
 test('the home read uses the server ranking of the best video when it is given one', async () => {
   const { readChannel } = await import('../src/cloud/pages/brief.js');
   const now = Date.parse('2026-12-14T00:00:00Z');
