@@ -13,7 +13,16 @@ export function h(tag, attrs, ...kids) {
 /** Replace an element's contents, skipping empty values (the DOM would print them as the word "null"). */
 export function fill(el, ...kids) { el.replaceChildren(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return el; }
 export const num = n => Number(n || 0).toLocaleString();
-export const when = iso => { try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return ''; } };
+/**
+ * A date, as the creator's own day. A calendar day ("2026-12-16") is shown as that day, never moved by the browser's
+ * zone; a moment in time is shown in the account's time zone (New York unless the account set another).
+ */
+export const when = iso => {
+  try {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(iso));
+    return new Date(day ? `${iso}T12:00:00Z` : iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: day ? 'UTC' : state.me?.timeZone || undefined });
+  } catch { return ''; }
+};
 
 export class ApiError extends Error { constructor(message, status, extra) { super(message); this.status = status; Object.assign(this, extra); } }
 export async function api(path, { method = 'GET', body } = {}) {

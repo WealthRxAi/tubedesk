@@ -479,7 +479,7 @@ async function showApps() {
 }
 
 // ---------- More: recent changes ----------
-const stamp = iso => { try { return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
+const stamp = iso => { try { return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: state.me?.timeZone || undefined }); } catch { return ''; } };
 function whoDid(actor) {
   const owner = state.me.role === 'owner';
   if (actor === 'you') return owner ? 'You' : 'The account owner';
