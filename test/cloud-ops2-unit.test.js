@@ -471,3 +471,12 @@ test('checkout gives a founding member the founding coupon on Creator only', asy
     assert.equal(foundingDiscount(a, 'creator'), '', 'no coupon configured: nothing applied');
   } finally { delete process.env.TUBEDESK_PAID_FROM; delete process.env.TUBEDESK_STRIPE_FOUNDING_COUPON; }
 });
+
+test('emails greet a person by first name and a Brand Account or channel name plainly', async () => {
+  process.env.TUBEDESK_RESEND_API_KEY = 're_test_key';
+  const greet = async extra => { mail.length = 0; const a = account(extra); if (extra.email?.endsWith('plusgoogle.com')) email.setContactEmail(a.id, 'owner@example.com'); await email.sendWelcome(a); return mail.at(-1).body.text.split('\n')[0]; };
+  assert.equal(await greet({ name: 'Maya Lopez' }), 'Hi Maya,');
+  assert.equal(await greet({ name: 'The Unseen Map' }), 'Hi there,');
+  assert.equal(await greet({ name: 'Unseen Map', email: 'unseen-map-1234@pages.plusgoogle.com' }), 'Hi there,');
+  assert.equal(await greet({ name: '' }), 'Hi there,');
+});
