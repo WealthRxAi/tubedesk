@@ -325,7 +325,7 @@ ${hero('TubeDesk, vidIQ and TubeBuddy.', 'Side by side. Prices checked on 22 Nov
       <thead><tr><th></th><th class="us">TubeDesk Creator</th><th>vidIQ Boost</th><th>vidIQ Max</th><th>TubeBuddy Legend</th></tr></thead>
       <tbody>
         <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>$19</td><td>$49</td><td>Not listed</td></tr>
-        <tr><th>Yearly</th><td class="us">$79<small>$52.67 for founding members</small></td><td>$199</td><td>$468</td><td>$408<small>on sale at $204</small></td></tr>
+        <tr><th>Yearly</th><td class="us">$79<small>$52.66 for founding members</small></td><td>$199</td><td>$468</td><td>$408<small>on sale at $204</small></td></tr>
         <tr><th>Channels</th><td class="us">5</td><td>1</td><td>1</td><td>Not listed</td></tr>
         <tr><th>AI credits a month</th><td class="us">None needed<small>Uses your ChatGPT or Claude</small></td><td>2,000</td><td>6,000</td><td>Not listed</td></tr>
         <tr><th>Applies fixes, with undo</th><td class="us">Yes</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td></tr>
@@ -369,7 +369,7 @@ ${hero('Looking for a vidIQ alternative?', 'TubeDesk reads your channel, tells y
       <thead><tr><th></th><th class="us">TubeDesk Creator</th><th>vidIQ Boost</th><th>vidIQ Max</th></tr></thead>
       <tbody>
         <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>$19</td><td>$49</td></tr>
-        <tr><th>Yearly</th><td class="us">$79<small>$52.67 for founding members</small></td><td>$199</td><td>$468</td></tr>
+        <tr><th>Yearly</th><td class="us">$79<small>$52.66 for founding members</small></td><td>$199</td><td>$468</td></tr>
         <tr><th>Channels</th><td class="us">5</td><td>1</td><td>1</td></tr>
         <tr><th>AI credits a month</th><td class="us">None needed<small>Uses your ChatGPT or Claude</small></td><td>2,000</td><td>6,000</td></tr>
         <tr><th>Applies fixes, with undo</th><td class="us">Yes</td><td>&mdash;</td><td>&mdash;</td></tr>
@@ -401,7 +401,7 @@ ${hero('Looking for a TubeBuddy alternative?', 'No extension to install. Sign in
       <thead><tr><th></th><th class="us">TubeDesk Creator</th><th>TubeBuddy Legend</th></tr></thead>
       <tbody>
         <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>Not listed</td></tr>
-        <tr><th>Yearly</th><td class="us">$79<small>$52.67 for founding members</small></td><td>$408<small>on sale at $204</small></td></tr>
+        <tr><th>Yearly</th><td class="us">$79<small>$52.66 for founding members</small></td><td>$408<small>on sale at $204</small></td></tr>
         <tr><th>Channels</th><td class="us">5</td><td>Not listed</td></tr>
         <tr><th>Run it on your own computer</th><td class="us">Yes, open source</td><td>No</td></tr>
       </tbody>

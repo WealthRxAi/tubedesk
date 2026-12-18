@@ -8,7 +8,7 @@ Every draft in `drafts/` needs Salman's approval of the exact text and the audie
 - Hosted app at app.gettubedesk.com, site at gettubedesk.com. Free for everyone until **12 January 2027**.
 - From 12 January: Free stays free (channel report, research, free channel check, open-source Mac version).
   Creator is **$9 a month or $79 a year**. Founding members (accounts made before 12 January) keep Creator at
-  **$6 a month or $52.67 a year** while they stay subscribed. Agency **$49 a month**. Managed **$199 a month per channel**.
+  **$6 a month or $52.66 a year** while they stay subscribed. Agency **$49 a month**. Managed **$199 a month per channel**.
 - PR #38 lets founding members **lock in now**: they add a card, nothing is charged until 12 January, and cancelling
   before then costs nothing. The first real revenue lands on **12 January 2027**, not earlier.
 
@@ -82,7 +82,7 @@ Milestones:
 
 | Day | Do | Who |
 |---|---|---|
-| 18 Dec | Review and merge PR #38 (lock-in) and the marketing PR. Check the Stripe coupon is **forever** and that 33.33% or 33.34% gives the $52.67 we print. Submit the sitemap in Search Console. | Salman |
+| 18 Dec | Review and merge PR #38 (lock-in) and the marketing PR. Check the Stripe coupon is **forever** and that 33.33% or 33.34% gives the $52.66 we print. Submit the sitemap in Search Console. | Salman |
 | 18 to 19 Dec | Submit Google OAuth verification and the YouTube quota extension (`ops/google-verification.md`). | Salman |
 | 19 Dec | Send the founding-price email to existing users who opted in to product email (`drafts/email-founding.md`). | Salman approves; app sends |
 | 19 to 20 Dec | List on the Claude Connectors Directory, the official MCP Registry, Smithery, Glama, PulseMCP and mcp.so. | Salman (accounts) |

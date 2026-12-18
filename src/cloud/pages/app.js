@@ -1,6 +1,7 @@
 // The TubeDesk web app. No framework and no build step: one module that draws each screen from the hosted API.
 // Everything shown comes from the signed-in account; every piece of text is set as text, never as HTML.
 import { $, h, fill, num, when, ApiError, api, store, state, view, enc, notice, problem, busy, loading, setTitle, loadMe, loadHome } from './ui.js';
+import { foundingHomeCard, lockInCard, startsNotice } from './founding.js';
 
 // ---------- where account emails go ----------
 /** A one-line form for the inbox account emails go to. done() runs after a save. */
@@ -72,7 +73,7 @@ async function showHome() {
   const dated = home.stale ? notice(`${home.reason === 'allowance' ? 'Today\'s YouTube data allowance is used up' : 'YouTube could not be reached'}, so these numbers are from ${home.asOf ? when(home.asOf) : 'the last update'}. TubeDesk will try again by itself.`, 'warn') : null;
   const board = h('div', { class: 'dash' });
   const slot = todayCards(home).find(c => /publish/i.test(c.querySelector('.kind')?.textContent || ''));
-  fill(view, h('section', { class: 'view' }, addressAsk(), dated, board, slot ? h('div', { class: 'today' }, slot) : null));
+  fill(view, h('section', { class: 'view' }, addressAsk(), foundingHomeCard(), dated, board, slot ? h('div', { class: 'today' }, slot) : null));
   const { drawDashboard } = await import('./dash.js');
   drawDashboard(home, board);
 }
@@ -320,7 +321,7 @@ function sendFile(url, file, onProgress) {
     const x = new XMLHttpRequest();
     x.open('PUT', url); x.setRequestHeader('x-requested-with', 'tubedesk'); x.setRequestHeader('content-type', 'application/octet-stream');
     x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-    x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch { /* */ } x.status >= 200 && x.status < 300 ? resolve(d) : reject(new ApiError(d?.error || 'The upload did not finish. Try again.', x.status, { upgrade: d?.upgrade })); };
+    x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch { /* */ } x.status >= 200 && x.status < 300 ? resolve(d) : reject(new ApiError(d?.error || 'The upload did not finish. Try again.', x.status, { upgrade: d?.upgrade, adds: d?.adds })); };
     x.onerror = () => reject(new ApiError('The upload was interrupted. Check your connection and try again.', 0));
     x.send(file);
   });
@@ -564,6 +565,7 @@ async function showPlan() {
         [`Up to ${b.limits.channels} channels`, `Track up to ${b.limits.competitors} competitors`, 'Apply fixes to your videos on YouTube, with undo', 'Reply to comments', 'Track search rankings',
           inc.shortsPerMonth ? `Cut Shorts from ${inc.shortsPerMonth} videos a month${inc.uploadGb ? `, from files up to ${inc.uploadGb} GB` : ''}` : null, 'Make thumbnails from your own video', 'Use TubeDesk inside ChatGPT or Claude'].filter(Boolean).map(x => h('li', {}, x)))),
       notice(b.launchNote || 'When paid plans open, everyone who joined free gets 30 days\' notice and a founding-member discount.'),
+      lockInCard(b),
       b.paidFrom ? h('div', { class: 'plans' }, ['creator', 'agency', 'managed'].map(p => {
         const c = PLAN_COPY[p], f = p === 'creator' && b.founding;
         return h('div', { class: 'card' }, h('h3', {}, p[0].toUpperCase() + p.slice(1)),
@@ -580,10 +582,11 @@ async function showPlan() {
     b.status === 'past_due' && b.plan !== 'free' ? notice(`Your last payment did not go through. Your plan keeps working until ${when(b.graceUntil)}. Update your card to keep it.`, 'warn') : null,
     b.paidPlan !== 'free' && b.plan === 'free' ? notice('Your paid plan is paused because the payment did not go through. Nothing was deleted. Update your card to bring it back.', 'bad') : null,
     b.endsAtPeriodEnd ? notice(`Your plan ends on ${when(b.renewsAt)} and then returns to Free. Nothing will be deleted.`) : null,
+    b.endsAtPeriodEnd ? null : startsNotice(b, showPlan),
     usage,
-    b.renewsAt && !b.endsAtPeriodEnd && b.plan !== 'free' ? h('dl', { class: 'kv' }, h('dt', {}, 'Renews'), h('dd', {}, when(b.renewsAt))) : null,
+    b.renewsAt && !b.endsAtPeriodEnd && !b.starts && b.plan !== 'free' ? h('dl', { class: 'kv' }, h('dt', {}, 'Renews'), h('dd', {}, when(b.renewsAt))) : null,
     quotaNote,
-    b.launchFree ? notice('New paid plans are not on sale while TubeDesk launches. Your plan stays as it is.') : null,
+    b.launchFree && !b.starts ? notice('New paid plans are not on sale while TubeDesk launches. Your plan stays as it is.') : null,
     msg,
     b.canManage && owner ? h('div', { style: 'margin-top:8px' }, manage) : null,
     !b.launchFree && (b.plan === 'free' || !b.canManage) ? h('div', {}, h('h2', {}, 'Paid plans'), cards.length ? h('div', { class: 'plans' }, cards) : notice('Paid plans are not open yet. Everything on the Free plan stays free.'), !owner && cards.length ? h('p', { class: 'sub' }, 'Only the account owner can change the plan.') : null) : null,

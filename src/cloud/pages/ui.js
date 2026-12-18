@@ -25,7 +25,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const text = await res.text(); let data; try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) {
     const msg = res.status === 429 && !data?.error ? 'Too many requests at once. Wait a minute and try again.' : data?.error || 'Something went wrong on our side. Try again in a moment.';
-    throw new ApiError(msg, res.status, { upgrade: data?.upgrade, needs: data?.needs });
+    throw new ApiError(msg, res.status, { upgrade: data?.upgrade, needs: data?.needs, adds: data?.adds });
   }
   return data;
 }
@@ -42,7 +42,8 @@ export function notice(text, kind = '', ...acts) {
 }
 /** Show an error where the person is looking. A plan limit becomes an invitation, not a dead end. */
 export function problem(e) {
-  if (e.status === 402) return notice(e.message.replace(/\s*Upgrade at https?:\S+/, '').replace(/:\s*https?:\S+$/, '.'), 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans'));
+  // one plain sentence on what the plan adds, then one button: no countdowns, no repeated prompts
+  if (e.status === 402) return notice([e.message.replace(/\s*Upgrade at https?:\S+/, '').replace(/:\s*https?:\S+$/, '.'), e.adds].filter(Boolean).join(' '), 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans'));
   const again = h('button', { class: 'button small quiet', type: 'button' }, 'Try again');
   again.addEventListener('click', () => window.dispatchEvent(new HashChangeEvent('hashchange')));
   const report = h('a', { class: 'link', href: `mailto:support@gettubedesk.com?subject=${encodeURIComponent('Problem in TubeDesk')}&body=${encodeURIComponent(`What happened: ${e.message}\nScreen: ${location.hash || '#/'}\nTime: ${new Date().toISOString()}\n\nWhat I was doing:\n`)}` }, 'Report this problem');

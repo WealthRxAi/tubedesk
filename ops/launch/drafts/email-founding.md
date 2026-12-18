@@ -1,7 +1,7 @@
 # Email to existing TubeDesk users: the founding price (draft for Salman's approval)
 
-**When to send:** only after PR #38 is deployed, the founding coupon is checked in Stripe (duration "forever", and the
-yearly price comes to $52.67), and the lock-in card shows on Plan and billing.
+**When to send:** only after PR #38 is deployed, the founding coupon is checked in Stripe (checked 18 Dec: duration "forever", 33.34% off, so the
+yearly price is $52.66), and the lock-in card shows on Plan and billing.
 
 **Who it goes to:** owners of accounts made before January 12 who have **not** opted out of product email and have
 **not** subscribed. This is a marketing email, so it must carry the unsubscribe link and the postal address, the same
@@ -21,7 +21,7 @@ Hi {first name},
 
 Thank you for trying TubeDesk while it's free.
 
-On January 12, paid plans open. Because you joined during the launch, you keep the Creator plan at $6 a month (or $52.67 a year) instead of $9, for as long as you stay subscribed.
+On January 12, paid plans open. Because you joined during the launch, you keep the Creator plan at $6 a month (or $52.66 a year) instead of $9, for as long as you stay subscribed.
 
 You can lock it in now from Plan and billing: add a card, and nothing is charged until January 12. Cancel any time before then and you pay nothing.
 
