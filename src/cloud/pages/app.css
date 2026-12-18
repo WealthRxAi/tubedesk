@@ -32,6 +32,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .menu .sheet { position: absolute; right: 0; top: calc(100% + 8px); background: #fff; border: 1.5px solid var(--ink); border-radius: 14px; min-width: 230px; padding: 6px; z-index: 20; box-shadow: 0 18px 40px -18px rgba(22, 19, 43, .5); }
 .menu .sheet a, .menu .sheet button { display: block; width: 100%; text-align: left; padding: 11px 12px; border: 0; background: none; border-radius: 9px; text-decoration: none; color: var(--ink); cursor: pointer; font-weight: 500; }
 .menu .sheet a:hover, .menu .sheet button:hover { background: var(--mist); }
+/* phones: the brand, the plan and More stay on one line */
+@media (max-width: 440px) { .top { gap: 6px; } .top .spacer { display: none; } .top .plan { margin-left: auto; font-size: 12.5px; padding: 4px 9px; white-space: nowrap; } .menu > button { padding: 7px 10px; } }
+@media (max-width: 380px) { header.top .plan { display: none; } .top .menu { margin-left: auto; } }
 
 /* buttons */
 .button { display: inline-block; font: 600 16px/1 var(--body); padding: 13px 18px; border-radius: 11px; background: var(--cobalt); color: #fff; text-decoration: none; border: 0; cursor: pointer; }
@@ -261,7 +264,7 @@ section.view > h2, section.view > .sub, section.view > .rows, section.view > .no
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 12px; }
 .kpis > .loading { grid-column: 1 / -1; }
-.kpi { border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px 13px; display: grid; align-content: start; gap: 4px; grid-template-columns: minmax(0, 1fr) auto; align-items: end; color: var(--ink); text-decoration: none; min-width: 0; background: #fff; overflow: hidden; }
+.kpi { border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px 13px; display: grid; align-content: start; gap: 4px; grid-template-columns: max-content minmax(0, 1fr); align-items: end; color: var(--ink); text-decoration: none; min-width: 0; background: #fff; overflow: hidden; }
 a.kpi:hover { border-color: var(--cobalt); }
 .kpi .label { grid-column: 1 / -1; font-size: 14px; font-weight: 600; color: var(--muted); }
 .kpi .value { font: 800 34px/1.05 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }

@@ -135,7 +135,7 @@ export function readTrend(daily = []) {
   if (b > 0) { const ch = (a - b) / b; out.push(Math.abs(ch) < 0.05 ? `The last ${label} averaged ${n(a)} views a day, level with the ${label} before.` : `The last ${label} averaged ${n(a)} views a day, ${ch > 0 ? 'up' : 'down'} ${pct(Math.abs(ch))} on the ${label} before.`); }
   else out.push(`The last ${label} averaged ${n(a)} views a day, from none in the ${label} before.`);
   const best = d.reduce((m, x) => (x.v > m.v ? x : m), d[0]);
-  if (best.v > 0) out.push(`Your best day was ${new Date(best.day + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}, with ${n(best.v)}.`);
+  if (best.v > 0) out.push(`Your best day was ${new Date(best.day + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}, with ${n(best.v)} ${best.v === 1 ? 'view' : 'views'}.`);
   if (d.length >= 28) {
     const by = Array.from({ length: 7 }, () => []);
     for (const x of d) by[new Date(x.day + 'T00:00:00Z').getUTCDay()].push(x);
