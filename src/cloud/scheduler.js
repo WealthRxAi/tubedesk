@@ -112,13 +112,21 @@ export const JOBS = {
     finish({ accounts: out.accounts, failed: out.failed, note: `${out.sent} sent` });
     return out;
   },
+  // Notifications to the iPhone app: "your week is ready" and "your fix worked" (push.js). Off until the APNs key is set.
+  pushes: async () => {
+    const { runPushNotices } = await import('./push.js');
+    const finish = control.recordRun('pushes');
+    const r = await runPushNotices();
+    finish({ accounts: r.accounts, failed: r.failed, note: r.skipped || `${r.sent} sent` });
+    return r;
+  },
 };
 
 const tasks = [];
 export function startCloudScheduler() {
   const plan = [['snapshot', process.env.TUBEDESK_SNAPSHOT_CRON || '15 9 * * *'], ['retention', process.env.TUBEDESK_RETENTION_CRON || '45 8 * * *'],
     ['backup', process.env.TUBEDESK_BACKUP_CRON || '20 7 * * *'],
-    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['research', process.env.TUBEDESK_RESEARCH_CRON || '20 11 * * *'], ['emails', process.env.TUBEDESK_EMAILS_CRON || '5 15 * * *'], ['abtests', process.env.TUBEDESK_ABTESTS_CRON || '7 * * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
+    ['ideas', process.env.TUBEDESK_IDEAS_CRON || '30 10 * * *'], ['research', process.env.TUBEDESK_RESEARCH_CRON || '20 11 * * *'], ['emails', process.env.TUBEDESK_EMAILS_CRON || '5 15 * * *'], ['pushes', process.env.TUBEDESK_PUSH_CRON || '35 15 * * *'], ['abtests', process.env.TUBEDESK_ABTESTS_CRON || '7 * * * *'], ['watch', process.env.TUBEDESK_WATCH_CRON || '*/30 * * * *'],
     ...(hostedPublishOn() ? [['publish', '*/5 * * * *']] : [])];
   for (const [name, expr] of plan) {
     let running = false;

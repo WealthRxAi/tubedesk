@@ -31,6 +31,8 @@ import { sendWelcome, sendTeamInvite, readUnsubscribeToken, setOptOut, optedOut,
 import { buildExport } from './export.js';
 import { withActor, changeHooks } from '../services/changelog.js';
 import * as ops from './ops.js';
+import * as native from './native.js';
+import { notifyAccount, apnsReady } from './push.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
@@ -171,6 +173,17 @@ export function createCloudApp() {
   app.get('/email/unsubscribe', unsubLimit, unsubscribe);
   app.post('/email/unsubscribe', unsubLimit, unsubscribe);
 
+  // The iPhone app trades its one-time sign-in code for a session of its own (native.js). It reads no cookie, so the
+  // same-origin rule below has nothing to protect here: the PKCE verifier is what proves the caller is the app.
+  app.post('/auth/app/exchange', limiter({ windowMs: 60_000, max: 30, keyOf: req => req.ip }), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const accountId = native.redeemCode(req.body?.code, req.body?.verifier);
+    const account = accountId && control.getAccount(accountId);
+    if (!account) return res.status(400).json({ error: 'That sign-in did not work. Start again from the app.' });
+    const session = control.createSession(account.id, req.headers['user-agent']);
+    res.json({ session: session.token, maxAge: control.SESSION_DAYS * 86400 });
+  });
+
   // Requests that change something must come from TubeDesk's own pages. Browsers attach Origin to every such request;
   // callers without one (scripts) must send a header that a cross-site page cannot add without permission.
   app.use((req, res, next) => {
@@ -198,6 +211,8 @@ export function createCloudApp() {
     // "Add another channel": the channel(s) of the Google sign-in that follows join the account this person is working in
     if (req.query.add === '1' && req.account) setCookie(res, ADD_COOKIE, `${req.account.id}.${sign(`add:${req.account.id}:${state}`)}`, { maxAge: 600 });
     else clearCookie(res, ADD_COOKIE);
+    // a sign-in the iPhone app did not start (an older one left unfinished in Safari) must not end in the app
+    if (req.query.app !== '1' && cookies(req)[native.APP_COOKIE] !== undefined) clearCookie(res, native.APP_COOKIE);
     const u = new URL(process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth');
     u.searchParams.set('client_id', getSetting('google_client_id'));
     u.searchParams.set('redirect_uri', redirectUri());
@@ -210,20 +225,36 @@ export function createCloudApp() {
     res.redirect(u.toString());
   });
 
+  // The iPhone app's sign-in sheet starts here (native.js): remember that this sign-in is for the app, then go on to
+  // Google as usual. With add=<ticket>, the Google account's channels join the account that asked for the ticket.
+  app.get('/auth/app/start', authLimit, (req, res) => {
+    const challenge = String(req.query.challenge || '');
+    const add = req.query.add ? native.readAddTicket(String(req.query.add)) : null;
+    if (!/^[A-Za-z0-9_-]{43}$/.test(challenge) || (req.query.add && !add)) {
+      return res.status(400).send(page('This sign-in link did not work', 'Close this window and start again from the TubeDesk app.'));
+    }
+    setCookie(res, native.APP_COOKIE, native.appCookieValue({ challenge, add: add?.account.id || null, user: add?.userId || null }), { maxAge: 600 });
+    res.redirect('/auth/google?app=1');
+  });
+
   app.get('/oauth/callback', authLimit, w(async (req, res) => {
     const { code, state, error } = req.query;
     const [cookieState, mac] = String(cookies(req)[STATE_COOKIE] || '').split('.');
     clearCookie(res, STATE_COOKIE);
-    if (error) return res.redirect('/?signin=cancelled');
+    // a sign-in started in the iPhone app ends in the app (tubedesk://signin?…), never with a cookie in the sign-in sheet
+    const forApp = native.readAppCookie(cookies(req)[native.APP_COOKIE]);
+    if (cookies(req)[native.APP_COOKIE] !== undefined) clearCookie(res, native.APP_COOKIE);
+    const stop = why => res.redirect(forApp ? native.appReturn({ signin: why }) : `/?signin=${why}`);
+    if (error) return stop('cancelled');
     // the state must be the one this browser was given: a link from somewhere else cannot sign anyone in
-    if (!code || !state || state !== cookieState || !verify(cookieState, mac)) return res.redirect('/?signin=expired');
+    if (!code || !state || state !== cookieState || !verify(cookieState, mac)) return stop('expired');
     let tokens;
-    try { tokens = await exchangeCode(String(code)); } catch (e) { console.error('[signin] code exchange failed:', e.message); return res.redirect('/?signin=failed'); }
+    try { tokens = await exchangeCode(String(code)); } catch (e) { console.error('[signin] code exchange failed:', e.message); return stop('failed'); }
     const granted = String(tokens.scope || '').split(/\s+/);
-    if (!REQUIRED_SCOPES.every(s => granted.includes(s))) { await revoke(tokens.access_token); return res.redirect('/?signin=needs_youtube'); }
+    if (!REQUIRED_SCOPES.every(s => granted.includes(s))) { await revoke(tokens.access_token); return stop('needs_youtube'); }
     const r = await fetch(process.env.GOOGLE_USERINFO_URL || 'https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tokens.access_token}` }, signal: AbortSignal.timeout(15_000) });
     const who = await r.json().catch(() => ({}));
-    if (!r.ok || !who.sub) return res.redirect('/?signin=failed');
+    if (!r.ok || !who.sub) return stop('failed');
     // Connect channels up to the plan's limit; channels beyond it are left unconnected, never half-connected.
     // A YouTube channel belongs to ONE TubeDesk account at a time: a channel another account has connected is left
     // alone (ids.taken) until it is disconnected there. A teammate of that account is simply not given a second copy.
@@ -256,6 +287,14 @@ export function createCloudApp() {
     };
     // what to tell the person afterwards; a teammate whose channel lives in the team's account is told nothing
     const outcome = ids => (ids.taken.length ? 'taken' : ids.skipped.length ? 'limit' : ids.length || ids.viaTeam ? '' : 'none');
+    // "Add another channel" from the iPhone app: the ticket inside the app cookie names the account and the person
+    if (forApp?.add) {
+      const acct = control.getAccount(forApp.add);
+      if (!acct || !(forApp.user === acct.id || control.isMember(acct.id, forApp.user))) { await revoke(tokens.refresh_token || tokens.access_token); return stop('expired'); }
+      const ids = await connectInto(acct, forApp.user);
+      if (!ids.length) await revoke(tokens.refresh_token || tokens.access_token);
+      return res.redirect(native.appReturn({ channels: ids.failed ? 'failed' : outcome(ids) || 'added' }));
+    }
     const [addAccount, addMac] = String(cookies(req)[ADD_COOKIE] || '').split('.');
     clearCookie(res, ADD_COOKIE);
     if (addAccount && req.account?.id === addAccount && verify(`add:${addAccount}:${cookieState}`, addMac)) {
@@ -265,11 +304,17 @@ export function createCloudApp() {
       return res.redirect(`/?channels=${ids.failed ? 'failed' : outcome(ids) || 'added'}`);
     }
     // the kill switch for new sign-ups: people who already have an account still get in
-    if (isOff('signup') && !control.accountBySub(who.sub)) { await revoke(tokens.refresh_token || tokens.access_token); return res.redirect('/?signin=closed'); }
+    if (isOff('signup') && !control.accountBySub(who.sub)) { await revoke(tokens.refresh_token || tokens.access_token); return stop('closed'); }
     const { account, created } = control.findOrCreateAccount(who);
     if (created) { trackOnce(account.id, 'signed_up'); sendWelcome(account).catch(() => {}); }
     if (who.email && who.email_verified === true) control.acceptInvites(account.id, who.email);
     const ids = await connectInto(account, account.id);
+    if (forApp) {
+      // the app trades this code, with its PKCE verifier, for its own session (POST /auth/app/exchange)
+      const back = { code: native.issueCode(account.id, forApp.challenge), welcome: created && !ids.failed ? 'new' : 'back' };
+      const ch = ids.failed ? 'failed' : outcome(ids);
+      return res.redirect(native.appReturn(ch ? { ...back, channels: ch } : back));
+    }
     const session = control.createSession(account.id, req.headers['user-agent']);
     setCookie(res, SESSION_COOKIE, session.token, { maxAge: control.SESSION_DAYS * 86400 });
     const [nextB64, nextMac] = String(cookies(req)[NEXT_COOKIE] || '').split('.');
@@ -282,6 +327,7 @@ export function createCloudApp() {
   }));
 
   app.post('/auth/signout', (req, res) => {
+    native.forgetSessionDevices(req.sessionToken); // a phone signed out here gets no more notices
     control.destroySession(req.sessionToken);
     clearCookie(res, SESSION_COOKIE);
     res.json({ signedOut: true });
@@ -291,6 +337,20 @@ export function createCloudApp() {
   const requireAccount = (req, res, next) => (req.account ? next() : res.status(401).json({ error: 'Sign in to continue.', signIn: '/auth/google' }));
   const requireOwner = (req, res, next) => (req.role === 'owner' ? next() : res.status(403).json({ error: 'Only the account owner can do this.' }));
   const apiLimit = limiter({ windowMs: 60_000, max: Number(process.env.TUBEDESK_API_PER_MINUTE || 300), keyOf: req => req.account?.id || req.ip });
+
+  // ---------- the iPhone app (native.js) ----------
+  // "Add another channel" inside the app: a ten-minute ticket its sign-in sheet carries through Google.
+  app.post('/auth/app/add-ticket', requireAccount, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ start: `/auth/app/start?add=${encodeURIComponent(native.addTicket(req.account.id, req.user.id))}` });
+  });
+  // The phone's Apple push token, for "weekly summary ready" and "your fix worked". Tied to this session.
+  app.post('/api/app/push/devices', requireAccount, apiLimit, (req, res) => {
+    const ok = native.registerDevice({ token: req.body?.token, accountId: req.account.id, userId: req.user.id, sessionToken: req.sessionToken, environment: req.body?.environment });
+    if (!ok) return res.status(400).json({ error: 'That is not a push token from the TubeDesk app.' });
+    res.json({ registered: true, sending: apnsReady() });
+  });
+  app.delete('/api/app/push/devices', requireAccount, apiLimit, (req, res) => res.json({ removed: native.removeDevice(req.body?.token, req.user.id) }));
 
   app.use(connectorAccountRoutes({ requireAccount, listOwned: id => runAs(id, () => listChannels('owned')) }));
 
@@ -350,6 +410,16 @@ export function createCloudApp() {
     const r = await sendTestEmail(to, { name: req.user.name });
     if (r.sent) return res.json({ sent: true, id: r.id, to });
     res.status(502).json({ error: r.skipped ? `Not sent: ${r.skipped}.` : `Resend did not accept it (${r.failed}). The server log has the details.`, to });
+  }));
+  // "Send a test notification to my phone": proves Apple push works end to end once the APNs key is set. Only to the
+  // owner's own signed-in iPhones.
+  app.post('/api/admin/push-test', apiLimit, w(async (req, res, next) => {
+    if (!req.user || !ops.isAdmin(req.user)) return next('route');
+    res.setHeader('Cache-Control', 'no-store');
+    if (!apnsReady()) return res.status(409).json({ error: 'Notifications are not set up on this server: TUBEDESK_APNS_KEY, TUBEDESK_APNS_KEY_ID and TUBEDESK_APNS_TEAM_ID are missing.' });
+    const r = await notifyAccount(req.account.id, { title: 'TubeDesk notifications work', body: 'This is the test notification you asked for.', url: '/' });
+    if (!r.sent && !r.failed) return res.status(404).json({ error: 'No signed-in iPhone has turned on TubeDesk notifications for this account yet.' });
+    res.json(r);
   }));
   // "Back up now": the same job that runs every night.
   app.post('/api/admin/backup', apiLimit, w(async (req, res, next) => {

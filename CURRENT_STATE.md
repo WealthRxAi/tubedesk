@@ -3,6 +3,7 @@
 ## Recent changes
 
 - 2026-12-18 · main session · Removed a node_modules symlink committed by accident in the #42 merge; .gitignore now also ignores a node_modules link.
+- 2026-12-18 · mobile-iphone-app · TubeDesk for iPhone: Xcode project in mobile/ios (SwiftUI + web view, Google sign-in through Apple's sign-in sheet with a one-time PKCE code, push notifications, share-sheet PDFs, Face ID lock, offline screen) and its server side (`/auth/app/*`, `/api/app/push/devices`, daily `pushes` job, sends once TUBEDESK_APNS_* is set); App Store listing, privacy and review answers and screenshots in mobile/store.
 - 2026-12-18 · revenue/marketing-pages · Site: 5 search pages (vidIQ/TubeBuddy alternative, channel audit, title checker, analytics in ChatGPT/Claude), sitemap.xml, robots.txt, og:url/twitter tags; generator now owns the #google-data home section. ops/launch/: launch plan, drafts, directories, video scripts, outreach.
 - 2026-12-18 · main session · Founding yearly price shown as $52.66 everywhere, matching what Stripe charges with the 33.34% coupon (was $52.67).
 - 2026-12-18 · revenue/founding-lock-in · Founding members can lock in Creator ($6/mo or $52.66/yr) during launch: card now, Stripe trial to Jan 12, no charge before, cancel-before-start; plan screen + dismissible Home card; upgrade notices now say what the plan adds.
