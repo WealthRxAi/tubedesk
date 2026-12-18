@@ -19,7 +19,7 @@ screen; if a screen shows the sample channel, label it "Sample data".
 [0:05, screen: TubeDesk preview, before and after] So in mine, you see every change first.
 [0:10, screen: "Change it on YouTube"] It goes to YouTube only when you say yes.
 [0:15, screen: Recent changes → Undo] And this button puts it back exactly as it was.
-[0:20, on camera] A week later, it tells you whether the fix worked: the changed videos against the rest of your channel.
+[0:20, on camera] Once YouTube has a full week of numbers, it tells you whether the fix worked: the changed videos against the rest of your channel.
 [0:30, on camera] It's called TubeDesk. Free until January 12.
 
 ## Short 3: "I asked Claude why my channel isn't growing"
@@ -28,4 +28,4 @@ screen; if a screen shows the sample channel, label it "Sample data".
 [0:05, screen: the real answer, highlight one line] It answered from my real YouTube numbers. [read one real line]
 [0:15, on camera] That's because I connected my channel with TubeDesk. One connector, no API keys, no AI credits.
 [0:22, screen: "Fix my last ten descriptions. Show me first." → preview] And when I ask it to fix something, it shows me first.
-[0:30, on camera] It can't touch your channel without your yes. Link in my pinned comment.
+[0:30, on camera] Every change is shown to me first, and I can undo it. Link in my pinned comment.

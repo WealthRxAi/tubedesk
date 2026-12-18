@@ -1,5 +1,7 @@
 # Email to existing TubeDesk users: the founding price (draft for Salman's approval)
 
+> **Final text is in [`../APPROVAL_PACK.md`](../APPROVAL_PACK.md).** This draft has been brought in line with it; if the two ever differ, the pack wins.
+
 **When to send:** only after PR #38 is deployed, the founding coupon is checked in Stripe (checked 18 Dec: duration "forever", 33.34% off, so the
 yearly price is $52.66), and the lock-in card shows on Plan and billing.
 
@@ -25,7 +27,7 @@ On January 12, paid plans open. Because you joined during the launch, you keep t
 
 You can lock it in now from Plan and billing: add a card, and nothing is charged until January 12. Cancel any time before then and you pay nothing.
 
-You don't have to do it now. The founding price is yours either way, as long as your account was made before January 12. If you do nothing, your account moves to the Free plan on January 12. Your channel report and research stay free, and nothing is deleted.
+You don't have to do it now. The founding price is yours either way, as long as your account was made before January 12. If you do nothing, your account moves to the Free plan on January 12, and your channel report and research stay free.
 
 [See my plan](https://app.gettubedesk.com/#/plan)
 

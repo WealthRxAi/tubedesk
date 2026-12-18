@@ -1,5 +1,7 @@
 # Product Hunt listing (draft for Salman's approval)
 
+> **Final text is in [`../APPROVAL_PACK.md`](../APPROVAL_PACK.md).** This draft has been brought in line with it; if the two ever differ, the pack wins.
+
 **Post only after Google verifies the OAuth app.** Before that, sign-in is capped at 100 users and a Product Hunt day
 would leave most visitors at a locked door. Launch Tuesday to Thursday at 12:01 AM Pacific. Product Hunt does not allow
 asking for upvotes: share the link and ask for feedback instead. Salman posts as the maker from his own account.
@@ -36,10 +38,10 @@ What it does:
 - Reads your channel in plain sentences: where viewers find you, whether they stay, and what worked.
 - Picks the one thing to fix first, such as "24 videos have fewer than five tags".
 - Shows each fix before and after, applies it on YouTube when you say yes, and undoes it in one click.
-- A week later, compares the changed videos with the rest of your channel, so you can see whether it worked.
+- Once YouTube has a full week of numbers, compares the changed videos with the rest of your channel, so you can see whether it worked.
 - Works inside ChatGPT and Claude: add one connector and ask "why isn't my channel growing?" You use the AI plan you already have, so there are no credits to buy.
 
-What it doesn't do yet: no mobile app, no browser extension for the hosted app, and no monthly search volumes (YouTube doesn't publish them).
+What it doesn't do yet: no App Store app, no browser extension for the hosted app, and no monthly search volumes (YouTube doesn't publish them).
 
 Pricing: free for everyone until January 12. After that the Free plan keeps your channel report and research, and Creator is $9 a month. Anyone who signs up before January 12 keeps Creator at $6 a month for as long as they stay subscribed.
 

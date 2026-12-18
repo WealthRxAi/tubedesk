@@ -32,7 +32,7 @@ Volume: 10 hand-written emails a day at most. Personalising each one matters mor
 **Subject:** {channel name}'s descriptions
 
 Hi {first name}, I noticed most of your recent uploads have one-line descriptions, which gives YouTube little to go on [Salman: say what you actually saw on their channel, checked by hand].
-I built TubeDesk, which drafts the fixes, shows each one before it goes live, and undoes any change in one click. Free until Jan 12, then $6/month for anyone who joins before then.
+I built TubeDesk, which drafts the fixes, shows each one before it goes live, and undoes any change in one click. Free until Jan 12, then $6 a month for anyone who joins before then.
 Worth a 2-minute look? Free check, no sign-up: app.gettubedesk.com/check?ref=email
 
 Salman Lakhani · TubeDesk · {postal address} · Reply "no thanks" and I won't write again.
@@ -42,7 +42,7 @@ Salman Lakhani · TubeDesk · {postal address} · Reply "no thanks" and I won't 
 **Subject:** Proving title changes worked for clients
 
 Hi {first name}, I saw {agency} manages YouTube for {type of client} [Salman: from their website].
-TubeDesk logs every change made on a client's channel and, a week later, says in one sentence whether the changed videos beat the rest of the channel: 25 channels and 10 seats for $49/month.
+TubeDesk logs every change made on a client's channel and, once YouTube has a full week of numbers, says in one sentence whether the changed videos beat the rest of the channel: 25 channels and 10 seats for $49 a month.
 Open to a 15-minute walkthrough this week?
 
 Salman Lakhani · TubeDesk · {postal address} · Reply "no thanks" and I won't write again.
