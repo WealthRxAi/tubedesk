@@ -1,5 +1,6 @@
 // The TubeDesk web app. No framework and no build step: one module that draws each screen from the hosted API.
 // Everything shown comes from the signed-in account; every piece of text is set as text, never as HTML.
+import { answerReport, answerShorts } from './answers.js';
 import { $, h, fill, num, when, ApiError, api, store, state, view, enc, notice, problem, busy, loading, setTitle, loadMe, loadHome } from './ui.js';
 import { foundingHomeCard, lockInCard, startsNotice } from './founding.js';
 
@@ -241,7 +242,7 @@ async function showGrowth() {
   }
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Your channel report'),
-    h('p', { class: 'sub' }, standing(home)),
+    h('p', { class: 'headline answer' }, answerReport(home)),
     grades.length ? h('ul', { class: 'rows' }, grades.map(g => h('li', {}, h('div', { class: 'head' }, h('div', {}, String(g.name).replace(/\s*\(.*\)$/, ''), h('div', { class: 'meta' }, plainGrade(g))), h('span', { class: `pill ${gradeClass(String(g.grade))}` }, `Grade ${g.grade}`))))) : null,
     h('h2', {}, 'What to fix first'),
     (home.fixes || []).length ? h('p', { class: 'sub' }, 'These hold back the most videos. Each change is shown to you before it reaches YouTube, and can be undone.') : null,
@@ -335,13 +336,18 @@ async function showShorts() {
   const pick = h('select', { 'aria-label': 'Video to work on' }, videos.map(v => h('option', { value: v.id }, v.title)));
   const wanted = new URLSearchParams(location.hash.split('?')[1] || '').get('video'); if (wanted && videos.some(v => v.id === wanted)) pick.value = wanted;
   const fileBox = h('div', {}), cutBox = h('div', {}), thumbBox = h('div', {}), shortsBox = h('div', {}, loading());
-  let uploads = ups.uploads || [], timer = null;
+  let uploads = ups.uploads || [], timer = null, clipList = null, cutting = false;
+  const lead = h('p', { class: 'headline answer' }, 'Checking your Shorts…');
+  // the answer on top: what the creator has, and the next step, from what has loaded so far
+  const plans = h('p', { hidden: true }, h('a', { class: 'button small', href: '#/plan' }, 'See plans'));
+  const say = () => { if (!clipList) return; lead.textContent = answerShorts({ clips: clipList, videos, video: video(), upload: uploads.find(u => u.videoId === pick.value) || null, paid, cutting }); plans.hidden = !lead.textContent.includes('Creator plan'); };
   const video = () => videos.find(v => v.id === pick.value);
   const stillHere = () => location.hash.startsWith('#/shorts') && view.contains(fileBox);
 
   async function drawShorts() {
     try {
       const clips = await api(`/api/shorts/${enc(state.channelId)}`);
+      clipList = clips; say();
       fill(shortsBox, clips.length ? h('div', { class: 'shorts' }, clips.map(c => {
         const out = h('div', {});
         const acts = [];
@@ -363,6 +369,7 @@ async function showShorts() {
     if (!stillHere()) return;
     const v = video(); if (!v) return;
     let job; try { job = await api(`/api/shorts/job/${enc(v.id)}`); } catch { return; }
+    if (cutting !== !!job.running) { cutting = !!job.running; say(); }
     if (job.running) { fill(cutBox, notice(`Working: ${job.step}. This takes a few minutes; you can leave this page and come back.`)); timer = setTimeout(watchJob, 2500); return; }
     if (job.step === 'failed') fill(cutBox, notice(job.error || 'The Shorts could not be made.', 'bad'), cutButton());
     else { if (job.step === 'done') { await loadMe().catch(() => {}); drawShorts(); } fill(cutBox, job.step === 'done' ? notice(`${job.clips} Short${job.clips === 1 ? '' : 's'} ready below.`, 'good') : null, cutButton()); }
@@ -407,7 +414,7 @@ async function showShorts() {
     }) }, words, make), out);
   }
   function drawFile() {
-    clearTimeout(timer);
+    clearTimeout(timer); say();
     const v = video();
     if (!v) return fill(fileBox, notice('This channel has no long videos yet. Shorts are cut from videos longer than a minute.'));
     const up = uploads.find(u => u.videoId === v.id);
@@ -436,9 +443,11 @@ async function showShorts() {
   }
   pick.addEventListener('change', drawFile);
   view.replaceChildren(h('section', { class: 'view' },
+    h('h2', {}, 'Shorts and thumbnails'),
+    lead,
+    plans,
     h('h2', {}, 'Cut Shorts from a long video'),
     h('p', { class: 'sub' }, 'Pick one of your videos and upload its original file. TubeDesk finds the strongest moments and cuts them into upright Shorts with captions.'),
-    paid ? null : notice('Cutting Shorts and making thumbnails come with the Creator plan.', 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans')),
     videos.length ? h('label', { class: 'field' }, 'Video', pick) : null,
     fileBox, cutBox,
     h('h2', {}, 'Thumbnails for this video'), thumbBox,
