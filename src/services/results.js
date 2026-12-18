@@ -2,7 +2,7 @@
 // changed videos in the days after with the same number of days before, and set that beside how the rest of the
 // channel moved over the same days. All figures are the owner's own YouTube Analytics numbers. Nothing is claimed
 // before a full week of numbers exists, or when the videos get too few views for a change to mean anything.
-import { db } from '../db.js';
+import { db, getSetting } from '../db.js';
 import { analyticsQuery } from '../youtube/analytics.js';
 
 const DAY = 86400000;
@@ -13,8 +13,20 @@ const MAX_DAYS = 14;     // compare at most two weeks each side
 const MIN_VIEWS = 30;    // below this, before and after together, the difference is noise
 const NAMES = { title: 'title', description: 'description', tags: 'tags' };
 
-/** Days on which fixes were applied and are still in place: [{ day, videoIds, fields: { title: n, ... } }], newest first. */
-export function fixDays(channelId) {
+/** The creator's time zone: the account's own setting when it names a real zone, else New York. */
+export function zoneOf() {
+  const z = getSetting('timezone', '');
+  if (z) try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return z; } catch { /* not a zone: fall back */ }
+  return 'America/New_York';
+}
+/** The calendar day (YYYY-MM-DD) in `timeZone` of a time stored in UTC ("2026-12-16 06:30:00"). */
+const dayIn = (at, timeZone) => new Date(String(at).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(at)) ? '' : 'Z')).toLocaleDateString('en-CA', { timeZone });
+
+/**
+ * Days on which fixes were applied and are still in place: [{ day, videoIds, fields: { title: n, ... } }], newest first.
+ * A day is the creator's own calendar day, so a fix made at 1:30 AM in New York counts on that date, not the day before.
+ */
+export function fixDays(channelId, { timeZone = zoneOf() } = {}) {
   let rows = [];
   try { rows = db.prepare("SELECT id, changes_json, results_json, applied_at, undo_of FROM bulk_batches WHERE channel_id = ? AND status != 'preview' AND applied_at IS NOT NULL ORDER BY applied_at").all(channelId); } catch { return []; }
   const undone = new Set(rows.filter(r => r.undo_of).map(r => r.undo_of));
@@ -24,7 +36,7 @@ export function fixDays(channelId) {
     let changes = [], results = [];
     try { changes = JSON.parse(r.changes_json || '[]'); results = JSON.parse(r.results_json || '[]'); } catch { continue; }
     const applied = new Map((Array.isArray(results) ? results : Object.values(results || {})).filter(x => x && Array.isArray(x.applied)).map(x => [x.videoId, x.applied]));
-    const day = String(r.applied_at).replace(' ', 'T').slice(0, 10);
+    const day = dayIn(r.applied_at, timeZone);
     for (const c of changes) {
       const fields = applied.get(c.videoId); if (!fields?.length) continue;
       const g = days.get(day) || days.set(day, { day, videos: new Map() }).get(day);

@@ -17,6 +17,7 @@ import { limitsOf, launchFree, launchNote } from './plans.js';
 import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady } from './billing.js';
 import { purgeChannel } from './retention.js';
 import { weeklySummary } from '../services/weekly.js';
+import { zoneOf } from '../services/results.js';
 import { connectorPublicRoutes, connectorAccountRoutes } from './connector.js';
 import { installQuotaLedger, platformQuota } from './quota.js';
 import { runHostedTool } from './tools.js';
@@ -307,6 +308,7 @@ export function createCloudApp() {
       limits: { channels: l.channels, seats: l.seats, competitors: l.competitors, uploadMb: l.uploadMb, shortsPerMonth: l.shortsPerMonth },
       usage: { shorts: control.usageGet(req.account.id, 'shorts') },
       features: { postToYouTube: hostedPublishOn(), off: featuresOff() },
+      timeZone: runAs(req.account.id, () => zoneOf()), // days and times in the app are the creator's own
       launchFree: launchFree(), support: SUPPORT_EMAIL(), emails: { product: !optedOut(req.user.id), to: mailTo(req.account), needsAddress: !mailTo(req.account) }, ...(ops.isAdmin(req.user) ? { admin: true } : {}),
       channels: channels.map(c => ({ id: c.id, title: c.title, handle: c.handle, thumbnail: c.thumbnail, authorized: c.authorized, subscribers: c.subscriber_count })),
     });

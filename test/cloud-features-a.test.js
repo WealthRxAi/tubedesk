@@ -352,6 +352,10 @@ test('this week: what TubeDesk changed, how the channel moved, and one next step
 });
 
 // ---------- the screens ----------
+test('the app knows the creator\'s time zone: New York unless the account set its own', async () => {
+  assert.equal((await s.call('/api/me')).timeZone, 'America/New_York');
+});
+
 test('the new screens are served, linked from the More menu, and hold no inline script or raw HTML', async () => {
   const html = await (await raw('/')).text();
   for (const r of ['lookup', 'changes-seen', 'forecast', 'media-kit', 'week']) {

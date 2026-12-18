@@ -249,6 +249,38 @@ test('did the fix work: verdicts are held back until the numbers can carry them'
   db.prepare('DELETE FROM bulk_batches WHERE channel_id = ?').run(CH);
 });
 
+test('did the fix work: fix days are the creator\'s own calendar days', async () => {
+  const { fixDays, zoneOf } = await import('../src/services/results.js');
+  const { db } = await import('../src/db.js');
+  const CH = 'UCresults0000000000000002';
+  const ins = db.prepare("INSERT INTO bulk_batches (channel_id, ops_json, changes_json, status, results_json, applied_at) VALUES (?, '[]', ?, 'applied', ?, ?)");
+  const batch = (id, at) => ins.run(CH, JSON.stringify([{ videoId: id, fields: ['title'] }]), JSON.stringify([{ videoId: id, applied: ['title'] }]), at);
+  batch('late', '2026-12-16 06:30:00'); // 1:30 AM on December 16 in New York
+  batch('evening', '2026-12-15 04:00:00'); // 11 PM on December 14 in New York
+  assert.equal(zoneOf(), 'America/New_York', 'no zone stored: New York');
+  assert.deepEqual(fixDays(CH).map(d => [d.day, d.videoIds]), [['2026-12-16', ['late']], ['2026-12-14', ['evening']]]);
+  assert.deepEqual(fixDays(CH, { timeZone: 'Asia/Tokyo' }).map(d => d.day), ['2026-12-16', '2026-12-15']);
+  db.prepare("INSERT INTO settings(key, value) VALUES ('timezone', 'Europe/London') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  assert.equal(zoneOf(), 'Europe/London', 'the account\'s own zone wins');
+  db.prepare("UPDATE settings SET value = 'Not/AZone' WHERE key = 'timezone'").run();
+  assert.equal(zoneOf(), 'America/New_York', 'an unknown zone falls back');
+  db.prepare("DELETE FROM settings WHERE key = 'timezone'").run();
+  db.prepare('DELETE FROM bulk_batches WHERE channel_id = ?').run(CH);
+});
+test('dates in the app read as the creator\'s own days, whatever zone the browser is in', async () => {
+  globalThis.document ??= { querySelector: () => null };
+  const { when, state } = await import('../src/cloud/pages/ui.js');
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'America/Los_Angeles';
+    assert.equal(when('2026-12-16'), 'Dec 16, 2026', 'a calendar day is not moved back a day west of London');
+    state.me = { timeZone: 'America/New_York' };
+    assert.equal(when('2026-12-16T06:30:00.000Z'), 'Dec 16, 2026', '1:30 AM in New York is still the 16th');
+    state.me = { timeZone: 'Asia/Tokyo' };
+    assert.equal(when('2026-12-15T20:00:00.000Z'), 'Dec 16, 2026');
+  } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; state.me = null; }
+});
+
 test('a run of daily views is read as a trend, a best day and a strongest weekday', async () => {
   const { readTrend } = await import('../src/cloud/pages/brief.js');
   const days = Array.from({ length: 56 }, (_, i) => { const t = Date.parse('2026-10-12T00:00:00Z') + i * 86400000; const dow = new Date(t).getUTCDay(); return { day: new Date(t).toISOString().slice(0, 10), views: (i < 28 ? 100 : 150) * (dow === 0 ? 2 : 1) }; });
