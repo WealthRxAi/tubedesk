@@ -11,7 +11,7 @@ export function s(tag, attrs, ...kids) {
   for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   return e;
 }
-export const short = n => { const a = Math.abs(n); return a >= 999500 ? `${+(n / 1e6).toFixed(1)}M` : a >= 1e4 ? `${Math.round(n / 1e3)}K` : a >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : String(Math.round(n * 10) / 10); };
+export const short = n => { const a = Math.abs(n); return a >= 999500 ? `${+(n / 1e6).toFixed(1)}M` : a >= 1e4 ? `${Math.round(n / 1e3)}K` : a >= 1e3 ? `${+(n / 1e3).toFixed(1)}K` : a > 0 && a < 1 ? String(+n.toPrecision(2)) : String(Math.round(n * 10) / 10); };
 export const dayLabel = d => new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const today = () => new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 /** Round axis steps: 3 to 5 lines ending at or above the largest value. */
@@ -21,6 +21,15 @@ export function ticks(max) {
   const out = []; for (let v = 0; v < max + step * 0.999; v += step) out.push(+v.toFixed(6));
   return out;
 }
+/** Axis labels for tick values: the chart's own format, with more decimals only when it would print two lines alike. */
+export function tickLabels(ys, fmt = short) {
+  const first = ys.map(v => fmt(v));
+  if (new Set(first).size === first.length) return first;
+  for (let d = 1; d <= 6; d++) { const next = ys.map(v => String(+v.toFixed(d))); if (new Set(next).size === next.length) return next; }
+  return first;
+}
+/** Axis steps for counts that only come in whole numbers (views, subscribers): no 0.25 of a viewer. */
+export const wholeTicks = max => { const t = ticks(max).filter(Number.isInteger); return t.length >= 2 ? t : [0, Math.max(1, Math.ceil(max))]; };
 export const clip = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 
 /** The frame every chart sits in. draw(width) returns { svg, summary } or null when there is nothing to plot. */
@@ -44,7 +53,8 @@ export const errorCard = (title, e) => h('figure', { class: 'chart' }, h('figcap
 /** One line over time (or over the length of a video), with a readout that follows the pointer. */
 export function lineChart(w, { points, label, fmt = short, xTicks, height = 200, yMax = null, rest: restText = null }) {
   const m = { l: 46, r: 14, t: 32, b: 28 }, pw = w - m.l - m.r, ph = height - m.t - m.b;
-  const ys = ticks(yMax ?? Math.max(...points.map(p => p.y))), top = ys.at(-1);
+  const hi = yMax ?? Math.max(...points.map(p => p.y));
+  const ys = points.every(p => Number.isInteger(p.y)) && fmt === short ? wholeTicks(hi) : ticks(hi), top = ys.at(-1);
   const x = i => m.l + (points.length > 1 ? (i / (points.length - 1)) * pw : pw / 2), y = v => m.t + ph - (v / top) * ph;
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join('');
   const peak = points.reduce((a, p) => (p.y > a.y ? p : a), points[0]);
@@ -63,7 +73,7 @@ export function lineChart(w, { points, label, fmt = short, xTicks, height = 200,
   const leave = () => { cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); read.textContent = rest; };
   hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move); hit.addEventListener('pointerleave', leave);
   return s('svg', { width: w, height, viewBox: `0 0 ${w} ${height}`, role: 'img', 'aria-label': `${label}. Highest ${fmt(peak.y)} at ${peak.x}, last ${fmt(points.at(-1).y)} at ${points.at(-1).x}.` },
-    ys.map(v => s('g', {}, s('line', { class: v ? 'grid' : 'base', x1: m.l, x2: m.l + pw, y1: y(v), y2: y(v) }), s('text', { class: 'tick', x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, fmt(v)))),
+    tickLabels(ys, fmt).map((text, k) => { const v = ys[k]; return s('g', {}, s('line', { class: v ? 'grid' : 'base', x1: m.l, x2: m.l + pw, y1: y(v), y2: y(v) }), s('text', { class: 'tick', x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, text)); }),
     xTicks(w).map(([i, text, anchor]) => s('text', { class: 'tick', x: x(i), y: height - 8, 'text-anchor': anchor || 'middle' }, text)),
     s('path', { class: 'line', d }), cross, dot, read, hit);
 }
@@ -83,14 +93,14 @@ export function barChart(w, { rows, fmt = short, marker = null, label }) {
 /** Bars above and below a zero line, one pair per week: gained up, lost down. */
 function upDownChart(w, { weeks, label }) {
   const height = 220, m = { l: 46, r: 14, t: 12, b: 28 }, pw = w - m.l - m.r, ph = height - m.t - m.b;
-  const up = ticks(Math.max(...weeks.map(k => k.gained), 1)), step = up[1] - up[0];
+  const up = wholeTicks(Math.max(...weeks.map(k => k.gained), 1)), step = up[1] - up[0];
   const downN = Math.max(1, Math.ceil(Math.max(...weeks.map(k => k.lost)) / step));
   const topV = up.at(-1), botV = downN * step, y = v => m.t + ((topV - v) / (topV + botV)) * ph;
   const slot = pw / weeks.length, bw = Math.max(3, Math.min(26, slot - 4));
   const marks = [...up, ...Array.from({ length: downN }, (_, i) => -(i + 1) * step)];
   const every = Math.ceil(weeks.length / Math.max(2, Math.floor(pw / 90)));
   return s('svg', { width: w, height, viewBox: `0 0 ${w} ${height}`, role: 'img', 'aria-label': label },
-    marks.map(v => s('g', {}, s('line', { class: v ? 'grid' : 'base', x1: m.l, x2: m.l + pw, y1: y(v), y2: y(v) }), s('text', { class: 'tick', x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, short(Math.abs(v))))),
+    tickLabels(marks.map(Math.abs)).map((text, k) => { const v = marks[k]; return s('g', {}, s('line', { class: v ? 'grid' : 'base', x1: m.l, x2: m.l + pw, y1: y(v), y2: y(v) }), s('text', { class: 'tick', x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, text)); }),
     weeks.map((k, i) => { const x0 = m.l + i * slot + (slot - bw) / 2; return s('g', {},
       s('rect', { class: 'bar', x: x0, y: y(k.gained), width: bw, height: Math.max(0, y(0) - y(k.gained) - 1), rx: 2 }, s('title', {}, `Week of ${k.from}: ${num(k.gained)} gained`)),
       s('rect', { class: 'bar two', x: x0, y: y(0) + 1, width: bw, height: Math.max(0, y(-k.lost) - y(0) - 1), rx: 2 }, s('title', {}, `Week of ${k.from}: ${num(k.lost)} lost`)),
@@ -126,13 +136,19 @@ export default async function showCharts() {
     const weeks = [];
     for (let i = daily.length % 7; i < daily.length; i += 7) { /* whole weeks only, ending on the latest day */ const part = daily.slice(i, i + 7); weeks.push({ from: dayLabel(part[0].day), gained: part.reduce((a, d) => a + (d.subscribersGained || 0), 0), lost: part.reduce((a, d) => a + (d.subscribersLost || 0), 0) }); }
     const gained = sum('subscribersGained'), lost = sum('subscribersLost');
+    const inMinutes = Math.max(...daily.map(d => Number(d.estimatedMinutesWatched) || 0)) < 60;
     put(slots.daily,
       card({ title: T[0], source: 'YouTube Analytics', note: `${readTrend(daily)} ${num(sum('views'))} views in total. YouTube's numbers run about three days behind.`.trim(),
         table: { head: ['Day', 'Views'], rows: daily.map(d => [dayLabel(d.day), num(d.views)]) },
         draw: w => lineChart(w, { label: 'Views a day', points: daily.map(d => ({ x: dayLabel(d.day), y: Number(d.views) || 0 })), xTicks: dateTicks(days) }) }),
-      card({ title: T[1], source: 'YouTube Analytics', note: `${num(Math.round(sum('estimatedMinutesWatched') / 60))} hours in total.`,
-        table: { head: ['Day', 'Hours watched'], rows: daily.map(d => [dayLabel(d.day), num(Math.round((d.estimatedMinutesWatched || 0) / 6) / 10)]) },
-        draw: w => lineChart(w, { label: 'Hours watched a day', points: daily.map(d => ({ x: dayLabel(d.day), y: (Number(d.estimatedMinutesWatched) || 0) / 60 })), xTicks: dateTicks(days) }) }),
+      // a channel whose best day is under an hour reads in minutes, so the axis says 0, 10, 20 and not 0.1, 0.2, 0.3
+      inMinutes
+        ? card({ title: T[1].replace('Hours', 'Minutes'), source: 'YouTube Analytics', note: `${num(Math.round(sum('estimatedMinutesWatched')))} minutes in total.`,
+          table: { head: ['Day', 'Minutes watched'], rows: daily.map(d => [dayLabel(d.day), num(Math.round(d.estimatedMinutesWatched || 0))]) },
+          draw: w => lineChart(w, { label: 'Minutes watched a day', points: daily.map(d => ({ x: dayLabel(d.day), y: Math.round(Number(d.estimatedMinutesWatched) || 0) })), xTicks: dateTicks(days) }) })
+        : card({ title: T[1], source: 'YouTube Analytics', note: `${num(Math.round(sum('estimatedMinutesWatched') / 60))} hours in total.`,
+          table: { head: ['Day', 'Hours watched'], rows: daily.map(d => [dayLabel(d.day), num(Math.round((d.estimatedMinutesWatched || 0) / 6) / 10)]) },
+          draw: w => lineChart(w, { label: 'Hours watched a day', points: daily.map(d => ({ x: dayLabel(d.day), y: (Number(d.estimatedMinutesWatched) || 0) / 60 })), xTicks: dateTicks(days) }) }),
       card({ title: T[2], source: 'YouTube Analytics', legend: [['', 'Gained'], ['two', 'Lost']], note: `${num(gained)} gained and ${num(lost)} lost: ${gained - lost >= 0 ? 'up' : 'down'} ${num(Math.abs(gained - lost))} overall.`,
         table: { head: ['Week of', 'Gained', 'Lost', 'Net'], rows: weeks.map(k => [k.from, num(k.gained), num(k.lost), num(k.gained - k.lost)]) },
         draw: w => upDownChart(w, { weeks, label: `Subscribers by week, whole weeks only. ${num(gained)} gained and ${num(lost)} lost over 90 days. Best week: ${weeks.reduce((a, k) => (k.gained - k.lost > a.gained - a.lost ? k : a)).from}.` }) }),
