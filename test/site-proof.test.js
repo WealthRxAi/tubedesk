@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { usableResults, usableQuotes, resultsSection, quotesSection, heroResult, sampleSection, lift } from '../scripts/site-proof.mjs';
+import { usableResults, usableQuotes, resultsSection, quotesSection, heroResult, sampleSection, verdictExamples, caseCard, lift } from '../scripts/site-proof.mjs';
 
 const DOCS = path.join(import.meta.dirname, '..', 'docs');
 const good = { channel: 'A Channel', permission: true, source: 'TubeDesk, Did it work?', day: '2026-12-13', what: 'new titles on 9 videos', days: 7, before: 120, after: 216, restBefore: 4000, restAfter: 4200 };
@@ -42,9 +42,9 @@ test('quotes need permission and a name; text is escaped', () => {
 test('with no real results the home page shows one sample, labelled as a sample, and no quotes', () => {
   const home = fs.readFileSync(path.join(DOCS, 'index.html'), 'utf8');
   const data = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'scripts', 'site-proof.json'), 'utf8'));
-  if (usableResults(data).length) { assert.ok(!home.includes('not a customer\'s result')); return; }
+  if (usableResults(data).length) { assert.ok(!home.includes('not customers\' results')); return; }
   assert.ok(home.includes(sampleSection().trim().split('\n')[0].trim()));
-  assert.match(home, /This is a sample channel, not a customer's result\./);
+  assert.match(home, /These are examples from a sample channel, not customers' results\./);
   assert.ok(!home.includes('id="said"'));
 });
 
@@ -68,8 +68,24 @@ test('the countdown counts to the start of January 12 in New York and removes it
     return { bar, left, clock, units };
   };
   const a = run(Date.parse('2026-12-21T05:00:00Z'));
-  assert.equal(a.left.textContent, 'Ends in 22 days.'); assert.equal(a.units.d.textContent, 22); assert.equal(a.clock.hidden, false); assert.equal(a.bar.hidden, false);
+  assert.equal(a.left.textContent, 'Ends January 12, in 22 days.'); assert.equal(a.units.d.textContent, 22); assert.equal(a.clock.hidden, false); assert.equal(a.bar.hidden, false);
   const b = run(Date.parse('2027-01-11T23:30:00-05:00'));
-  assert.equal(b.left.textContent, 'Ends in 0h 30m.');
+  assert.equal(b.left.textContent, 'Ends tonight, in 0h 30m.');
   assert.equal(run(Date.parse('2027-01-12T00:00:00-05:00')).bar.hidden, true);
+});
+
+test('example verdict cards are labelled as examples and cover a rise, no difference and a fall', () => {
+  const html = verdictExamples();
+  assert.equal(html.match(/Example, sample channel/g).length, 3);
+  for (const t of ['It worked', 'No clear difference', 'It got worse', '+80%', '+4%', '&minus;18%']) assert.ok(html.includes(t), t);
+  assert.ok(sampleSection().includes("not customers' results"));
+  assert.ok(caseCard({ what: 'x', days: 7, before: 100, after: 150 }, 'Real').includes('+50%'));
+});
+
+test('home shows the connector address with a copy button, demo steps and the promise under the headline', () => {
+  const home = fs.readFileSync(path.join(DOCS, 'index.html'), 'utf8');
+  assert.match(home, /<code id="mcp-url">https:\/\/app\.gettubedesk\.com\/mcp<\/code><button type="button" class="copy"/);
+  assert.equal(home.match(/class="chap"[\s\S]*?<\/ol>/)[0].match(/data-t="/g).length, 6);
+  for (const t of ['Nothing changes until you approve it', 'One click to undo']) assert.ok(home.includes(t), t);
+  for (const f of ['research', 'optimize', 'create', 'compare', 'features']) assert.ok(fs.readFileSync(path.join(DOCS, f + '.html'), 'utf8').includes('keep Creator at $6'), f);
 });

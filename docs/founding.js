@@ -10,7 +10,7 @@
     var ms = END - Date.now();
     if (ms <= 0) { bits.forEach(function (b) { b.hidden = true; }); return false; }
     var s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
-    var short = d > 0 ? 'Ends in ' + plural(d, 'day') + (d < 3 ? ' ' + plural(h, 'hour') : '') + '.' : 'Ends in ' + h + 'h ' + two(m) + 'm.';
+    var short = d > 0 ? 'Ends January 12, in ' + plural(d, 'day') + (d < 3 ? ' ' + plural(h, 'hour') : '') + '.' : 'Ends tonight, in ' + h + 'h ' + two(m) + 'm.';
     document.querySelectorAll('[data-left]').forEach(function (e) { if (e.textContent !== short) e.textContent = short; });
     document.querySelectorAll('[data-clock]').forEach(function (c) {
       var v = { d: d, h: two(h), m: two(m), s: two(sec) };
