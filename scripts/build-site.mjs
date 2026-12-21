@@ -97,7 +97,8 @@ const card = (lead, rest, visual) => `<article class="hl"><p>${lead} <span>${res
 pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: YouTube analytics that tell you what to fix', crumb: 'Home', desc: 'TubeDesk reads your YouTube channel in plain sentences, names the one thing to fix first and applies it with undo. Free to start, $9 a month later.', body: `
   <section class="ap-hero">
     <h1>Your channel,<br>read for you.</h1>
-    <p class="ap-sub">Sign in with Google. See what is happening, and what to do first.</p>
+    <p class="ap-sub">Sign in with Google. See what is happening, and the one thing to fix first.</p>
+    <p class="ap-promise"><span>Plain English, no charts to decode</span><span>Nothing changes until you approve it</span><span>One click to undo</span></p>
     <div class="ap-ctas"><a class="pill big" href="${APP}">Start free with Google</a></div>
     <p class="ap-alt">No card. Or try it without signing in: <a href="${APP}/check">check any channel</a> &middot; <a href="${APP}/title-checker">check a title</a></p>
     ${heroResult(PROOF) || ''}
@@ -121,7 +122,15 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: You
   <section class="ap-sec" id="demo">
     <div class="ap-head"><h2>See it work in a minute.</h2></div>
     <figure class="demo-v"><video src="media/tubedesk-demo.mp4" poster="media/tubedesk-demo.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-describedby="demo-say"></video></figure>
-    <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound.</p>
+    <ol class="chap" aria-label="What the film shows">
+      <li><button type="button" data-t="3"><b>0:03</b> It reads your channel</button></li>
+      <li><button type="button" data-t="13"><b>0:13</b> The one thing to fix</button></li>
+      <li><button type="button" data-t="24"><b>0:24</b> The fix, before and after</button></li>
+      <li><button type="button" data-t="34"><b>0:34</b> You press the button. Undo</button></li>
+      <li><button type="button" data-t="41"><b>0:41</b> What to make next</button></li>
+      <li><button type="button" data-t="50"><b>0:50</b> In ChatGPT and Claude</button></li>
+    </ol>
+    <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound needed: every step is captioned on screen. Pick a step to jump to it.</p>
   </section>
 
 ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section class="ap-sec" id="ai">
@@ -132,6 +141,12 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
         <p><b>Your channel, inside the AI you already use.</b> Add TubeDesk as a connector, then ask about views, traffic, or what to make next, in your own words.</p>
         <p><b>Nothing extra to pay for.</b> Other tools sell AI credits by the month. TubeDesk uses the ChatGPT or Claude plan you already have.</p>
         <p><b>Still your call.</b> It can suggest a fix in the chat, and nothing changes on YouTube until you approve it.</p>
+        <div class="conn">
+          <p class="conn-h">Connect it in a minute</p>
+          <ol><li>In ChatGPT or Claude, open Settings and add a connector.</li><li>Paste this address:</li></ol>
+          <div class="conn-url"><code id="mcp-url">${APP}/mcp</code><button type="button" class="copy" data-copy="${APP}/mcp">Copy</button></div>
+          <p class="conn-f">Sign in with Google when it asks, then ask about your channel. Free on every plan.</p>
+        </div>
         <a class="more" href="ai.html">How it works with ChatGPT and Claude</a>
       </div>
     </div>
@@ -220,6 +235,7 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
     <p class="ap-note">Free until January 12, then $9 a month. <span data-founding>Join before then and keep Creator at $6. <b data-left>Ends January 12.</b></span></p>
   </section>
   <script>(function(){var v=document.querySelector('.demo-v video');if(!v||!('IntersectionObserver' in window))return;var m=matchMedia('(prefers-reduced-motion: reduce)');var done=false;new IntersectionObserver(function(es){es.forEach(function(e){if(m.matches)return;if(e.isIntersecting&&!done){done=true;v.play().catch(function(){});}else if(!e.isIntersecting&&!v.paused){v.pause();}});},{threshold:0.6}).observe(v);v.addEventListener('ended',function(){done=true;});})();</script>
+  <script>(function(){var v=document.querySelector('.demo-v video');document.querySelectorAll('.chap button').forEach(function(b){b.addEventListener('click',function(){if(!v)return;v.currentTime=Number(b.dataset.t);v.play().catch(function(){});v.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.copy,done=function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy';},1600);};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){});else{var r=document.createRange();r.selectNodeContents(document.getElementById('mcp-url'));var s=getSelection();s.removeAllRanges();s.addRange(r);}});});})();</script>
   <script>(function(){var r=document.querySelector('.hl-row');if(!r)return;document.querySelectorAll('.pd').forEach(function(b){b.addEventListener('click',function(){var c=r.querySelector('.hl');r.scrollBy({left:(c?c.offsetWidth+20:400)*Number(b.dataset.dir),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});})();</script>` });
 
 // ---------- shared parts for the inner pages (Apple product-page pattern) ----------
@@ -239,7 +255,7 @@ const specs = (rows, head = null) => `<div class="specs">${head ? `<div class="s
 const end = (h2 = 'See yours.') => `  <section class="ap-end">
     <h2>${h2}</h2>
     <div class="ap-ctas"><a class="pill" href="${APP}">Start free with Google</a></div>
-    <p class="ap-note">Free until January 12, then $9 a month.</p>
+    <p class="ap-note">Free until January 12, then $9 a month. <span data-founding>Join before then and keep Creator at $6. <b data-left>Ends January 12.</b></span></p>
   </section>`;
 const SAMPLE = '<p class="ap-note">Screens show a sample channel.</p>';
 

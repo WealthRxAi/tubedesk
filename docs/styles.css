@@ -497,3 +497,38 @@ header.site nav .links.open { border: 0 !important; box-shadow: 0 20px 50px -20p
 .duo a:hover b { color: var(--cobalt); } .duo a:hover i { border-color: var(--cobalt); color: var(--cobalt); }
 #compare .cmp { min-width: 0; }
 @media (max-width: 820px) { .rs-one, .ai-row, .duo { grid-template-columns: minmax(0, 1fr); } #compare .cmp { font-size: 15px; } #compare .cmp th, #compare .cmp td { padding: 14px 8px; } }
+
+/* Hero promise, demo steps, connector address, example verdict cards */
+.ap-promise { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin: 18px auto 0; max-width: 760px; padding: 0; }
+.ap-promise span { font-size: 15px; font-weight: 500; color: var(--ink); background: var(--tile); border-radius: 999px; padding: 7px 14px; }
+.ap-promise span::before { content: "\2713"; color: var(--go); font-weight: 700; margin-right: 7px; }
+.chap { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 18px auto 0; padding: 0; max-width: 1120px; }
+.chap button { font: inherit; font-size: 15px; color: var(--ink); background: var(--tile); border: 0; border-radius: 999px; padding: 9px 14px; min-height: 40px; cursor: pointer; }
+.chap button b { color: var(--cobalt); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.chap button:hover, .chap button:focus-visible { background: #e9e9f1; }
+.conn { background: var(--tile); border-radius: 20px; padding: 20px 22px; margin: 4px 0 18px; }
+.conn-h { margin: 0 0 8px !important; font-weight: 600; color: var(--ink) !important; font-size: 17px !important; }
+.conn ol { margin: 0 0 10px; padding-left: 20px; font-size: 16px; color: var(--grey); line-height: 1.5; }
+.conn-url { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 14px; }
+.conn-url code { flex: 1; min-width: 0; font-size: 15px; color: var(--ink); overflow-wrap: anywhere; user-select: all; }
+.conn-url .copy { font: inherit; font-size: 14.5px; font-weight: 600; color: #fff; background: var(--cobalt); border: 0; border-radius: 9px; padding: 9px 14px; min-height: 40px; cursor: pointer; }
+.conn-url .copy:hover { background: var(--cobalt-deep); }
+.conn-f { margin: 10px 0 0 !important; font-size: 15px !important; }
+.cs-h { margin: 44px 0 18px; font: 600 clamp(20px, 2.2vw, 26px)/1.2 var(--display); letter-spacing: -0.02em; color: var(--ink); }
+.cs-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.cs { background: var(--tile); border-radius: 22px; padding: 24px; }
+.cs-v { display: inline-block; margin: 0 0 14px; font-size: 13.5px; font-weight: 600; border-radius: 999px; padding: 5px 12px; background: #e3e3ea; color: var(--ink); }
+.cs.up .cs-v { background: var(--go-soft); color: var(--go); } .cs.down .cs-v { background: #fde7e4; color: #a3271a; }
+.cs-n { margin: 0; font: 700 clamp(40px, 4.4vw, 54px)/1 var(--display); letter-spacing: -0.04em; color: var(--ink); }
+.cs.up .cs-n { color: var(--go); } .cs.down .cs-n { color: #a3271a; }
+.cs-say { margin: 10px 0 12px; font-size: 15.5px; line-height: 1.45; color: var(--grey); }
+.cs-what { margin: 0 0 14px; font-size: 16px; line-height: 1.45; color: var(--grey); } .cs-what b { color: var(--ink); }
+.cs-src { margin: 0; font-size: 13.5px; color: var(--grey); }
+@media (max-width: 820px) { .cs-row { grid-template-columns: minmax(0, 1fr); } }
+/* Phones: the wide comparison tables scroll sideways, so say so, keep the row names in view, and fit more in */
+@media (max-width: 600px) {
+  .cmpwrap:not(#compare .cmpwrap)::before { content: "Swipe sideways to see every column \2192"; display: block; font-size: 13.5px; color: var(--grey); margin: 0 0 8px; position: sticky; left: 0; }
+  .cmp { min-width: 600px; font-size: 14.5px; } .cmp th, .cmp td { padding: 14px 8px; } .cmp thead th { font-size: 15.5px; }
+  .cmp tbody th, .cmp thead th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; max-width: 104px; }
+  .conn-url code { font-size: 13px; } .conn { padding: 18px 16px; }
+}

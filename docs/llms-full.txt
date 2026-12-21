@@ -7,7 +7,8 @@ Founding price: $6 a month, not $9. Ends January 12.
 
 # Your channel, read for you.
 
-Sign in with Google. See what is happening, and what to do first.
+Sign in with Google. See what is happening, and the one thing to fix first.
+Plain English, no charts to decode Nothing changes until you approve it One click to undo
 Start free with Google
 No card. Or try it without signing in: check any channel · check a title
 Founding price: $6 a month, not $9. Join before January 12 and keep it for as long as you stay.
@@ -23,7 +24,13 @@ Sample channel.
 
 ## See it work in a minute.
 
-The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound.
+0:03 It reads your channel
+0:13 The one thing to fix
+0:24 The fix, before and after
+0:34 You press the button. Undo
+0:41 What to make next
+0:50 In ChatGPT and Claude
+The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound needed: every step is captioned on screen. Pick a step to jump to it.
 
 ## A week later, you see if it worked.
 
@@ -37,7 +44,25 @@ Sample channel. New titles on 9 Shorts that had file names as titles
 How to read it. Nine videos got real titles. In the next 7 days they had 216 views, against 120 in the 7 days before: up 80%.
 Over the same days the rest of the channel went up 5%. So the fix gets credit for the difference, not the whole rise.
 If a fix does nothing, TubeDesk says "No clear difference." If it made things worse, it says that too, and one click puts the old titles back.
-This is a sample channel, not a customer's result. Real results will replace it here as channels pass their first week.
+
+### Three answers you can get. You are shown whichever one is true.
+
+It worked
++80%
+120 views in the 7 days before, 216 after. Rest of the channel: +5%.
+New titles on 9 Shorts. The new titles stay.
+Example, sample channel
+No clear difference
++4%
+1,510 views in the 7 days before, 1,570 after. Rest of the channel: +5%.
+Tags added to 24 videos. Moved about as much as the rest of the channel, so the tags get no credit.
+Example, sample channel
+It got worse
+&minus;18%
+340 views in the 7 days before, 279 after. Rest of the channel: +5%.
+A new title on 1 video. One click put the old title back.
+Example, sample channel
+These are examples from a sample channel, not customers' results. Real results will replace them here as channels pass their first week.
 
 ## Ask in ChatGPT or Claude. No AI credits to buy.
 
@@ -47,6 +72,11 @@ Yes, show me first.
 Your channel, inside the AI you already use. Add TubeDesk as a connector, then ask about views, traffic, or what to make next, in your own words.
 Nothing extra to pay for. Other tools sell AI credits by the month. TubeDesk uses the ChatGPT or Claude plan you already have.
 Still your call. It can suggest a fix in the chat, and nothing changes on YouTube until you approve it.
+Connect it in a minute
+In ChatGPT or Claude, open Settings and add a connector.
+Paste this address:
+https://app.gettubedesk.com/mcp Copy
+Sign in with Google when it asks, then ask about your channel. Free on every plan.
 How it works with ChatGPT and Claude
 Illustration of a chat, from a sample channel.
 
@@ -179,7 +209,7 @@ The Mac version is free and open source: github.com/WealthRxAi/tubedesk. There i
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/analytics.html
@@ -220,7 +250,7 @@ Screens show a sample channel.
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/research.html
@@ -253,7 +283,7 @@ Rank tracking Where your videos sit in search for keywords you choose. YouTube s
 ## Research your next video.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/optimize.html
@@ -292,7 +322,7 @@ Comment replies Public the moment they post. Delete them on YouTube.
 ## See what your report says.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/create.html
@@ -324,7 +354,7 @@ Posting Download, then post. The free Mac version can post and schedule.
 ## Cut your first Shorts.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/ai.html
@@ -370,7 +400,7 @@ No API keys, no AI credits. You use the ChatGPT or Claude plan you already have.
 ## Connect your channel, then your AI.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/pricing.html
@@ -442,7 +472,7 @@ Yes. The Mac version is free and open source: github.com/WealthRxAi/tubedesk.
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/compare.html
@@ -478,7 +508,7 @@ Monthly search volumes, which YouTube does not publish
 ## Try it next to what you use now.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/tools.html
@@ -503,7 +533,7 @@ What each tool checks: channel audit · title checker
 ## Want this for your whole channel?
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/vidiq-alternative.html
@@ -558,7 +588,7 @@ No. Every change shows its before and after first, and nothing reaches YouTube u
 ## See your channel in TubeDesk.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/tubebuddy-alternative.html
@@ -609,7 +639,7 @@ Yes. Titles, descriptions and tags go back exactly as they were, from Recent cha
 ## See your channel in TubeDesk.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-channel-audit.html
@@ -653,7 +683,7 @@ Not unless you approve a change. Every fix shows its before and after first, and
 ## Audit your own channel.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-title-checker.html
@@ -686,7 +716,7 @@ Fixed on YouTube. Change a title from TubeDesk and undo it later if you want.
 ## Test titles on your own channel.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-title-optimizer.html
@@ -735,7 +765,7 @@ Yes. Shorts are compared with Shorts and long videos with long videos.
 ## See which of your titles to fix.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-analytics-plain-english.html
@@ -779,7 +809,7 @@ No. If you can read a sentence, you can read your channel.
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-analytics-chatgpt-claude.html
@@ -831,7 +861,7 @@ No. Reading and changing are separate tools, and every change is previewed and n
 ## Connect your channel, then your AI.
 
 Start free with Google
-Free until January 12, then $9 a month.
+Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/help.html

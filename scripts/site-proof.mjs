@@ -90,7 +90,33 @@ export function sampleSection() {
         <p>If a fix does nothing, TubeDesk says "No clear difference." If it made things worse, it says that too, and one click puts the old titles back.</p>
       </div>
     </div>
-    <p class="ap-note left">This is a sample channel, not a customer's result. Real results will replace it here as channels pass their first week.</p>
+    ${verdictExamples()}
+    <p class="ap-note left">These are examples from a sample channel, not customers' results. Real results will replace them here as channels pass their first week.</p>
   </section>
 `;
+}
+
+// The three verdicts the app's "Did it work?" screen can give, as examples. The same card is the case-study card:
+// caseCard() below is what a real result uses once scripts/site-proof.json has one (see ops/launch/case-studies.md).
+const VERDICTS = [
+  { verdict: 'It worked', cls: 'up', what: 'New titles on 9 Shorts', days: 7, before: 120, after: 216, restBefore: 4000, restAfter: 4200, then: 'The new titles stay.' },
+  { verdict: 'No clear difference', cls: 'same', what: 'Tags added to 24 videos', days: 7, before: 1510, after: 1570, restBefore: 4000, restAfter: 4200, then: 'Moved about as much as the rest of the channel, so the tags get no credit.' },
+  { verdict: 'It got worse', cls: 'down', what: 'A new title on 1 video', days: 7, before: 340, after: 279, restBefore: 4000, restAfter: 4200, then: 'One click put the old title back.' },
+];
+/** One compact card: the verdict, the change beside the rest of the channel, and what happened next. */
+export function caseCard(r, label) {
+  const { own, rest } = lift(r);
+  return `<article class="cs ${esc(r.cls || (own > 0 ? 'up' : 'down'))}">
+        <p class="cs-v">${esc(r.verdict || (own > 0 ? 'It worked' : 'It got worse'))}</p>
+        <p class="cs-n">${pct(own)}</p>
+        <p class="cs-say">${num(r.before)} views in the ${r.days} days before, ${num(r.after)} after.${rest === null ? '' : ` Rest of the channel: ${pct(rest)}.`}</p>
+        <p class="cs-what"><b>${esc(r.what)}.</b> ${esc(r.then || '')}</p>
+        <p class="cs-src">${label}</p>
+      </article>`;
+}
+export function verdictExamples() {
+  return `<h3 class="cs-h">Three answers you can get. You are shown whichever one is true.</h3>
+    <div class="cs-row">
+      ${VERDICTS.map(v => caseCard(v, 'Example, sample channel')).join('\n      ')}
+    </div>`;
 }
