@@ -153,7 +153,7 @@ ${group('Product', ['index.html', 'features.html', 'analytics.html', 'research.h
 
 ${group('Pricing and comparisons', ['pricing.html', 'compare.html', 'vidiq-alternative.html', 'tubebuddy-alternative.html'])}
 
-${group('Free tools and guides', ['tools.html', 'youtube-channel-audit.html', 'youtube-title-checker.html', 'youtube-analytics-chatgpt-claude.html'])}
+${group('Free tools and guides', ['tools.html', 'youtube-channel-audit.html', 'youtube-title-checker.html', 'youtube-title-optimizer.html', 'youtube-analytics-plain-english.html', 'youtube-analytics-chatgpt-claude.html'])}
 
 ## Optional
 

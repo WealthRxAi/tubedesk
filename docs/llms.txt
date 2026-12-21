@@ -35,6 +35,8 @@ Key facts:
 - [Free YouTube tools, no sign-up](https://gettubedesk.com/tools.html): Two free YouTube tools with no account: a channel check with upload rhythm, typical views and what to fix, and a title checker for phones and hooks.
 - [Free YouTube channel audit, no sign-up](https://gettubedesk.com/youtube-channel-audit.html): Audit any YouTube channel free: upload rhythm, typical views, an earnings estimate and what to fix in titles, descriptions and tags. No sign-up.
 - [Free YouTube title checker](https://gettubedesk.com/youtube-title-checker.html): Type a YouTube title and get a checklist: length, whether phones cut it off, the hook, numbers, stakes and clutter. Free, no sign-in, nothing saved.
+- [YouTube title optimizer that applies the fix](https://gettubedesk.com/youtube-title-optimizer.html): Find the YouTube titles that are not working, see a better title beside each one, apply it on YouTube with undo, and learn a week later if it worked.
+- [YouTube analytics in plain English](https://gettubedesk.com/youtube-analytics-plain-english.html): YouTube analytics explained in plain English: what your views, watch time and traffic sources mean, in sentences, and the one thing to fix first.
 - [YouTube analytics in ChatGPT and Claude](https://gettubedesk.com/youtube-analytics-chatgpt-claude.html): Connect your YouTube channel to ChatGPT or Claude and ask about views, watch time, traffic and what to make next. Nothing changes until you approve.
 
 ## Optional

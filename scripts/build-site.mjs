@@ -1,12 +1,22 @@
 // Builds the public site in docs/ from the page descriptions below. Run: node scripts/build-site.mjs
 // The legal pages and the help page are written by hand; this only replaces their header and footer.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process';
+import { resultsSection, quotesSection, heroResult, sampleSection } from './site-proof.mjs';
 import { SITE, url, headTags, jsonLd, ROBOTS, llmsTxt, pageText, notFound, INDEXNOW_KEY } from './site-seo.mjs';
 const DOCS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs');
 const APP = 'https://app.gettubedesk.com';
+const PROOF = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'site-proof.json'), 'utf8'));
+// The founding price ends when paid plans open. docs/founding.js turns "Ends January 12." into a live countdown and
+// removes everything marked data-founding once the day has come.
+const fbar = `  <p class="fbar" data-founding><a href="pricing.html"><b>Founding price: $6 a month, not $9.</b> <span data-left>Ends January 12.</span></a></p>`;
+const fclock = say => `<div class="fclock" data-founding>
+      <p class="fc-say">${say}</p>
+      <div class="fc-digits" data-clock role="img" hidden><span><b data-u="d">0</b>days</span><span><b data-u="h">00</b>hours</span><span><b data-u="m">00</b>min</span><span><b data-u="s">00</b>sec</span></div>
+    </div>`;
 
 const NAV = [['features.html', 'Features'], ['pricing.html', 'Pricing'], ['compare.html', 'Compare'], ['help.html', 'Help']];
-const header = here => `  <header class="site">
+const header = here => `${fbar}
+  <header class="site">
     <a class="brand" href="./">TubeDesk</a>
     <nav aria-label="Site">
       <button class="navbtn" type="button" aria-expanded="false" aria-controls="sitelinks">Menu</button>
@@ -21,11 +31,12 @@ const footer = `  <footer class="site">
     <div class="foot-cols">
       <div><b>Product</b><a href="features.html">All features</a><a href="analytics.html">Analytics dashboard</a><a href="research.html">Research</a><a href="optimize.html">Fixes and tests</a><a href="create.html">Shorts and thumbnails</a><a href="ai.html">ChatGPT and Claude</a></div>
       <div><b>Plans</b><a href="pricing.html">Pricing</a><a href="compare.html">Compare with vidIQ and TubeBuddy</a><a href="vidiq-alternative.html">vidIQ alternative</a><a href="tubebuddy-alternative.html">TubeBuddy alternative</a></div>
-      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-analytics-chatgpt-claude.html">Analytics in ChatGPT and Claude</a></div>
+      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-title-optimizer.html">YouTube title optimizer</a><a href="youtube-analytics-plain-english.html">Analytics in plain English</a><a href="youtube-analytics-chatgpt-claude.html">Analytics in ChatGPT and Claude</a></div>
       <div><b>Company</b><a href="help.html">Help</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="mailto:support@gettubedesk.com">Contact</a><a href="https://github.com/WealthRxAi/tubedesk">GitHub</a></div>
     </div>
     <p>&copy; 2026 LLCreativity LLC. TubeDesk uses YouTube API Services. TubeDesk is not affiliated with or endorsed by YouTube, Google, OpenAI or Anthropic. YouTube is a trademark of Google LLC.</p>
   </footer>
+  <script src="founding.js" defer></script>
   <script>(function(){var b=document.querySelector('.navbtn');if(!b)return;b.addEventListener('click',function(){var o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));document.getElementById('sitelinks').classList.toggle('open',!o);});})();</script>`;
 const cta = (h2 = 'See your own numbers in two minutes.') => `  <div class="closing">
     <h2>${h2}</h2>
@@ -87,7 +98,19 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: You
   <section class="ap-hero">
     <h1>Your channel,<br>read for you.</h1>
     <p class="ap-sub">Sign in with Google. See what is happening, and what to do first.</p>
-    <div class="ap-ctas"><a class="pill" href="${APP}">Start free</a><a class="more" href="${APP}/check">Check any channel</a></div>
+    <div class="ap-ctas"><a class="pill big" href="${APP}">Start free with Google</a></div>
+    <p class="ap-alt">No card. Or try it without signing in: <a href="${APP}/check">check any channel</a> &middot; <a href="${APP}/title-checker">check a title</a></p>
+    ${heroResult(PROOF) || ''}
+    ${fclock('<b>Founding price: $6 a month, not $9.</b> Join before January 12 and keep it for as long as you stay.')}
+    <div class="how60" id="how">
+      <h2>How it works, in 60 seconds.</h2>
+      <ol class="steps3">
+        <li><b>Sign in with Google</b><span>Pick your channel. No extension to install, no card.</span></li>
+        <li><b>Read the one thing to fix</b><span>Your channel in plain sentences, biggest problem first.</span></li>
+        <li><b>Say yes, then see if it worked</b><span>The fix goes to YouTube when you approve it. A week later you get the before and after, and one click undoes it.</span></li>
+      </ol>
+      <a class="more" href="#demo">Watch it happen in a minute</a>
+    </div>
     <div class="ap-stage">
       <figure class="ap-desk"><div class="bar"><i></i><i></i><i></i></div><img src="shots/app-home.jpg" width="2880" height="1800" alt="TubeDesk after sign-in: the channel read in plain sentences, the one thing to do first, and the numbers underneath."></figure>
       <figure class="ap-phone"><img src="shots/app-phone.jpg" width="1290" height="2796" alt="The same channel read on a phone."></figure>
@@ -101,13 +124,34 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: You
     <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound.</p>
   </section>
 
+${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section class="ap-sec" id="ai">
+    <div class="ap-head"><h2>Ask in ChatGPT or Claude.<br>No AI credits to buy.</h2></div>
+    <div class="ai-row">
+      <div class="m-chat" aria-hidden="true"><p class="you">Why isn't my channel growing?</p><p class="ai">Most of your views come from search, and 24 videos have almost no tags. Want me to add them?</p><p class="you">Yes, show me first.</p></div>
+      <div class="ai-say">
+        <p><b>Your channel, inside the AI you already use.</b> Add TubeDesk as a connector, then ask about views, traffic, or what to make next, in your own words.</p>
+        <p><b>Nothing extra to pay for.</b> Other tools sell AI credits by the month. TubeDesk uses the ChatGPT or Claude plan you already have.</p>
+        <p><b>Still your call.</b> It can suggest a fix in the chat, and nothing changes on YouTube until you approve it.</p>
+        <a class="more" href="ai.html">How it works with ChatGPT and Claude</a>
+      </div>
+    </div>
+    <p class="ap-note left">Illustration of a chat, from a sample channel.</p>
+  </section>
+
+  <section class="ap-sec" id="free-tools">
+    <div class="ap-head"><h2>Try it before you sign in.</h2></div>
+    <div class="duo">
+      <a href="${APP}/check"><b>Check any channel, free.</b> Paste a channel link. See how often it uploads, what a typical video gets, and what to fix. No sign-up. <i>&rsaquo;</i></a>
+      <a href="${APP}/title-checker"><b>Check a title, free.</b> Type the title you are thinking of. Get a checklist of what works and what to change. <i>&rsaquo;</i></a>
+    </div>
+  </section>
+
   <section class="ap-sec">
     <div class="ap-head"><h2>Get the highlights.</h2><div class="paddles"><button type="button" class="pd" data-dir="-1" aria-label="Previous">&#8249;</button><button type="button" class="pd" data-dir="1" aria-label="Next">&#8250;</button></div></div>
     <div class="hl-row" tabindex="0" aria-label="Highlights">
       ${card('Your channel in <b>plain words.</b>', 'No charts to decode. Where viewers find you, whether they stay, what worked.', `<div class="m-read"><b>Views are up 18% this month.</b><span>71% come from YouTube search.</span><span>Viewers watch 44% of a video.</span><span class="g">"Is a Trust Worth It?" did 5&times; your usual.</span></div>`)}
       ${card('<b>One thing</b> to do first.', 'Not a hundred scores. The fix most likely to move your channel.', `<div class="m-one"><small>Do this first</small><b>Give 9 videos real titles</b><em>Fix the titles</em></div>`)}
       ${card('Fixed on YouTube <b>when you say yes.</b>', 'See every change first. Undo any one, any time.', `<div class="m-swap"><div><s>Short 31 FINAL</s><b>Nafs Does Not Just Mean Ego</b></div><div><s>Short 32 FINAL</s><b>Qalb Is Not an Energy Center</b></div><div><s>Short 28 FINAL</s><b>Dantian Are Fields</b></div></div>`)}
-      ${card('A week later, <b>proof it worked.</b>', 'Your changed videos against the rest of your channel.', `<div class="m-proof"><b>It worked.</b><span class="big">+80%</span><span>views on the changed videos.<br>The rest of the channel: +5%.</span></div>`)}
       ${card('Ask in <b>ChatGPT or Claude.</b>', 'Same channel, same answers, in your own words.', `<div class="m-chat"><p class="you">Why isn't my channel growing?</p><p class="ai">Most of your views come from search, and 24 videos have almost no tags. Want me to add them?</p></div>`)}
     </div>
     <p class="ap-note left">Cards show a sample channel.</p>
@@ -121,7 +165,21 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: You
       <div class="tile"><span class="num">1 click</span><span class="lab">to undo any title, tag or description change.</span></div>
       <div class="tile wide dark"><span class="num">0</span><span class="lab">AI credits to buy.</span><span class="foot">Bring the ChatGPT or Claude you already have.</span></div>
     </div>
-    <p class="ap-note left">*vidIQ's list price on 22 November 2026. <a href="compare.html">Full comparison</a></p>
+    <p class="ap-note left">*vidIQ's list price on 22 November 2026.</p>
+  </section>
+
+  <section class="ap-sec" id="compare">
+    <div class="ap-head"><h2>Next to vidIQ.</h2></div>
+    <div class="cmpwrap"><table class="cmp">
+      <thead><tr><th></th><th class="us">TubeDesk Creator</th><th>vidIQ Boost</th></tr></thead>
+      <tbody>
+        <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>$19</td></tr>
+        <tr><th>Channels</th><td class="us">5</td><td>1</td></tr>
+        <tr><th>AI credits a month</th><td class="us">None needed<small>Uses your ChatGPT or Claude</small></td><td>2,000</td></tr>
+        <tr><th>Applies fixes, with undo</th><td class="us">Yes</td><td>&mdash;</td></tr>
+      </tbody>
+    </table></div>
+    <p class="ap-note left">US list prices from vidiq.com on 22 November 2026; they may have changed. "&mdash;" means we did not find it on their site. vidIQ is a trademark of its owner; TubeDesk is not affiliated with it. <a href="compare.html">Full comparison with vidIQ and TubeBuddy</a></p>
   </section>
 
   <section class="ap-sec">
@@ -158,8 +216,8 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: You
 
   <section class="ap-end">
     <h2>See yours.</h2>
-    <div class="ap-ctas"><a class="pill" href="${APP}">Start free with Google</a></div>
-    <p class="ap-note">Free until January 12, then $9 a month.</p>
+    <div class="ap-ctas"><a class="pill big" href="${APP}">Start free with Google</a></div>
+    <p class="ap-note">Free until January 12, then $9 a month. <span data-founding>Join before then and keep Creator at $6. <b data-left>Ends January 12.</b></span></p>
   </section>
   <script>(function(){var v=document.querySelector('.demo-v video');if(!v||!('IntersectionObserver' in window))return;var m=matchMedia('(prefers-reduced-motion: reduce)');var done=false;new IntersectionObserver(function(es){es.forEach(function(e){if(m.matches)return;if(e.isIntersecting&&!done){done=true;v.play().catch(function(){});}else if(!e.isIntersecting&&!v.paused){v.pause();}});},{threshold:0.6}).observe(v);v.addEventListener('ended',function(){done=true;});})();</script>
   <script>(function(){var r=document.querySelector('.hl-row');if(!r)return;document.querySelectorAll('.pd').forEach(function(b){b.addEventListener('click',function(){var c=r.querySelector('.hl');r.scrollBy({left:(c?c.offsetWidth+20:400)*Number(b.dataset.dir),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});})();</script>` });
@@ -303,9 +361,10 @@ ${end('Connect your channel, then your AI.')}` });
 pages.push({ file: 'pricing.html', title: 'TubeDesk pricing: Free, Creator $9 a month, Agency $49', crumb: 'Pricing', desc: 'TubeDesk is free until January 12, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.', body: `
 ${hero('Simple pricing.', 'Everything is free until January 12. Then pick a plan.')}
   <section class="ap-sec first">
+    ${fclock('<b>Founding price: Creator at $6 a month, or $52.66 a year.</b> Join before January 12 and it stays that price for as long as you stay subscribed. No card needed to join.')}
     <div class="plans3">
       <div class="pl"><h2>Free</h2><p class="pr">$0</p><p class="per">forever</p><ul><li>1 channel</li><li>Your channel, read</li><li>Report and research</li><li>ChatGPT and Claude</li></ul><a class="pill ghost" href="${APP}">Start free</a></div>
-      <div class="pl pick"><h2>Creator</h2><p class="pr">$9<small>/mo</small></p><p class="per">or $79 a year</p><ul><li>5 channels</li><li>Fixes with undo</li><li>A/B title tests</li><li>Shorts and thumbnails</li></ul><a class="pill" href="${APP}">Start free</a><p class="found">Join before January 12 and keep it at <b>$6 a month</b> for as long as you stay.</p></div>
+      <div class="pl pick"><h2>Creator</h2><p class="pr">$9<small>/mo</small></p><p class="per">or $79 a year</p><ul><li>5 channels</li><li>Fixes with undo</li><li>A/B title tests</li><li>Shorts and thumbnails</li></ul><a class="pill" href="${APP}">Start free</a><p class="found">Join before January 12 and keep it at <b>$6 a month</b>, or <b>$52.66 a year</b> (about $4.39 a month), for as long as you stay.</p></div>
       <div class="pl"><h2>Agency</h2><p class="pr">$49<small>/mo</small></p><p class="per">for teams</p><ul><li>25 channels</li><li>10 team seats</li><li>100 competitors</li><li>Everything in Creator</li></ul><a class="pill ghost" href="${APP}">Start free</a></div>
     </div>
   </section>
@@ -323,7 +382,7 @@ ${sec('Questions.', `<div class="faq">
     <details><summary>What happens on January 12 if I don't pay?</summary><p>Your account moves to Free. Nothing is deleted.</p></details>
     <details><summary>Can I cancel any time?</summary><p>Yes, from Plan and billing. Your plan runs to the end of what you paid for.</p></details>
     <details><summary>Do I pay for AI credits?</summary><p>No. TubeDesk has no AI of its own; it works with the ChatGPT or Claude plan you already have.</p></details>
-    <details><summary>How does the founding price work?</summary><p>Sign up before January 12, 2027. When you choose Creator, $6 a month is applied at checkout for as long as you stay subscribed. You get 30 days' notice by email before paid plans start.</p></details>
+    <details><summary>How does the founding price work?</summary><p>Sign up before January 12, 2027. When you choose Creator, $6 a month is applied at checkout for as long as you stay subscribed. Paying yearly is $52.66, about $4.39 a month. The founding price ends at midnight Eastern time as January 12 begins. You get 30 days' notice by email before paid plans start.</p></details>
     <details><summary>Can I run it myself?</summary><p>Yes. The Mac version is free and open source: <a href="https://github.com/WealthRxAi/tubedesk">github.com/WealthRxAi/tubedesk</a>.</p></details>
   </div>`)}
 ${end()}` });
@@ -477,6 +536,55 @@ ${sec('Then test it for real.', pts([
 ]))}
 ${end('Test titles on your own channel.')}` });
 
+pages.push({ file: 'youtube-title-optimizer.html', og: 'shots/s-report.jpg', title: 'YouTube title optimizer that applies the fix | TubeDesk', crumb: 'YouTube title optimizer', desc: 'Find the YouTube titles that are not working, see a better title beside each one, apply it on YouTube with undo, and learn a week later if it worked.', body: `
+${hero('A YouTube title optimizer that makes the change.', 'TubeDesk finds the titles holding your channel back, shows a better one beside each, and changes it on YouTube when you say yes.', `<div class="ap-ctas"><a class="pill" href="${APP}">Fix my titles free</a><a class="more" href="${APP}/title-checker">Check one title, no sign-in</a></div>`)}
+  <section class="ap-sec first">${frame('s-report', 'The channel report: a score, three graded parts, and what to fix first with Fix it buttons.')}${SAMPLE}</section>
+${sec('How to fix YouTube titles that are not working.', `<ol class="steps3"><li><b>Find them</b><span>The report lists titles that are too long, too short, or still a file name, and says how many videos each problem affects.</span></li><li><b>See the before and after</b><span>Each video gets a suggested title next to the one it has now. Edit any of them, or skip a video.</span></li><li><b>Apply, then check</b><span>The new titles go to YouTube when you approve them. A week later TubeDesk compares those videos with the rest of your channel.</span></li></ol>`)}
+${sec('What makes it different from a title generator.', pts([
+  ['It starts from your channel.', 'Not a blank box. It reads the titles you already have and picks the ones worth changing.'],
+  ['It makes the change.', 'No copying and pasting into YouTube Studio, video by video.'],
+  ['One click to undo.', 'Every title goes back exactly as it was.'],
+  ['It tells you if it worked.', 'The changed videos against the rest of your channel, in a sentence. If it did not help, it says so.'],
+]))}
+${sec('What it looks for in a title.', specs([
+  ['File names left as titles', '"Short 31 FINAL" tells viewers and YouTube nothing.'],
+  ['Cut off on phones', 'Titles over about 70 characters get cut.'],
+  ['Too short to say anything', 'Titles under 20 characters.'],
+  ['The hook', 'Whether the first three words carry the subject.'],
+  ['Something specific', 'A number, a time frame or an amount.'],
+]) + `<p class="ap-note left">These are checks, not a prediction of clicks. For proof, test the title: <a href="optimize.html">A/B title tests</a> let two or three titles take turns, one a day, and keep the winner.</p>`)}
+${sec('Questions.', faq([
+  ['Is the YouTube title optimizer free?', 'Yes until January 12, 2027. After that, changing titles from TubeDesk is part of Creator at $9 a month, or $6 a month for people who joined before that date. The channel report and the one-title checker stay free.'],
+  ['Will changing a title hurt my video?', 'It can go either way, which is why TubeDesk shows the result a week later and keeps the old title so you can put it back in one click.'],
+  ['Can it change titles without asking me?', 'No. Nothing reaches YouTube until you approve it.'],
+  ['Does it work for Shorts?', 'Yes. Shorts are compared with Shorts and long videos with long videos.'],
+]))}
+${end('See which of your titles to fix.')}` });
+
+pages.push({ file: 'youtube-analytics-plain-english.html', og: 'shots/app-home.jpg', title: 'YouTube analytics in plain English | TubeDesk', crumb: 'YouTube analytics in plain English', desc: 'YouTube analytics explained in plain English: what your views, watch time and traffic sources mean, in sentences, and the one thing to fix first.', body: `
+${hero('YouTube analytics, in plain English.', 'No charts to decode. TubeDesk reads your channel and says what is happening, in sentences.', go())}
+  <section class="ap-sec first">${frame('app-home', 'The TubeDesk home screen: the channel read in sentences, the one thing to do first, and the numbers underneath.', 2880, 1800)}${SAMPLE}</section>
+${sec('What YouTube Studio shows, and what TubeDesk says.', specs([
+  ['Views', '"Views are up 18% this month."'],
+  ['Traffic sources', '"71% of your views come from YouTube search."'],
+  ['Average percentage viewed', '"Viewers watch 44% of a video."'],
+  ['A video far above the others', '"This one did 5&times; your usual."'],
+  ['Thin titles, tags, descriptions', '"Give 9 videos real titles." With a button that does it.'],
+], ['The number', 'The sentence']) + `<p class="ap-note left">Example sentences from a sample channel. Yours are written from your own YouTube Analytics numbers.</p>`)}
+${sec('Why sentences.', pts([
+  ['Hours back.', 'The question is rarely "what is my watch time". It is "what should I do". TubeDesk answers that one first.'],
+  ['One thing, not a hundred scores.', 'The fix most likely to move your channel, at the top.'],
+  ['The numbers are still there.', 'Every sentence sits on the chart it came from. Open it when you want the detail.'],
+  ['Ask your own question.', 'Connect ChatGPT or Claude and ask about your channel in your own words.'],
+]))}
+${sec('Questions.', faq([
+  ['Where do the numbers come from?', 'From your own YouTube Analytics, after you sign in with Google. TubeDesk does not estimate your private numbers.'],
+  ['How fresh are they?', 'YouTube Analytics runs about three days behind. Every screen names the last day it has.'],
+  ['Is it free?', 'Yes. The channel read and report are on the Free plan, and everything is free until January 12, 2027.'],
+  ['Do I need to understand YouTube Studio first?', 'No. If you can read a sentence, you can read your channel.'],
+]))}
+${end()}` });
+
 pages.push({ file: 'youtube-analytics-chatgpt-claude.html', og: 'shots/s-apps.jpg', title: 'YouTube analytics in ChatGPT and Claude | TubeDesk', crumb: 'YouTube analytics in ChatGPT and Claude', desc: 'Connect your YouTube channel to ChatGPT or Claude and ask about views, watch time, traffic and what to make next. Nothing changes until you approve.', body: `
 ${hero('Your YouTube analytics, in ChatGPT and Claude.', 'Ask about your channel in your own words. TubeDesk answers from your real numbers.', go('<a class="more" href="help.html#chatgpt">How to connect</a>'))}
   <section class="ap-sec first"><div class="chatstage" aria-hidden="true"><div class="m-chat"><p class="you">Where did my views come from last month?</p><p class="ai">71% came from YouTube search, mostly "medicaid lookback". Suggested videos brought 18%. Want the searches that found you?</p></div></div><p class="ap-note">Illustration.</p></section>
@@ -513,8 +621,8 @@ const HAND = {
 const handPages = [];
 for (const [f, o] of Object.entries(HAND)) {
   let t = fs.readFileSync(path.join(DOCS, f), 'utf8');
-  t = t.replace(/ {2}<header class="site">[\s\S]*?<\/header>/, header(f));
-  t = t.replace(/ {2}<footer class="site">[\s\S]*?<\/footer>(\s*<script>[\s\S]*?<\/script>)?/, footer);
+  t = t.replace(/( {2}<p class="fbar"[\s\S]*?<\/p>\n)? {2}<header class="site">[\s\S]*?<\/header>/, header(f));
+  t = t.replace(/ {2}<footer class="site">[\s\S]*?<\/footer>(\s*<script[^>]*>[\s\S]*?<\/script>)*/, footer);
   const title = o.title || t.match(/<title>([\s\S]*?)<\/title>/)[1];
   const desc = o.desc || t.match(/<meta name="description" content="([^"]*)">/)[1];
   // everything between <title> and the stylesheet is ours to write
