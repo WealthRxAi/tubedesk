@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-20 · S2-eng-tubedesk-paid-checkout · Proof that paid plans open by themselves on the paid date with production's settings unchanged (test/paid-open.test.js, 5 tests): before it no plans are listed and Agency/Managed checkout is refused without calling Stripe; from it all four offers are listed, founding members get tubedesk_founding on Creator monthly/yearly only, Agency/Managed and late joiners pay list price with the promotion-code box, Managed is per channel. No app code changed.
 - 2026-12-18 · seo/structured-data-aeo · Site: JSON-LD on every page (Organization, WebSite, SoftwareApplication with plan prices, FAQPage from each page's questions, breadcrumbs, demo VideoObject), keyword titles and descriptions under 160 characters, full share tags, legal/help pages get canonical and share tags, sitemap lastmod, robots.txt naming AI crawlers, llms.txt + llms-full.txt, 404 page, IndexNow key, "What is TubeDesk?" answer block on home. App: X-Robots-Tag noindex and robots.txt so app.gettubedesk.com does not compete with the site. Google Search Console: sitemap submitted.
 
 - 2026-12-18 · mobile-installable-web-app · TubeDesk installs from the browser: manifest and Home Screen icons, a service worker that keeps only the app's own files (never /api/, sign-in or account files) with an offline page and an "Update ready" prompt, a one-time iPhone "Add to Home Screen" hint, an Install button on Android/Chrome, and 44 pt tap targets and notch/home-indicator room on phones.
