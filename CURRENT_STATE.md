@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-21 · S2-eng-tubedesk-outliers-guide · Guide docs/guides/find-outlier-videos.md ("How to Find Outlier Videos in Your YouTube Niche", Marketing's SEO article, every feature claim checked against this README), linked from README under "What it does". Docs only, no app code.
 - 2026-12-22 · site/demo-sound · The home page demo film now has the voiceover in Salman's voice, one line under each caption, with a "Play with sound" button (it still starts muted).
 - 2026-12-21 · site/demo-voiceover · Demo film re-shot (71 s): new "A week later, it tells you if it worked." scene with a sample verdict in the app's own words, every caption held for the length of its spoken line, end card names the $6 founding price; seven jump-to steps on the home page. Voiceover recorded in Salman's HeyGen voice on the Mac Mini; ops/launch/video/render/add-voice.mjs lays it under the film (steps in ops/launch/video/demo-voiceover.md).
 - 2026-12-21 · site/conversion-gaps · Site: the promise under the home headline (plain English, nothing changes until you approve it, one click to undo); the top bar now gives the date and the days left ("Ends January 12, in 21 days."); six jump-to steps under the demo film; three example verdict cards (worked, no clear difference, got worse and undone), labelled as examples; the ChatGPT/Claude section shows the connector address with a Copy button; every inner page's closing line carries the $6 founding price. How to add a real result or quote: ops/launch/case-studies.md.
