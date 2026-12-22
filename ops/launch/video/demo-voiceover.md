@@ -19,17 +19,12 @@ The three beats are: the one thing, the fix, the result a week later.
 | Including the questions your viewers keep asking. | Including the questions your viewers keep asking. |
 | It works inside ChatGPT and Claude. | And it works inside ChatGPT and Claude, with no AI credits to buy. |
 
-## Status (2026-12-21)
+## Status (2026-12-22)
 
-- The film has the new "A week later, it tells you if it worked." scene, holds every caption for the length of its
-  spoken line, and is live on the site (71 seconds, captions only).
-- The voiceover is recorded in Salman's voice: `data/voiceovers/vo-7203f51fa3b0.mp3` on the Mac Mini (50 s). It adds
-  two closing lines: "Connect it once. Then just ask, in your own words." and "It's free until January twelfth."
+Done. The film on the site (71 seconds) has the "A week later" scene and Salman's voice, one line under each caption.
+It starts muted; "Play with sound" under it restarts it with the voice on. The recording has two closing lines beyond
+the table: "Connect it once. Then just ask, in your own words." and "It's free until January twelfth."
 
-## To finish it
-
-1. `node ops/launch/video/render/add-voice.mjs <path to vo-7203f51fa3b0.mp3>` lays each line under its caption and
-   writes `/tmp/tubedesk-demo-voiced.mp4`. Copy it over `docs/media/tubedesk-demo.mp4`.
-2. In `scripts/build-site.mjs`, change the note under the video from "No sound needed: every step is captioned on
-   screen." to "Sound on for the walkthrough; captions if you'd rather read." The video stays muted until the viewer
-   turns sound on. Run `node scripts/build-site.mjs`.
+To rebuild after re-filming: `node ops/launch/video/render/film-demo.mjs`, copy its marks.json to
+`ops/launch/video/demo-marks.json`, then `node ops/launch/video/render/add-voice.mjs <vo-7203f51fa3b0.mp3> <film>`
+and copy the result over `docs/media/tubedesk-demo.mp4`. The recording is in `data/voiceovers/` on the Mac Mini.
