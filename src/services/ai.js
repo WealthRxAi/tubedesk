@@ -50,7 +50,7 @@ function runClaudeCli(prompt, { imagePath, imagePaths = [], timeoutMs = 240_000 
 
 async function runAnthropicApi(prompt, { imagePath, imagePaths = [], system } = {}) {
   const key = getSetting('anthropic_api_key');
-  const model = getSetting('anthropic_model', 'claude-sonnet-4-5');
+  const model = getSetting('anthropic_model', 'claude-sonnet-5-6');
   const content = [];
   const images = imagePaths.length ? imagePaths : imagePath ? [imagePath] : [];
   images.forEach((file, i) => {

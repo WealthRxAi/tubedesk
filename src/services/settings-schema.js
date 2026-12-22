@@ -21,7 +21,7 @@ export const SCHEMA = [
   // ai
   S('ai_provider', 'ai', 'enum', 'Which AI writes ideas, titles and scores: the Claude Code CLI on this Mac (uses your Claude subscription), the Anthropic API, or none.', { values: ['claude-cli', 'anthropic', 'none'], default: 'claude-cli' }),
   S('anthropic_api_key', 'ai', 'secret', 'Anthropic API key (only for ai_provider "anthropic").'),
-  S('anthropic_model', 'ai', 'string', 'Model for ai_provider "anthropic".', { default: 'claude-sonnet-4-5' }),
+  S('anthropic_model', 'ai', 'string', 'Model for ai_provider "anthropic".', { default: 'claude-sonnet-5-6' }),
   S('claude_cli_model', 'ai', 'string', 'Model alias for the Claude Code CLI (blank = its default).'),
   S('claude_cli_path', 'ai', 'path', 'Path to the claude CLI.', { local: true, default: 'claude' }),
   // radar

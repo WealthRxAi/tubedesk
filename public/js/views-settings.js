@@ -108,7 +108,7 @@
         <label class="f">Claude CLI path (if not on PATH)<input id="claude_cli_path" value="${s.claude_cli_path || ''}" placeholder="claude"></label>
         <label class="f">Claude CLI model (optional)<input id="claude_cli_model" value="${s.claude_cli_model || ''}" placeholder="leave blank for default"></label>
         <label class="f">Anthropic API key (only for the API provider)<input id="anthropic_api_key" value="${s.anthropic_api_key || ''}"></label>
-        <label class="f">Anthropic model<input id="anthropic_model" value="${s.anthropic_model || ''}" placeholder="claude-sonnet-4-5"></label></div></div></div>
+        <label class="f">Anthropic model<input id="anthropic_model" value="${s.anthropic_model || ''}" placeholder="claude-sonnet-5-6"></label></div></div></div>
       <div class="grid g3" style="margin-top:14px"><div class="card"><h2>Defaults & jobs</h2><div class="form cols">
         <label class="f">Default country<input id="default_country" value="${s.default_country || 'US'}"></label>
         <label class="f">Daily quota limit (units)<input id="yt_quota_limit" type="number" value="${s.yt_quota_limit || 10000}"></label>
