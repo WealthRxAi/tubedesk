@@ -73,7 +73,7 @@ export function jsonLd({ file, title, desc, body, crumb, docs }) {
     const up = videoDate(docs);
     if (up) graph.push({ '@type': 'VideoObject', '@id': SITE + '#demo', name: 'TubeDesk demo: read a channel, fix one thing, undo it',
       description: 'The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button.',
-      thumbnailUrl: SITE + 'media/tubedesk-demo.jpg', contentUrl: SITE + 'media/tubedesk-demo.mp4', uploadDate: up, duration: 'PT1M5S', publisher: { '@id': SITE + '#org' } });
+      thumbnailUrl: SITE + 'media/tubedesk-demo.jpg', contentUrl: SITE + 'media/tubedesk-demo.mp4', uploadDate: up, duration: 'PT1M11S', publisher: { '@id': SITE + '#org' } });
   }
   return `<script type="application/ld+json">${json({ '@context': 'https://schema.org', '@graph': graph })}</script>`;
 }

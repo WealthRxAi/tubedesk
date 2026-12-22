@@ -25,12 +25,13 @@ Sample channel.
 ## See it work in a minute.
 
 0:03 It reads your channel
-0:13 The one thing to fix
-0:24 The fix, before and after
+0:12 The one thing to fix
+0:23 The fix, before and after
 0:34 You press the button. Undo
-0:41 What to make next
-0:50 In ChatGPT and Claude
-The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound needed: every step is captioned on screen. Pick a step to jump to it.
+0:41 A week later: did it work?
+0:48 What to make next
+0:56 In ChatGPT and Claude
+The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, changes YouTube only when you press the button, and a week later says whether it worked. No sound needed: every step is captioned on screen. Pick a step to jump to it.
 
 ## A week later, you see if it worked.
 

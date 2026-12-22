@@ -124,13 +124,14 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: You
     <figure class="demo-v"><video src="media/tubedesk-demo.mp4" poster="media/tubedesk-demo.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-describedby="demo-say"></video></figure>
     <ol class="chap" aria-label="What the film shows">
       <li><button type="button" data-t="3"><b>0:03</b> It reads your channel</button></li>
-      <li><button type="button" data-t="13"><b>0:13</b> The one thing to fix</button></li>
-      <li><button type="button" data-t="24"><b>0:24</b> The fix, before and after</button></li>
+      <li><button type="button" data-t="12"><b>0:12</b> The one thing to fix</button></li>
+      <li><button type="button" data-t="23"><b>0:23</b> The fix, before and after</button></li>
       <li><button type="button" data-t="34"><b>0:34</b> You press the button. Undo</button></li>
-      <li><button type="button" data-t="41"><b>0:41</b> What to make next</button></li>
-      <li><button type="button" data-t="50"><b>0:50</b> In ChatGPT and Claude</button></li>
+      <li><button type="button" data-t="41"><b>0:41</b> A week later: did it work?</button></li>
+      <li><button type="button" data-t="48"><b>0:48</b> What to make next</button></li>
+      <li><button type="button" data-t="56"><b>0:56</b> In ChatGPT and Claude</button></li>
     </ol>
-    <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound needed: every step is captioned on screen. Pick a step to jump to it.</p>
+    <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, changes YouTube only when you press the button, and a week later says whether it worked. No sound needed: every step is captioned on screen. Pick a step to jump to it.</p>
   </section>
 
 ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section class="ap-sec" id="ai">
