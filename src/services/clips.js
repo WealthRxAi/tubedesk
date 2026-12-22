@@ -425,6 +425,15 @@ export async function cancel(clipId) {
   return { ...getClip(clipId), notes };
 }
 
+/** Cancel one queue item that has not started (waiting) or that failed. A post already uploading or done is left alone. */
+export function cancelQueueItem(id, reason = null) {
+  const q = db.prepare('SELECT * FROM publish_queue WHERE id = ?').get(id);
+  if (!q) throw httpErr(404, 'queue item not found');
+  if (!['waiting', 'failed'].includes(q.status)) throw httpErr(409, `It is ${q.status} — only waiting or failed items can be cancelled.`);
+  db.prepare("UPDATE publish_queue SET status = 'cancelled', note = ? WHERE id = ?").run(reason || 'Cancelled before it ran.', id);
+  return getQueueItem(id);
+}
+
 export function getQueueItem(id) { const q = db.prepare('SELECT * FROM publish_queue WHERE id = ?').get(id); return q && { ...q, params: JSON.parse(q.params_json), params_json: undefined }; }
 export function queue({ channelId = null, limit = 50 } = {}) {
   return db.prepare(`SELECT id FROM publish_queue ${channelId ? 'WHERE channel_id = ?' : ''} ORDER BY id DESC LIMIT ?`).all(...(channelId ? [channelId, limit] : [limit])).map(r => getQueueItem(r.id));

@@ -517,6 +517,7 @@ api.post('/shorts/clip/:id/publish-now', w(async (req, res) => res.json(await cl
 api.post('/shorts/clip/:id/cancel', w(async (req, res) => res.json(await clips.cancel(Number(req.params.id)))));
 api.get('/publish-queue', (req, res) => res.json(clips.queue({ channelId: req.query.channel || null })));
 api.post('/publish-queue/run', w(async (req, res) => res.json(await clips.processQueue())));
+api.post('/publish-queue/:id/cancel', (req, res) => { try { res.json(clips.cancelQueueItem(Number(req.params.id), req.body?.reason || null)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); } });
 api.get('/slots/:channel', (req, res) => res.json({ next: slots.bestSlots(req.params.channel, { format: req.query.format || null, count: Number(req.query.count || 5) }), grid: slots.slotGrid(req.params.channel, { format: req.query.format || null }) }));
 api.get('/transcripts/:video', (req, res) => { const t = transcribe.cached(req.params.video); t ? res.json(t) : res.status(404).json({ error: 'no transcript yet' }); });
 api.post('/transcripts/:video', w(async (req, res) => { const t = await transcribe.transcriptFor(req.params.video, { allowCaptions: req.body?.captions === true }); t ? res.json(t) : res.status(404).json({ error: 'No source file and captions not allowed/available.' }); }));
