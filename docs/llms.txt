@@ -38,6 +38,7 @@ Key facts:
 - [YouTube title optimizer that applies the fix](https://gettubedesk.com/youtube-title-optimizer.html): Find the YouTube titles that are not working, see a better title beside each one, apply it on YouTube with undo, and learn a week later if it worked.
 - [YouTube analytics in plain English](https://gettubedesk.com/youtube-analytics-plain-english.html): YouTube analytics explained in plain English: what your views, watch time and traffic sources mean, in sentences, and the one thing to fix first.
 - [YouTube analytics in ChatGPT and Claude](https://gettubedesk.com/youtube-analytics-chatgpt-claude.html): Connect your YouTube channel to ChatGPT or Claude and ask about views, watch time, traffic and what to make next. Nothing changes until you approve.
+- [How to find outlier videos in your YouTube niche](https://gettubedesk.com/guides/find-outlier-videos.html): An outlier is a video doing several times its channel's usual views. How to find them in your niche for free with TubeDesk, and what to do next.
 
 ## Optional
 

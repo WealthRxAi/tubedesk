@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-22 · S2-eng-tubedesk-outliers-sitemap · The outliers guide is now a generated site page at the same address (guides/find-outlier-videos.html) with the site header, footer, search and share tags; it is in the sitemap, llms.txt, llms-full.txt and the footer's Free column. The Jekyll-rendered docs/guides/find-outlier-videos.md is removed; README links the live page. Nested generated pages get <base href="/">.
 - 2026-12-21 · S2-eng-tubedesk-outliers-guide · Guide docs/guides/find-outlier-videos.md ("How to Find Outlier Videos in Your YouTube Niche", Marketing's SEO article, every feature claim checked against this README), linked from README under "What it does". Docs only, no app code.
 - 2026-12-22 · site/demo-sound · The home page demo film now has the voiceover in Salman's voice, one line under each caption, with a "Play with sound" button (it still starts muted).
 - 2026-12-21 · site/demo-voiceover · Demo film re-shot (71 s): new "A week later, it tells you if it worked." scene with a sample verdict in the app's own words, every caption held for the length of its spoken line, end card names the $6 founding price; seven jump-to steps on the home page. Voiceover recorded in Salman's HeyGen voice on the Mac Mini; ops/launch/video/render/add-voice.mjs lays it under the film (steps in ops/launch/video/demo-voiceover.md).

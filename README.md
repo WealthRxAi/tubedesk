@@ -42,7 +42,7 @@ Free and open source. If it helps your channel, a star helps other creators find
 
 ## What it does
 
-New to outliers? Start with the guide: [How to find outlier videos in your YouTube niche](docs/guides/find-outlier-videos.md).
+New to outliers? Start with the guide: [How to find outlier videos in your YouTube niche](https://gettubedesk.com/guides/find-outlier-videos.html).
 
 | Area | Features | Data source |
 |---|---|---|
