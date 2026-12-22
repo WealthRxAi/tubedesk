@@ -122,15 +122,17 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: You
   <section class="ap-sec" id="demo">
     <div class="ap-head"><h2>See it work in a minute.</h2></div>
     <figure class="demo-v"><video src="media/tubedesk-demo.mp4" poster="media/tubedesk-demo.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-describedby="demo-say"></video></figure>
+    <p class="snd-row"><button type="button" class="snd">Play with sound</button></p>
     <ol class="chap" aria-label="What the film shows">
       <li><button type="button" data-t="3"><b>0:03</b> It reads your channel</button></li>
-      <li><button type="button" data-t="13"><b>0:13</b> The one thing to fix</button></li>
-      <li><button type="button" data-t="24"><b>0:24</b> The fix, before and after</button></li>
+      <li><button type="button" data-t="12"><b>0:12</b> The one thing to fix</button></li>
+      <li><button type="button" data-t="23"><b>0:23</b> The fix, before and after</button></li>
       <li><button type="button" data-t="34"><b>0:34</b> You press the button. Undo</button></li>
-      <li><button type="button" data-t="41"><b>0:41</b> What to make next</button></li>
-      <li><button type="button" data-t="50"><b>0:50</b> In ChatGPT and Claude</button></li>
+      <li><button type="button" data-t="41"><b>0:41</b> A week later: did it work?</button></li>
+      <li><button type="button" data-t="48"><b>0:48</b> What to make next</button></li>
+      <li><button type="button" data-t="56"><b>0:56</b> In ChatGPT and Claude</button></li>
     </ol>
-    <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, and changes YouTube only when you press the button. No sound needed: every step is captioned on screen. Pick a step to jump to it.</p>
+    <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, changes YouTube only when you press the button, and a week later says whether it worked. Sound on for the walkthrough, or read the captions. Pick a step to jump to it.</p>
   </section>
 
 ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section class="ap-sec" id="ai">
@@ -235,7 +237,7 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
     <p class="ap-note">Free until January 12, then $9 a month. <span data-founding>Join before then and keep Creator at $6. <b data-left>Ends January 12.</b></span></p>
   </section>
   <script>(function(){var v=document.querySelector('.demo-v video');if(!v||!('IntersectionObserver' in window))return;var m=matchMedia('(prefers-reduced-motion: reduce)');var done=false;new IntersectionObserver(function(es){es.forEach(function(e){if(m.matches)return;if(e.isIntersecting&&!done){done=true;v.play().catch(function(){});}else if(!e.isIntersecting&&!v.paused){v.pause();}});},{threshold:0.6}).observe(v);v.addEventListener('ended',function(){done=true;});})();</script>
-  <script>(function(){var v=document.querySelector('.demo-v video');document.querySelectorAll('.chap button').forEach(function(b){b.addEventListener('click',function(){if(!v)return;v.currentTime=Number(b.dataset.t);v.play().catch(function(){});v.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.copy,done=function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy';},1600);};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){});else{var r=document.createRange();r.selectNodeContents(document.getElementById('mcp-url'));var s=getSelection();s.removeAllRanges();s.addRange(r);}});});})();</script>
+  <script>(function(){var v=document.querySelector('.demo-v video'),s=document.querySelector('.snd');if(v&&s){s.addEventListener('click',function(){v.muted=false;v.volume=1;v.currentTime=0;v.play().catch(function(){});});v.addEventListener('volumechange',function(){s.parentNode.hidden=!v.muted;});}})();(function(){var v=document.querySelector('.demo-v video');document.querySelectorAll('.chap button').forEach(function(b){b.addEventListener('click',function(){if(!v)return;v.currentTime=Number(b.dataset.t);v.play().catch(function(){});v.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.copy,done=function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy';},1600);};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){});else{var r=document.createRange();r.selectNodeContents(document.getElementById('mcp-url'));var s=getSelection();s.removeAllRanges();s.addRange(r);}});});})();</script>
   <script>(function(){var r=document.querySelector('.hl-row');if(!r)return;document.querySelectorAll('.pd').forEach(function(b){b.addEventListener('click',function(){var c=r.querySelector('.hl');r.scrollBy({left:(c?c.offsetWidth+20:400)*Number(b.dataset.dir),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});})();</script>` });
 
 // ---------- shared parts for the inner pages (Apple product-page pattern) ----------
