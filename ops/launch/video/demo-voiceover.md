@@ -19,11 +19,17 @@ The three beats are: the one thing, the fix, the result a week later.
 | Including the questions your viewers keep asking. | Including the questions your viewers keep asking. |
 | It works inside ChatGPT and Claude. | And it works inside ChatGPT and Claude, with no AI credits to buy. |
 
+## Status (2026-12-21)
+
+- The film has the new "A week later, it tells you if it worked." scene, holds every caption for the length of its
+  spoken line, and is live on the site (71 seconds, captions only).
+- The voiceover is recorded in Salman's voice: `data/voiceovers/vo-7203f51fa3b0.mp3` on the Mac Mini (50 s). It adds
+  two closing lines: "Connect it once. Then just ask, in your own words." and "It's free until January twelfth."
+
 ## To finish it
 
-1. Generate the lines above in HeyGen with the voice ID, one audio file, about 60 seconds.
-2. Add the new "A week later" scene to `render/film-demo.mjs` after "Done. You can undo it any time." The sample
-   channel must show a sample verdict, labelled "Sample data" like every other scene.
-3. Lay the audio under the film with ffmpeg, keep the captions, and replace `docs/media/tubedesk-demo.mp4`.
-4. In `scripts/build-site.mjs`, change the note under the video from "No sound." to "Sound on for the walkthrough;
-   captions if you'd rather read." The video stays muted until the viewer turns sound on.
+1. `node ops/launch/video/render/add-voice.mjs <path to vo-7203f51fa3b0.mp3>` lays each line under its caption and
+   writes `/tmp/tubedesk-demo-voiced.mp4`. Copy it over `docs/media/tubedesk-demo.mp4`.
+2. In `scripts/build-site.mjs`, change the note under the video from "No sound needed: every step is captioned on
+   screen." to "Sound on for the walkthrough; captions if you'd rather read." The video stays muted until the viewer
+   turns sound on. Run `node scripts/build-site.mjs`.
