@@ -532,3 +532,7 @@ header.site nav .links.open { border: 0 !important; box-shadow: 0 20px 50px -20p
   .cmp tbody th, .cmp thead th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; max-width: 104px; }
   .conn-url code { font-size: 13px; } .conn { padding: 18px 16px; }
 }
+/* The demo starts muted, so offer the sound */
+.snd-row { margin: 18px 0 0; } .snd-row[hidden] { display: none; }
+.snd { font: inherit; font-size: 16px; font-weight: 600; color: #fff; background: var(--cobalt); border: 0; border-radius: 999px; padding: 11px 20px; min-height: 44px; cursor: pointer; }
+.snd:hover { background: var(--cobalt-deep); }
