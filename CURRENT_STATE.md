@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-23 · S2-eng-td-greeting-fix · One greeting rule for every email (src/cloud/email.js greeting()): "Hi <first name>," only when the name looks like a person's; channel names ("The ...", "A ..."), handles ("@..."), names starting with a digit, blank names and Brand Account relay addresses get "Hi there,". The owner's test email used the old first-word split and now uses the same rule. Tests cover empty, one-word, "The ..." and the test email.
 - 2026-12-22 · S2-eng-tubedesk-outliers-sitemap · The outliers guide is now a generated site page at the same address (guides/find-outlier-videos.html) with the site header, footer, search and share tags; it is in the sitemap, llms.txt, llms-full.txt and the footer's Free column. The Jekyll-rendered docs/guides/find-outlier-videos.md is removed; README links the live page. Nested generated pages get <base href="/">.
 - 2026-12-21 · S2-eng-tubedesk-outliers-guide · Guide docs/guides/find-outlier-videos.md ("How to Find Outlier Videos in Your YouTube Niche", Marketing's SEO article, every feature claim checked against this README), linked from README under "What it does". Docs only, no app code.
 - 2026-12-22 · site/demo-sound · The home page demo film now has the voiceover in Salman's voice, one line under each caption, with a "Play with sound" button (it still starts muted).

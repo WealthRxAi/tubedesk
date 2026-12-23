@@ -480,3 +480,24 @@ test('emails greet a person by first name and a Brand Account or channel name pl
   assert.equal(await greet({ name: 'Unseen Map', email: 'unseen-map-1234@pages.plusgoogle.com' }), 'Hi there,');
   assert.equal(await greet({ name: '' }), 'Hi there,');
 });
+
+test('every email greeting, the paid notice and the owner test email included, uses a real first name or "Hi there,"', async () => {
+  process.env.TUBEDESK_RESEND_API_KEY = 're_test_key';
+  const welcome = async name => { mail.length = 0; await email.sendWelcome(account({ name })); return mail.at(-1).body.text.split('\n')[0]; };
+  const testMail = async name => { mail.length = 0; await email.sendTestEmail('owner@example.com', { name }); return mail.at(-1).body.text.split('\n')[0]; };
+  for (const send of [welcome, testMail]) {
+    assert.equal(await send(''), 'Hi there,', 'empty name');
+    assert.equal(await send('   '), 'Hi there,', 'blank name');
+    assert.equal(await send(undefined), 'Hi there,', 'no name');
+    assert.equal(await send('Maya'), 'Hi Maya,', 'one-word name');
+    assert.equal(await send('  Maya   Lopez '), 'Hi Maya,', 'extra spaces');
+    assert.equal(await send('The Unseen Map'), 'Hi there,', 'channel name starting with The');
+    assert.equal(await send('THE UNSEEN MAP'), 'Hi there,', 'The in capitals');
+    assert.equal(await send('The'), 'Hi there,', 'just The');
+    assert.equal(await send('A Cozy Corner'), 'Hi there,', 'channel name starting with A');
+    assert.equal(await send('@unseenmap'), 'Hi there,', 'a handle is not a first name');
+    assert.equal(await send('2Minute Recipes'), 'Hi there,', 'a name starting with a digit is a channel');
+    assert.equal(await send('José Ortiz'), 'Hi José,', 'accented first names are kept');
+  }
+  assert.equal(email.greeting({ name: 'Maya Lopez', email: 'x-1@pages.plusgoogle.com' }), 'Hi there,', 'a Brand Account relay address is never greeted by name');
+});
