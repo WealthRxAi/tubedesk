@@ -31,7 +31,7 @@ const footer = `  <footer class="site">
     <div class="foot-cols">
       <div><b>Product</b><a href="features.html">All features</a><a href="analytics.html">Analytics dashboard</a><a href="research.html">Research</a><a href="optimize.html">Fixes and tests</a><a href="create.html">Shorts and thumbnails</a><a href="ai.html">ChatGPT and Claude</a></div>
       <div><b>Plans</b><a href="pricing.html">Pricing</a><a href="compare.html">Compare with vidIQ and TubeBuddy</a><a href="vidiq-alternative.html">vidIQ alternative</a><a href="tubebuddy-alternative.html">TubeBuddy alternative</a></div>
-      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-title-optimizer.html">YouTube title optimizer</a><a href="youtube-analytics-plain-english.html">Analytics in plain English</a><a href="youtube-analytics-chatgpt-claude.html">Analytics in ChatGPT and Claude</a></div>
+      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-title-optimizer.html">YouTube title optimizer</a><a href="youtube-analytics-plain-english.html">Analytics in plain English</a><a href="youtube-analytics-chatgpt-claude.html">Analytics in ChatGPT and Claude</a><a href="guides/find-outlier-videos.html">Find outlier videos</a></div>
       <div><b>Company</b><a href="help.html">Help</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="mailto:support@gettubedesk.com">Contact</a><a href="https://github.com/WealthRxAi/tubedesk">GitHub</a></div>
     </div>
     <p>&copy; 2026 LLCreativity LLC. TubeDesk uses YouTube API Services. TubeDesk is not affiliated with or endorsed by YouTube, Google, OpenAI or Anthropic. YouTube is a trademark of Google LLC.</p>
@@ -54,7 +54,7 @@ const page = ({ file, title, desc, body, og = 'shots/app-home.jpg', ogAlt, crumb
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+${file.includes('/') ? '<base href="/">\n' : ''}<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
 ${headTags({ file, title, desc, og, ogAlt })}
 ${jsonLd({ file, title, desc, body, crumb, docs: DOCS })}
@@ -629,7 +629,46 @@ ${sec('Questions.', faq([
 ]))}
 ${end('Connect your channel, then your AI.')}` });
 
-for (const p of pages) fs.writeFileSync(path.join(DOCS, p.file), page(p));
+// Guide: Marketing's "find outlier videos" text (was docs/guides/find-outlier-videos.md, rendered by Jekyll without the
+// site's header, footer or search tags). Same address as before, so existing links keep working.
+pages.push({ file: 'guides/find-outlier-videos.html', og: 'screenshots/radar.jpg', ogAlt: 'TubeDesk virality radar scoring title and thumbnail variants', title: 'How to find outlier videos in your YouTube niche | TubeDesk', crumb: 'Find outlier videos', desc: 'An outlier is a video doing several times its channel\'s usual views. How to find them in your niche for free with TubeDesk, and what to do next.', body: `
+  <article class="legal guide">
+  <h1>How to find outlier videos in your YouTube niche (free, self-hosted)</h1>
+  <p class="lead">An outlier is a video doing several times its channel's usual views. Here's how to find them in your niche for free with TubeDesk, and what to do next.</p>
+
+  <h2>What an outlier is</h2>
+  <p>An outlier is a video that gets far more views than its channel normally does. A channel that usually gets 5,000 views per video and suddenly has one at 60,000 has found a topic or a package the audience wanted. Raw view counts hide this: a 60,000-view video is ordinary on a big channel and a signal on a small one. So the useful measure is views divided by the channel's median.</p>
+
+  <h2>Two ways to measure it</h2>
+  <ol>
+    <li><b>Views &divide; channel median (per format).</b> Compare Shorts with Shorts and long videos with long videos, or Shorts will swamp the median.</li>
+    <li><b>Views &divide; subscribers, plus velocity.</b> For channels you don't track yet, a video with many more views than the channel has subscribers, gaining fast, is a breakout.</li>
+  </ol>
+
+  <h2>Doing it in TubeDesk</h2>
+  <ol>
+    <li><b>Install.</b> You need Node 20+ and a Google Cloud project with the YouTube Data API v3 and YouTube Analytics API (<a href="https://github.com/WealthRxAi/tubedesk#setup-once-10-minutes">setup steps</a>).
+      <pre><code>git clone https://github.com/WealthRxAi/tubedesk
+cd tubedesk
+npm install &amp;&amp; npm start   # open http://localhost:4949</code></pre></li>
+    <li><b>Add your channel and competitors.</b> Under Channels, <b>Connect with Google</b> adds the channels you own. Then add 5 to 10 competitors by handle or URL under <b>Competitors</b>.</li>
+    <li><b>Open Outliers.</b> TubeDesk lists videos across your channel and the competitors, ranked by views &divide; channel median, per format.</li>
+    <li><b>Use the breakout finder.</b> Search a topic to surface videos with high views &divide; subscribers and fast velocity from channels you don't watch yet.</li>
+    <li><b>Let the daily snapshot watch for you.</b> Competitors get a daily snapshot, so a new 3&times; breakout on a channel you watch shows up as an alert in the app.</li>
+  </ol>
+
+  <h2>What to do with an outlier</h2>
+  <p>Don't copy the title. Ask why it won: the topic, the promise in the title, or the thumbnail. TubeDesk's title structure analysis (under <b>Trending &amp; niches</b>) shows the pattern without copying wording.</p>
+  <p>Then write 2 to 8 of your own title and thumbnail options and score them in the <b>virality radar</b> before you publish. It predicts views against your usual and shows an 80% range, calibrated on your own channel's history.</p>
+  <figure class="shot"><img src="screenshots/radar.jpg" alt="TubeDesk virality radar scoring title and thumbnail variants" width="1168" height="1230" loading="lazy"></figure>
+
+  <h2>Why self-hosted</h2>
+  <p>Your channel data, API keys and competitor lists stay on your machine. It's free and MIT-licensed; the cost is your own YouTube API quota, which TubeDesk tracks with a quota meter and a response cache.</p>
+  <p>Rather not install anything? The hosted app at <a href="${APP}">app.gettubedesk.com</a> reads your channel with a Google sign-in, and <a href="${APP}/check">the free channel check</a> needs no sign-up.</p>
+  <p>Star the repo if it helps, and open an issue with what you'd want next: <a href="https://github.com/WealthRxAi/tubedesk">github.com/WealthRxAi/tubedesk</a>.</p>
+  </article>` });
+
+for (const p of pages) { fs.mkdirSync(path.dirname(path.join(DOCS, p.file)), { recursive: true }); fs.writeFileSync(path.join(DOCS, p.file), page(p)); }
 // hand-written pages: the shared header and footer, and the same search and share tags as the generated pages
 const HAND = {
   'help.html': { title: 'TubeDesk help: connect ChatGPT and Claude, undo, delete', crumb: 'Help' },
