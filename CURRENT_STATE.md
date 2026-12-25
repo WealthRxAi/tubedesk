@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-25 · S2-eng-td-lockin-check · New public GET /api/launch says whether the founding-price lock-in is switched on (lockInOpen) and names any missing setting (free_launch_off, paid_date, too_close_to_paid_date, stripe_keys, creator_month_price, founding_coupon); no keys or price ids. Lets a check confirm the Plan and billing card shows without signing in.
 - 2026-12-22 · S2-eng-tubedesk-outliers-sitemap · The outliers guide is now a generated site page at the same address (guides/find-outlier-videos.html) with the site header, footer, search and share tags; it is in the sitemap, llms.txt, llms-full.txt and the footer's Free column. The Jekyll-rendered docs/guides/find-outlier-videos.md is removed; README links the live page. Nested generated pages get <base href="/">.
 - 2026-12-21 · S2-eng-tubedesk-outliers-guide · Guide docs/guides/find-outlier-videos.md ("How to Find Outlier Videos in Your YouTube Niche", Marketing's SEO article, every feature claim checked against this README), linked from README under "What it does". Docs only, no app code.
 - 2026-12-22 · site/demo-sound · The home page demo film now has the voiceover in Salman's voice, one line under each caption, with a "Play with sound" button (it still starts muted).

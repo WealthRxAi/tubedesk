@@ -158,3 +158,43 @@ test('plan facts in the upgrade sentence match the plan table', () => {
     assert.equal(plans.routeNeeds(...route)?.plan, 'creator', route.join(' '));
   }
 });
+
+// /api/launch: a check that needs no sign-in, so an agent can confirm the Plan and billing card will show before the
+// founding-price email goes out. It names missing settings only, never a key or a price id.
+test('lock-in readiness: open when every setting is there, and names each one that is missing', () => {
+  const paid = launch(25);
+  const r = billing.lockInReadiness();
+  assert.deepEqual(r, { lockInOpen: true, missing: [], freeLaunch: true, paidFrom: new Date(paid).toISOString(), intervals: ['month', 'year'], foundingPrice: { creatorMonth: '$6', creatorYear: '$52.66' } });
+  // it agrees with the offer a fresh free founding member gets
+  assert.ok(billing.lockInOffer(account()));
+
+  launch(25, { coupon: '' });
+  assert.deepEqual(billing.lockInReadiness().missing, ['founding_coupon']);
+
+  launch(1);
+  assert.deepEqual(billing.lockInReadiness().missing, ['too_close_to_paid_date']);
+
+  const key = process.env.TUBEDESK_STRIPE_PRICE_CREATOR_MONTH; delete process.env.TUBEDESK_STRIPE_PRICE_CREATOR_MONTH;
+  launch(25);
+  try { assert.deepEqual(billing.lockInReadiness().missing, ['creator_month_price']); } finally { process.env.TUBEDESK_STRIPE_PRICE_CREATOR_MONTH = key; }
+
+  endLaunch();
+  assert.deepEqual(billing.lockInReadiness(), { lockInOpen: false, missing: ['free_launch_off', 'paid_date', 'founding_coupon'], freeLaunch: false, paidFrom: null, intervals: ['month', 'year'], foundingPrice: { creatorMonth: '$6', creatorYear: '$52.66' } });
+
+  process.env.TUBEDESK_LAUNCH_PLAN = 'creator'; process.env.TUBEDESK_PAID_FROM = new Date(Date.now() - DAY).toISOString(); process.env.TUBEDESK_STRIPE_FOUNDING_COUPON = 'tubedesk_founding';
+  try { assert.deepEqual(billing.lockInReadiness().missing, ['paid_plans_already_open']); } finally { endLaunch(); }
+});
+
+test('GET /api/launch answers without a sign-in and never shows a key or price id', async () => {
+  launch(25);
+  const { createCloudApp } = await import('../src/cloud/app.js');
+  const srv = await new Promise(r => { const s = createCloudApp().listen(0, '127.0.0.1', () => r(s)); });
+  try {
+    const res = await fetch(`http://127.0.0.1:${srv.address().port}/api/launch`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    const text = await res.text();
+    assert.equal(JSON.parse(text).lockInOpen, true);
+    for (const secret of ['sk_test_key', 'whsec_x', 'price_creator_m', 'price_creator_y', 'tubedesk_founding']) assert.ok(!text.includes(secret), secret);
+  } finally { srv.close(); endLaunch(); }
+});
