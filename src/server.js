@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getSetting, DATA_DIR, closeAll } from './db.js';
 import { api, oauthCallback } from './routes/api.js';
+import { tiktokQueue } from './routes/tiktok-queue.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { servePublic, recoverJobs, adoptLegacyInstagram } from './services/publish.js';
 import { recoverAfterRestart } from './services/clips.js';
@@ -73,6 +74,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use('/api/tiktok/queue', tiktokQueue);
 app.use('/api', api);
 app.use(oauthCallback());
 app.use('/data/thumbs', express.static(path.join(DATA_DIR, 'thumbs')));

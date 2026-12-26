@@ -46,17 +46,25 @@ export function status() {
 
 // ---- HeyGen ----
 function hgKey() { const k = getSetting('heygen_api_key', ''); if (!k) throw new Error('HeyGen is not configured. Paste your API key in Settings → Voiceover (HeyGen → Settings → Subscriptions → API).'); return k; }
-async function hg(pathname, init = {}) {
-  const res = await fetch(`${HG_BASE()}${pathname}`, { ...init, headers: { 'x-api-key': hgKey(), 'content-type': 'application/json', ...(init.headers || {}) } });
+export async function hg(pathname, init = {}) {
+  const headers = Object.fromEntries(Object.entries({ 'x-api-key': hgKey(), 'content-type': 'application/json', ...(init.headers || {}) }).filter(([, v]) => v !== undefined && v !== null)); // content-type: undefined lets fetch set a multipart boundary
+  const res = await fetch(`${HG_BASE()}${pathname}`, { ...init, headers });
   const text = await res.text(); let j = null; try { j = JSON.parse(text); } catch { /* not json */ }
   if (!res.ok) throw new Error(j?.error?.message || j?.message || j?.error || `HeyGen ${res.status}: ${text.slice(0, 200)}`);
   return j;
 }
 /** HeyGen voices: the user's clones first (those are the ones /v3 TTS accepts). */
 export async function heygenVoices() {
-  const j = await hg('/v2/voices');
-  const list = (j.data?.voices || j.voices || []).map(v => ({ id: v.voice_id, name: v.name, language: v.language, gender: v.gender, cloned: !!(v.is_clone ?? v.cloned ?? false), preview: v.preview_audio || null }));
-  return list.sort((a, b) => (b.cloned - a.cloned) || a.name.localeCompare(b.name));
+  // /v2/voices was retired; /v3/voices pages with next_token. Clones (type "private"/is_clone) come first.
+  const out = []; let token = null;
+  for (let page = 0; page < 10; page++) {
+    const j = await hg(`/v3/voices?limit=100${token ? `&token=${encodeURIComponent(token)}` : ''}`);
+    const arr = Array.isArray(j.data) ? j.data : (j.data?.voices || j.voices || []);
+    for (const v of arr) out.push({ id: v.voice_id || v.id, name: v.name || v.display_name || '', language: v.language || v.locale || null, gender: v.gender || null, cloned: !!(v.is_clone ?? v.cloned ?? (v.type === 'private' || v.ownership === 'private')), preview: v.preview_audio_url || v.preview_audio || null });
+    token = j.next_token || j.data?.next_token || null;
+    if (!(j.has_more ?? j.data?.has_more) || !token) break;
+  }
+  return out.filter(v => v.id).sort((a, b) => (b.cloned - a.cloned) || String(a.name).localeCompare(String(b.name)));
 }
 export async function heygenQuota() { const j = await hg('/v2/user/remaining_quota'); const d = j.data || j; return { remaining: d.remaining_quota, details: d.details || null, credits: d.remaining_quota != null ? +(d.remaining_quota / 60).toFixed(1) : null }; }
 export function heygenWords(j) { return (j.original_words || j.words || []).map(w => ({ word: w.text, start: +(+w.start_time).toFixed(3), end: +(+w.end_time).toFixed(3) })).filter(w => w.word && !/^\s*$/.test(w.word)); }

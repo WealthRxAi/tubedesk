@@ -8,6 +8,8 @@ import * as remote from './services/remote.js';
 import { servePublic } from './services/publish.js';
 import { TOOLS, createToolRunner, handleMcpMessage } from '../mcp/tools.js';
 import { openapi } from './services/openapi.js';
+import * as approvals from './services/approvals.js';
+import './services/sponsors.js'; // registers the sponsor executors with the approval queue
 
 const localPort = () => Number(process.env.PORT || getSetting('port', 4949));
 
@@ -159,6 +161,26 @@ export function createPublicApp() {
     res.sendFile(file);
   });
 
+  // ---- owner approvals: one-time links sent to the owner's phone (the token is the key; only its hash is stored) ----
+  const noStore = (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex'); next(); };
+  app.get('/approve/:token', limit(120, 600e3), noStore, (req, res) => {
+    const a = approvals.publicView(req.params.token);
+    res.status(a ? 200 : 404).type('html').send(a ? decisionPage(a, req.params.token) : page('Expired', '<h1>This link has expired</h1><p class="mini">Open TubeDesk on your Mac → Agent desks to see the queue.</p>'));
+  });
+  app.get('/approve/:token/preview', limit(240, 600e3), noStore, (req, res) => {
+    const file = approvals.previewFileFor(req.params.token);
+    if (!file) return res.status(404).send('no preview');
+    res.sendFile(file);
+  });
+  app.post('/approve/:token', limit(60, 600e3), noStore, async (req, res) => {
+    const row = approvals.byToken(req.params.token);
+    if (!row) return res.status(404).type('html').send(page('Expired', '<h1>This link has expired</h1>'));
+    const decision = String(req.body?.decision || '');
+    if (!['approve', 'deny'].includes(decision)) return res.status(400).type('html').send(decisionPage(approvals.publicView(req.params.token), req.params.token, 'Choose Approve or Deny.'));
+    try { await approvals.decide(row, decision === 'approve', { via: 'phone' }); } catch (e) { /* already decided: show the current state */ }
+    res.type('html').send(decisionPage(approvals.publicView(req.params.token), req.params.token));
+  });
+
   app.use((req, res) => res.status(404).json({ error: 'not found' }));
   app.use((err, req, res, next) => { res.status(err.status && err.status < 500 ? err.status : 500).json({ error: err.status && err.status < 500 ? err.message : 'internal error' }); });
   return app;
@@ -184,4 +206,14 @@ ${error ? `<p class="err">${esc(error)}</p>` : ''}
 <script>(function(){var id=${JSON.stringify(r.id)};function poll(){fetch('/authorize/status?request='+encodeURIComponent(id)).then(function(x){return x.json()}).then(function(s){
 if(s.approved||s.denied){var f=new FormData();f.append('request',id);f.append('json','1');if(s.denied)f.append('decision','deny');fetch('/authorize',{method:'POST',body:new URLSearchParams(f)}).then(function(x){return x.json()}).then(function(j){if(j.redirect)location.href=j.redirect})}
 else if(!s.expired)setTimeout(poll,2000)}).catch(function(){setTimeout(poll,4000)})}setTimeout(poll,2000)})();</script>`);
+}
+
+function decisionPage(a, token, error = '') {
+  const t = encodeURIComponent(token);
+  const state = { pending: '', approved: 'Approved — running it now.', done: 'Approved and done.', denied: 'Denied. Nothing was sent or posted.', failed: 'Approved, but it failed: ', expired: 'This request expired.' }[a.status] ?? a.status;
+  const media = a.preview ? (/\.(jpe?g|png|webp|gif)$/i.test(a.payload?.params?.file || '') ? `<img src="/approve/${t}/preview" style="width:100%;border-radius:10px;margin:10px 0">` : `<video src="/approve/${t}/preview" controls playsinline preload="metadata" style="width:100%;max-height:60vh;border-radius:10px;margin:10px 0;background:#000"></video>`) : '';
+  return page('Approve', `<h1>${esc(a.title)}</h1><p class="mini">Requested by ${esc(a.requestedBy || 'TubeDesk')} · ${esc(String(a.createdAt || '').slice(0, 16))} UTC</p>${media}
+<pre style="white-space:pre-wrap;font:14px/1.45 -apple-system,system-ui,sans-serif;background:#0f1115;border:1px solid #262a33;border-radius:10px;padding:12px;max-height:50vh;overflow:auto">${esc(a.summary || '')}</pre>
+${error ? `<p class="err">${esc(error)}</p>` : ''}
+${a.status === 'pending' ? `<form method="post" action="/approve/${t}"><button class="go" type="submit" name="decision" value="approve">Approve</button><button class="no" type="submit" name="decision" value="deny">Deny</button></form>` : `<p class="${a.status === 'failed' ? 'err' : 'mini'}"><b>${esc(state)}</b>${a.status === 'failed' ? esc(a.error || '') : ''}</p>`}`);
 }

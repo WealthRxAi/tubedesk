@@ -40,12 +40,15 @@ import { setup } from './setup.js';
 import { readFileSync } from 'node:fs';
 const PKG_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 import { growth } from './growth.js';
+import { desks } from './desks.js';
 import { featuresA } from './features-a.js';
 import { featuresB } from './features-b.js';
 import * as accounts from '../services/accounts.js';
+import * as igagent from '../services/igagent.js';
 
 export const api = Router();
 api.use(setup); // setup checklist, validated settings, tools/OpenAPI, remote access — and the guard for remote callers
+api.use(desks); // agent map, knowledge base, sponsor desk, approval queue
 api.use(featuresB); // A/B tests, chapter suggestions
 api.use(growth); // outlier index, formulas, thumbnails, ranks, bulk edits, make-a-video, more platforms, phone
 api.use(featuresA); // channel lookup, competitor changes, Partner Program forecast, media kit, weekly summary
@@ -145,6 +148,26 @@ api.post('/social-accounts/:platform/:account/link', (req, res) => { try { res.j
 api.post('/social-accounts/:platform/:account/default', (req, res) => { try { res.json(accounts.setDefault(req.params.platform, req.params.account)); } catch (e) { res.status(e.status || 400).json({ error: e.message }); } });
 api.delete('/social-accounts/:platform/:account', (req, res) => { try { res.json({ removed: accounts.remove(req.params.platform, req.params.account) }); } catch (e) { res.status(e.status || 400).json({ error: e.message }); } });
 
+// Instagram agent: research → strategy → script → fact check → reel → frame check → cover + caption → post, replies, learning loop
+api.get('/igagent', (req, res) => res.json(igagent.status()));
+api.get('/igagent/runs', (req, res) => res.json(igagent.runs({ account: req.query.account || null, limit: Math.min(200, Number(req.query.limit || 30)) })));
+api.get('/igagent/runs/:id', (req, res) => { const r = igagent.run(Number(req.params.id)); r ? res.json(r) : res.status(404).json({ error: 'run not found' }); });
+api.post('/igagent/runs/:id/caption', (req, res) => res.json(igagent.setCaption(req.params.id, (req.body || {}).caption)));
+api.post('/igagent/runs/:id/cancel', (req, res) => res.json(igagent.cancel(req.params.id)));
+api.post('/igagent/runs/:id/rerender', w(async (req, res) => res.json(await igagent.rerender(req.params.id, { edits: (req.body || {}).edits || [] }))));
+api.put('/igagent/accounts/:account', (req, res) => res.json(igagent.configure(req.params.account, req.body || {})));
+api.post('/igagent/accounts/:account/profile', w(async (req, res) => res.json(await igagent.refreshProfile(req.params.account))));
+api.post('/igagent/run', w(async (req, res) => {
+  const { account = null, wait = false, force = true, brief = null } = req.body || {};
+  const p = account ? igagent.makeReel(account, { force, brief }) : igagent.daily();
+  if (wait) return res.json(await p);
+  p.catch(e => console.error('[igagent]', e.message));
+  res.status(202).json({ started: true, account: account || 'all', next: 'GET /api/igagent/runs to follow it (each stage is logged)' });
+}));
+api.post('/igagent/review', w(async (req, res) => res.json(await igagent.review())));
+api.post('/igagent/replies', w(async (req, res) => res.json(req.body?.account ? await igagent.replyFor(req.body.account) : await igagent.tick())));
+api.get('/igagent/replies', (req, res) => res.json(igagent.replies({ account: req.query.account || null, limit: Math.min(500, Number(req.query.limit || 50)) })));
+
 api.post('/publish/instagram', w(async (req, res) => {
   let job;
   await pub.adoptLegacyInstagram().catch(() => null);
@@ -223,6 +246,12 @@ api.get('/media/voiceover/quota', w(async (req, res) => res.json(voice.provider(
 api.get('/media/voiceover', w(async (req, res) => res.json(voice.listVoiceovers(Number(req.query.limit || 50)))));
 api.get('/media/voiceover/:id', w(async (req, res) => { const v = voice.getVoiceover(req.params.id); if (!v) return res.status(404).json({ error: 'not found' }); res.json(v); }));
 api.post('/media/voiceover', w(async (req, res) => res.json(await voice.speak(req.body || {}))));
+api.delete('/publish/instagram/media/:id', w(async (req, res) => { if (req.headers['x-tubedesk-origin'] === 'remote') return res.status(403).json({ error: 'Deleting posts is done on the Mac.' }); res.json(await pub.deleteInstagramMedia(req.params.id, { account: req.query.account || null })); }));
+// HeyGen avatar videos (the owner's own avatar speaking a script, or lip-syncing to an audio file)
+api.get('/media/avatar/looks', w(async (req, res) => res.json(await (await import('../services/avatar.js')).looks({ ownership: req.query.ownership || 'private', type: req.query.type || null }))));
+api.get('/media/avatar', w(async (req, res) => res.json((await import('../services/avatar.js')).list(Number(req.query.limit || 20)))));
+api.get('/media/avatar/:id', w(async (req, res) => { const av = await import('../services/avatar.js'); res.json(req.query.refresh === '1' || req.query.wait === '1' ? (req.query.wait === '1' ? await av.poll(req.params.id) : await av.refresh(req.params.id)) : av.get(req.params.id) || { error: 'not found' }); }));
+api.post('/media/avatar', w(async (req, res) => res.json(await (await import('../services/avatar.js')).create({ ...(req.body || {}), wait: req.query.wait === '1' || req.body?.wait === true }))));
 api.post('/media/voiceover/short', w(async (req, res) => {
   const out = await voice.shortFromScript(req.body || {});
   if (req.body?.render) { const job = ren.render(out.timeline); out.job = req.query.wait === '1' ? await ren.waitForJob(job.id) : job; }
@@ -510,6 +539,7 @@ api.post('/shorts/clip/:id/publish-now', w(async (req, res) => res.json(await cl
 api.post('/shorts/clip/:id/cancel', w(async (req, res) => res.json(await clips.cancel(Number(req.params.id)))));
 api.get('/publish-queue', (req, res) => res.json(clips.queue({ channelId: req.query.channel || null })));
 api.post('/publish-queue/run', w(async (req, res) => res.json(await clips.processQueue())));
+api.post('/publish-queue/:id/cancel', (req, res) => { try { res.json(clips.cancelQueueItem(Number(req.params.id), req.body?.reason || null)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); } });
 api.get('/slots/:channel', (req, res) => res.json({ next: slots.bestSlots(req.params.channel, { format: req.query.format || null, count: Number(req.query.count || 5) }), grid: slots.slotGrid(req.params.channel, { format: req.query.format || null }) }));
 api.get('/transcripts/:video', (req, res) => { const t = transcribe.cached(req.params.video); t ? res.json(t) : res.status(404).json({ error: 'no transcript yet' }); });
 api.post('/transcripts/:video', w(async (req, res) => { const t = await transcribe.transcriptFor(req.params.video, { allowCaptions: req.body?.captions === true }); t ? res.json(t) : res.status(404).json({ error: 'No source file and captions not allowed/available.' }); }));
@@ -749,6 +779,14 @@ PUBLISH A REEL / IMAGE TO INSTAGRAM
   {"file":"/abs/path/reel.mp4","kind":"reel","caption":"… #tag","shareToFeed":true}
   → {"id":"…","status":"done","url":"https://www.instagram.com/reel/…"}
   Needs Settings → Instagram configured (account ID + token). Reels: MP4 H.264/AAC, 9:16, 3s–15min, ≤1 GB.
+
+INSTAGRAM AGENT (runs by itself every day for every connected Instagram account)
+  GET  /api/igagent                               every account: brand profile, latest reels + verdicts, hook bank, lessons, replies
+  PUT  /api/igagent/accounts/@user  {"enabled":true,"postTime":"19:00","niche":"…","voice":"…","style":"…","keywords":[…],"watch":[…],"replies":true}
+  POST /api/igagent/run  {"account":"@user","wait":false}   make a reel now (research → … → queued for its post time)
+  POST /api/igagent/runs/:id/caption {caption}   change a queued or held reel's caption
+  GET  /api/igagent/runs?account=@user           each run with its stage log, fact check, frame check, caption, post link, views vs usual
+  POST /api/igagent/review · POST /api/igagent/replies
 
 RENDER A VIDEO FROM A JSON TIMELINE (ffmpeg)
   POST /api/render?wait=1
