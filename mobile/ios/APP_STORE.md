@@ -24,7 +24,7 @@ The upload needs one App Store Connect API key, made once:
    - `APP_STORE_CONNECT_KEY`: open the downloaded `.p8` file in TextEdit and paste everything, including the BEGIN and END lines
    - `APP_STORE_CONNECT_KEY_ID`: the Key ID
    - `APP_STORE_CONNECT_ISSUER_ID`: the Issuer ID
-5. The `APPLE_TEAM_ID` repository variable (`95466H36L5`) is already set.
+5. The Team ID (`95466H36L5`) is already in the workflow. If it ever changes, add an `APPLE_TEAM_ID` repository variable.
 
 Then run **Actions › iOS app › Run workflow**. Until the secrets exist, the upload step is skipped with a notice, never failed.
 
