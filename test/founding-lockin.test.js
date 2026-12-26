@@ -84,13 +84,29 @@ test('during launch a founding member can lock in Creator: card now, trial to th
   } finally { endLaunch(); }
 });
 
-test('during launch nothing else is for sale, and no lock-in is offered without the coupon or too close to the date', async () => {
+test('during launch Agency is sold and charged at once, Creator can start today by choice, and nothing is for sale without a price', async () => {
   launch();
   try {
     const a = account();
-    for (const body of [{ plan: 'agency' }, { plan: 'managed', quantity: 2 }]) {
-      await assert.rejects(billing.createCheckout(a, body), e => e.status === 409 && /free while we launch/.test(e.message), JSON.stringify(body));
-    }
+    stripeCalls.length = 0;
+    const r = await billing.createCheckout(a, { plan: 'agency' });
+    assert.ok(r.url);
+    const form = stripeCalls.at(-1).form;
+    assert.equal(form['line_items[0][price]'], 'price_agency_m');
+    assert.equal(form['subscription_data[trial_end]'], undefined, 'Agency is charged today, with no trial');
+    assert.deepEqual(billing.billingSummary(a).available.map(o => o.plan), ['agency'], 'only Agency is priced in this test, so only Agency is on sale');
+    // Managed has no price here: refused plainly, not sold
+    await assert.rejects(billing.createCheckout(a, { plan: 'managed', quantity: 2 }), { status: 400 });
+    // Creator today, by choice: founding price, no trial
+    const sum = billing.billingSummary(a);
+    assert.equal(sum.startNow.creatorMonth, '$6');
+    await billing.createCheckout(a, { plan: 'creator', interval: 'month', startNow: true });
+    const f2 = stripeCalls.at(-1).form;
+    assert.equal(f2['subscription_data[trial_end]'], undefined, 'starting now means no trial');
+    assert.equal(f2['discounts[0][coupon]'], 'tubedesk_founding');
+    assert.match(stripeCalls.at(-1).idem, /_now_/);
+    assert.equal(billing.checkoutBlock(a, { plan: 'creator', startNow: true }), null);
+    assert.match(billing.checkoutBlock(a, { plan: 'enterprise' }), /free while we launch/);
   } finally { endLaunch(); }
   launch(25, { coupon: null });
   try { const a = account(); assert.equal(billing.lockInOffer(a), null, 'never promise $6 without the coupon'); await assert.rejects(billing.createCheckout(a, { plan: 'creator' }), { status: 409 }); } finally { endLaunch(); }
@@ -164,7 +180,7 @@ test('plan facts in the upgrade sentence match the plan table', () => {
 test('lock-in readiness: open when every setting is there, and names each one that is missing', () => {
   const paid = launch(25);
   const r = billing.lockInReadiness();
-  assert.deepEqual(r, { lockInOpen: true, missing: [], freeLaunch: true, paidFrom: new Date(paid).toISOString(), intervals: ['month', 'year'], foundingPrice: { creatorMonth: '$6', creatorYear: '$52.66' } });
+  assert.deepEqual(r, { lockInOpen: true, missing: [], freeLaunch: true, paidFrom: new Date(paid).toISOString(), intervals: ['month', 'year'], foundingPrice: { creatorMonth: '$6', creatorYear: '$52.66' }, buyNow: ['agency:month'], lateJoiners: null });
   // it agrees with the offer a fresh free founding member gets
   assert.ok(billing.lockInOffer(account()));
 
@@ -179,7 +195,7 @@ test('lock-in readiness: open when every setting is there, and names each one th
   try { assert.deepEqual(billing.lockInReadiness().missing, ['creator_month_price']); } finally { process.env.TUBEDESK_STRIPE_PRICE_CREATOR_MONTH = key; }
 
   endLaunch();
-  assert.deepEqual(billing.lockInReadiness(), { lockInOpen: false, missing: ['free_launch_off', 'paid_date', 'founding_coupon'], freeLaunch: false, paidFrom: null, intervals: ['month', 'year'], foundingPrice: { creatorMonth: '$6', creatorYear: '$52.66' } });
+  assert.deepEqual(billing.lockInReadiness(), { lockInOpen: false, missing: ['free_launch_off', 'paid_date', 'founding_coupon'], freeLaunch: false, paidFrom: null, intervals: ['month', 'year'], foundingPrice: { creatorMonth: '$6', creatorYear: '$52.66' }, buyNow: ['agency:month'], lateJoiners: null });
 
   process.env.TUBEDESK_LAUNCH_PLAN = 'creator'; process.env.TUBEDESK_PAID_FROM = new Date(Date.now() - DAY).toISOString(); process.env.TUBEDESK_STRIPE_FOUNDING_COUPON = 'tubedesk_founding';
   try { assert.deepEqual(billing.lockInReadiness().missing, ['paid_plans_already_open']); } finally { endLaunch(); }
@@ -197,4 +213,35 @@ test('GET /api/launch answers without a sign-in and never shows a key or price i
     assert.equal(JSON.parse(text).lockInOpen, true);
     for (const secret of ['sk_test_key', 'whsec_x', 'price_creator_m', 'price_creator_y', 'tubedesk_founding']) assert.ok(!text.includes(secret), secret);
   } finally { srv.close(); endLaunch(); }
+});
+
+test('late joiners: accounts made from the cut-off get the earlier paid date, earlier accounts keep theirs and their notice', async () => {
+  const paid = launch(17); // the promised date for everyone who joined before the cut-off
+  const early = account();
+  const cutoff = Date.now() + 1000, latePaid = Date.now() + 7 * DAY;
+  process.env.TUBEDESK_LATE_JOINERS_FROM = new Date(cutoff).toISOString();
+  process.env.TUBEDESK_LATE_PAID_FROM = new Date(latePaid).toISOString();
+  try {
+    const late = { ...account(), created_at: new Date(cutoff + 60_000).toISOString() };
+    assert.equal(plans.paidFromFor(early), paid, 'accounts made before the cut-off keep the date they were promised');
+    assert.equal(plans.paidFromFor(late), latePaid);
+    // both are founding members: they joined before the founding price ends
+    assert.ok(plans.foundingMember(early) && plans.foundingMember(late));
+    // between the two dates the late joiner's free launch is over and the early one's is not
+    const between = latePaid + DAY;
+    assert.equal(plans.launchFree(between, early), true);
+    assert.equal(plans.launchFree(between, late), false);
+    assert.equal(plans.effectivePlan(late, between).id, 'free');
+    assert.equal(plans.effectivePlan(early, between).id, 'creator');
+    // the lock-in trial and the notice follow each account's own date
+    assert.equal(billing.lockInOffer(late).startsAt, latePaid);
+    assert.equal(billing.lockInOffer(early).startsAt, paid);
+    assert.equal(billing.billingSummary(late).paidFrom, new Date(latePaid).toISOString());
+    assert.match(plans.launchNote(late), new RegExp(new Date(latePaid).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' })));
+    assert.deepEqual(billing.lockInReadiness().lateJoiners, { accountsMadeFrom: new Date(cutoff).toISOString(), paidFrom: new Date(latePaid).toISOString() });
+    // a late date after the promised one is ignored: nobody's launch is ever made longer by mistake, or shorter than promised
+    process.env.TUBEDESK_LATE_PAID_FROM = new Date(paid + DAY).toISOString();
+    assert.equal(plans.paidFromFor(late), paid);
+    assert.equal(billing.lockInReadiness().lateJoiners, null);
+  } finally { delete process.env.TUBEDESK_LATE_JOINERS_FROM; delete process.env.TUBEDESK_LATE_PAID_FROM; endLaunch(); }
 });

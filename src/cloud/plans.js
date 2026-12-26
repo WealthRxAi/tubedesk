@@ -27,8 +27,29 @@ export const GRACE_DAYS = 7; // after a failed payment the paid plan keeps worki
  */
 /** When paid plans open (TUBEDESK_PAID_FROM, an ISO date-time), or null when no date is set. */
 export function paidFrom() { const t = Date.parse((process.env.TUBEDESK_PAID_FROM || '').trim()); return Number.isFinite(t) ? t : null; }
-export const launchFree = (now = Date.now()) => (process.env.TUBEDESK_LAUNCH_PLAN || '').trim().toLowerCase() === 'creator'
-  && !(paidFrom() !== null && now >= paidFrom()); // free launch ends by itself on the paid date
+const dateEnv = name => { const t = Date.parse((process.env[name] || '').trim()); return Number.isFinite(t) ? t : null; };
+/**
+ * Late joiners: accounts made at or after TUBEDESK_LATE_JOINERS_FROM have a shorter free launch, ending at
+ * TUBEDESK_LATE_PAID_FROM. The site and the terms say so before they sign up. Accounts made earlier keep
+ * TUBEDESK_PAID_FROM and the 30 days' notice they were promised. Both settings or neither; the earlier date only.
+ */
+export function latePaidFrom() {
+  const from = dateEnv('TUBEDESK_LATE_JOINERS_FROM'), at = dateEnv('TUBEDESK_LATE_PAID_FROM'), p = paidFrom();
+  return from !== null && at !== null && p !== null && at < p ? { from, at } : null;
+}
+/** When paid plans open for this account: the late joiners' date for accounts made from its cut-off, otherwise paidFrom(). */
+export function paidFromFor(account) {
+  const p = paidFrom(), late = latePaidFrom();
+  if (!account || !late) return p;
+  const c = Date.parse(account.created_at || '');
+  return Number.isFinite(c) && c >= late.from ? late.at : p;
+}
+/** Free launch, for the whole server (no account) or for one account (its own paid date). */
+export const launchFree = (now = Date.now(), account = null) => {
+  if ((process.env.TUBEDESK_LAUNCH_PLAN || '').trim().toLowerCase() !== 'creator') return false;
+  const p = account ? paidFromFor(account) : paidFrom();
+  return !(p !== null && now >= p); // free launch ends by itself on the paid date
+};
 export const LAUNCH_NOTE = 'When paid plans open, everyone who joined free gets 30 days\' notice and a founding-member discount.';
 /** Founding members joined before paid plans opened. They keep the Creator plan at the founding price for as long as they stay subscribed. */
 export const FOUNDING = { percentOff: 33.34, creatorMonth: '$6', creatorYear: '$52.66' };
@@ -38,8 +59,8 @@ export function foundingMember(account) {
 }
 const longDate = t => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' });
 /** The sentence that tells a free-launch account what happens next: the date once one is set, the promise before that. */
-export function launchNote() {
-  const p = paidFrom();
+export function launchNote(account = null) {
+  const p = paidFromFor(account);
   if (p === null) return LAUNCH_NOTE;
   return `Paid plans open on ${longDate(p)}. Creator will be $9 a month. As a founding member you keep it at ${FOUNDING.creatorMonth} a month (or ${FOUNDING.creatorYear} a year) for as long as you stay subscribed. Research and your channel report stay free.`;
 }
@@ -55,7 +76,7 @@ function paidPlan(account, now) {
 /** The plan an account can use right now, given its billing state (and free launch mode). */
 export function effectivePlan(account, now = Date.now()) {
   const p = paidPlan(account, now);
-  return launchFree(now) && p.rank < PLANS.creator.rank ? PLANS.creator : p;
+  return launchFree(now, account) && p.rank < PLANS.creator.rank ? PLANS.creator : p;
 }
 export function limitsOf(account, now = Date.now()) {
   const p = effectivePlan(account, now);

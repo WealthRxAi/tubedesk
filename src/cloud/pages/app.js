@@ -614,11 +614,23 @@ async function showPlan() {
       lockInCard(b),
       b.paidFrom ? h('div', { class: 'plans' }, ['creator', 'agency', 'managed'].map(p => {
         const c = PLAN_COPY[p], f = p === 'creator' && b.founding;
+        // Agency and Managed are on sale now, charged today: they add channels and seats, or our own work on the channel
+        let act = null;
+        if (owner && offers.some(o => o.plan === p)) {
+          const buy = h('button', { class: 'button small', type: 'button' }, `Start ${p[0].toUpperCase()}${p.slice(1)} today`);
+          buy.addEventListener('click', busy(buy, checkout(p, 'month')));
+          act = h('div', { class: 'acts' }, buy, h('p', { class: 'sub' }, 'Charged today, then every month. Cancel any time.'));
+        } else if (owner && p === 'creator' && b.startNow) {
+          const go = h('button', { class: 'button small quiet', type: 'button' }, `Start today at ${b.startNow.creatorMonth} a month`);
+          go.addEventListener('click', busy(go, async () => { try { location.href = (await api('/api/billing/checkout', { method: 'POST', body: { plan: 'creator', interval: 'month', startNow: true } })).url; } catch (e) { fill(msg, problem(e)); } }));
+          act = h('div', { class: 'acts' }, go, h('p', { class: 'sub' }, 'Optional: you can also stay free until the date above.'));
+        }
         return h('div', { class: 'card' }, h('h3', {}, p[0].toUpperCase() + p.slice(1)),
           h('div', { class: 'price' }, f ? b.founding.creatorMonth : c.price),
           h('p', {}, f ? `a month, or ${b.founding.creatorYear} a year: your founding price, kept for as long as you stay subscribed (others pay ${c.price})` : c.per),
-          h('ul', {}, c.points.map(x => h('li', {}, x))));
+          h('ul', {}, c.points.map(x => h('li', {}, x))), act);
       })) : null,
+      msg,
       h('h2', {}, 'What you have used'), usage, quotaNote,
     ));
     return;
@@ -632,10 +644,10 @@ async function showPlan() {
     usage,
     b.renewsAt && !b.endsAtPeriodEnd && !b.starts && b.plan !== 'free' ? h('dl', { class: 'kv' }, h('dt', {}, 'Renews'), h('dd', {}, when(b.renewsAt))) : null,
     quotaNote,
-    b.launchFree && !b.starts ? notice('New paid plans are not on sale while TubeDesk launches. Your plan stays as it is.') : null,
+    b.launchFree && !b.starts && !offers.length ? notice('New paid plans are not on sale while TubeDesk launches. Your plan stays as it is.') : null,
     msg,
     b.canManage && owner ? h('div', { style: 'margin-top:8px' }, manage) : null,
-    !b.launchFree && (b.plan === 'free' || !b.canManage) ? h('div', {}, h('h2', {}, 'Paid plans'), cards.length ? h('div', { class: 'plans' }, cards) : notice('Paid plans are not open yet. Everything on the Free plan stays free.'), !owner && cards.length ? h('p', { class: 'sub' }, 'Only the account owner can change the plan.') : null) : null,
+    (!b.launchFree || offers.length) && (b.plan === 'free' || !b.canManage) ? h('div', {}, h('h2', {}, 'Paid plans'), cards.length ? h('div', { class: 'plans' }, cards) : notice('Paid plans are not open yet. Everything on the Free plan stays free.'), !owner && cards.length ? h('p', { class: 'sub' }, 'Only the account owner can change the plan.') : null) : null,
   ));
 }
 

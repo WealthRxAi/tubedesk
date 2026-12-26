@@ -205,7 +205,7 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
     <div class="ap-head"><h2>What is TubeDesk?</h2></div>
     <p class="what">TubeDesk is a YouTube analytics app that reads your channel in plain sentences, names the one thing to fix first, and makes the fix on YouTube when you say yes, with one-click undo. It works in your browser and on your phone. It is made by LLCreativity LLC.</p>
     <div class="faq">
-    <details><summary>Is TubeDesk free?</summary><p>Yes, everything is free until January 12, 2027. After that the Free plan stays free for one channel, Creator is $9 a month for five channels, and Agency is $49 a month. People who join before January 12, 2027 keep Creator at $6 a month.</p></details>
+    <details><summary>Is TubeDesk free?</summary><p>Yes, to start. New accounts get everything free until January 2, 2027 (accounts made before December 27 keep it until January 12). After that the Free plan stays free for one channel, Creator is $9 a month for five channels, and Agency is $49 a month. People who join before January 12, 2027 keep Creator at $6 a month.</p></details>
     <details><summary>Is TubeDesk a vidIQ or TubeBuddy alternative?</summary><p>Yes. TubeDesk covers channel analytics, research, title, tag and description fixes, A/B title tests and Shorts, for $9 a month instead of vidIQ Boost's $19 (list price on 22 November 2026). It needs no browser extension. See the <a href="compare.html">full comparison</a>.</p></details>
     <details><summary>Can TubeDesk change my channel without asking?</summary><p>No. TubeDesk changes a title, tag or description, or replies to a comment, only after you approve it, and you can undo any title, tag or description change in one click.</p></details>
     <details><summary>Does TubeDesk work with ChatGPT and Claude?</summary><p>Only for checking titles and descriptions you paste into the chat. TubeDesk does not pass your YouTube data to AI apps: Google does not allow apps that use its sign-in to do that, so your channel's numbers and changes stay in TubeDesk.</p></details>
@@ -227,7 +227,7 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
   <section class="ap-end">
     <h2>See yours.</h2>
     <div class="ap-ctas"><a class="pill big" href="${APP}">Start free with Google</a></div>
-    <p class="ap-note">Free until January 12, then $9 a month. <span data-founding>Join before then and keep Creator at $6. <b data-left>Ends January 12.</b></span></p>
+    <p class="ap-note">New accounts are free until January 2, then $9 a month. <span data-founding>Join before then and keep Creator at $6. <b data-left>Ends January 12.</b></span></p>
   </section>
   <script>(function(){var v=document.querySelector('.demo-v video');if(!v||!('IntersectionObserver' in window))return;var m=matchMedia('(prefers-reduced-motion: reduce)');var done=false;new IntersectionObserver(function(es){es.forEach(function(e){if(m.matches)return;if(e.isIntersecting&&!done){done=true;v.play().catch(function(){});}else if(!e.isIntersecting&&!v.paused){v.pause();}});},{threshold:0.6}).observe(v);v.addEventListener('ended',function(){done=true;});})();</script>
   <script>(function(){var v=document.querySelector('.demo-v video'),s=document.querySelector('.snd');if(v&&s){s.addEventListener('click',function(){v.muted=false;v.volume=1;v.currentTime=0;v.play().catch(function(){});});v.addEventListener('volumechange',function(){s.parentNode.hidden=!v.muted;});}})();(function(){var v=document.querySelector('.demo-v video');document.querySelectorAll('.chap button').forEach(function(b){b.addEventListener('click',function(){if(!v)return;v.currentTime=Number(b.dataset.t);v.play().catch(function(){});v.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});document.querySelectorAll('.copy').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.copy,done=function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy';},1600);};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){});else{var r=document.createRange();r.selectNodeContents(document.getElementById('mcp-url'));var s=getSelection();s.removeAllRanges();s.addRange(r);}});});})();</script>
@@ -250,7 +250,7 @@ const specs = (rows, head = null) => `<div class="specs">${head ? `<div class="s
 const end = (h2 = 'See yours.') => `  <section class="ap-end">
     <h2>${h2}</h2>
     <div class="ap-ctas"><a class="pill" href="${APP}">Start free with Google</a></div>
-    <p class="ap-note">Free until January 12, then $9 a month. <span data-founding>Join before then and keep Creator at $6. <b data-left>Ends January 12.</b></span></p>
+    <p class="ap-note">New accounts are free until January 2, then $9 a month. <span data-founding>Join before then and keep Creator at $6. <b data-left>Ends January 12.</b></span></p>
   </section>`;
 const SAMPLE = '<p class="ap-note">Screens show a sample channel.</p>';
 
@@ -375,14 +375,14 @@ ${sec('What waits for your click.', specs([
 ${sec('ChatGPT and Claude.', `<p class="what">TubeDesk's connector for ChatGPT and Claude checks titles and descriptions you paste into the chat. It does not read or change anything on YouTube: Google does not allow apps that use its sign-in to pass YouTube data to AI apps, so your channel's numbers, fixes, tests and comments stay in TubeDesk.</p>`)}
 ${end()}` });
 
-pages.push({ file: 'pricing.html', title: 'TubeDesk pricing: Free, Creator $9 a month, Agency $49', crumb: 'Pricing', desc: 'TubeDesk is free until January 12, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.', body: `
-${hero('Simple pricing.', 'Everything is free until January 12. Then pick a plan.')}
+pages.push({ file: 'pricing.html', title: 'TubeDesk pricing: Free, Creator $9 a month, Agency $49', crumb: 'Pricing', desc: 'New TubeDesk accounts are free until January 2, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.', body: `
+${hero('Simple pricing.', 'Free until January 2 for new accounts. Agency and Managed are open today.')}
   <section class="ap-sec first">
     ${fclock('<b>Founding price: Creator at $6 a month, or $52.66 a year.</b> Join before January 12 and it stays that price for as long as you stay subscribed. No card needed to join.')}
     <div class="plans3">
       <div class="pl"><h2>Free</h2><p class="pr">$0</p><p class="per">forever</p><ul><li>1 channel</li><li>Your channel, read</li><li>Report and research</li><li>Free title checks</li></ul><a class="pill ghost" href="${APP}">Start free</a></div>
       <div class="pl pick"><h2>Creator</h2><p class="pr">$9<small>/mo</small></p><p class="per">or $79 a year</p><ul><li>5 channels</li><li>Fixes with undo</li><li>A/B title tests</li><li>Shorts and thumbnails</li></ul><a class="pill" href="${APP}">Start free</a><p class="found">Join before January 12 and keep it at <b>$6 a month</b>, or <b>$52.66 a year</b> (about $4.39 a month), for as long as you stay.</p></div>
-      <div class="pl"><h2>Agency</h2><p class="pr">$49<small>/mo</small></p><p class="per">for teams</p><ul><li>25 channels</li><li>10 team seats</li><li>100 competitors</li><li>Everything in Creator</li></ul><a class="pill ghost" href="${APP}">Start free</a></div>
+      <div class="pl"><h2>Agency</h2><p class="pr">$49<small>/mo</small></p><p class="per">for teams</p><ul><li>25 channels</li><li>10 team seats</li><li>100 competitors</li><li>Everything in Creator</li></ul><a class="pill ghost" href="${APP}/#/plan">Start Agency today</a><p class="found">On sale now: sign in with Google, then choose Agency under Plan and billing.</p></div>
     </div>
   </section>
 ${sec('Compare plans.', specs([
@@ -395,7 +395,7 @@ ${sec('Compare plans.', specs([
   ['Channel read, report, research', '&#10003;', '&#10003;', '&#10003;'],
 ], ['', 'Free', 'Creator', 'Agency']) + `<p class="ap-note left">Every plan has a daily YouTube data allowance. If it runs out, TubeDesk shows the last numbers it has and says which day they are from. Want us to run a channel for you? Managed is $199 a month per channel. <a href="mailto:salman@llcreativityllc.com?subject=TubeDesk%20Managed">Ask about Managed</a>.</p><p class="ap-note left">Did a title fix work? <a href="guides/did-my-title-change-work.html">How to check a title change in 7 days</a>.</p>`, 'cmp4')}
 ${sec('Questions.', `<div class="faq">
-    <details><summary>What happens on January 12 if I don't pay?</summary><p>Your account moves to Free. Nothing is deleted.</p></details>
+    <details><summary>What happens when the free launch ends if I don't pay?</summary><p>Your account moves to Free. Nothing is deleted.</p></details>
     <details><summary>Can I cancel any time?</summary><p>Yes, from Plan and billing. Your plan runs to the end of what you paid for.</p></details>
     <details><summary>Do I pay for AI credits?</summary><p>No. There are no credits to buy or run out of.</p></details>
     <details><summary>How does the founding price work?</summary><p>Sign up before January 12, 2027. When you choose Creator, $6 a month is applied at checkout for as long as you stay subscribed. Paying yearly is $52.66, about $4.39 a month. The founding price ends at midnight Eastern time as January 12 begins. You get 30 days' notice by email before paid plans start.</p></details>
@@ -446,7 +446,7 @@ const faq = items => `<div class="faq">${items.map(([q, a]) => `
 const notYet = `<ul class="maclist"><li>A mobile app</li><li>A browser extension for the hosted app</li><li>Outlier research across all of YouTube</li><li>Monthly search volumes, which YouTube does not publish</li></ul>`;
 const switchSteps = `<ol class="steps3"><li><b>Sign in with Google</b><span>Pick the channel. No extension, no card.</span></li><li><b>Read your report</b><span>What is holding the channel back, biggest problem first.</span></li><li><b>Fix one thing</b><span>Preview it, apply it, undo it if you change your mind.</span></li></ol>`;
 
-pages.push({ file: 'vidiq-alternative.html', og: 'shots/s-report.jpg', title: 'A vidIQ alternative that makes the fix | TubeDesk', crumb: 'vidIQ alternative', desc: `TubeDesk names the one thing to fix on your YouTube channel and applies it with undo. $9 a month from January 12, 2027; vidIQ Boost was $19.`, body: `
+pages.push({ file: 'vidiq-alternative.html', og: 'shots/s-report.jpg', title: 'A vidIQ alternative that makes the fix | TubeDesk', crumb: 'vidIQ alternative', desc: `TubeDesk names the one thing to fix on your YouTube channel and applies it with undo. $9 a month after the free launch; vidIQ Boost was $19.`, body: `
 ${hero('Looking for a vidIQ alternative?', 'TubeDesk reads your channel, tells you what to fix first, and makes the fix when you say yes.', go(`<a class="more" href="compare.html">Full comparison</a>`))}
   <section class="ap-sec first">
     <div class="cmpwrap"><table class="cmp">
@@ -458,7 +458,7 @@ ${hero('Looking for a vidIQ alternative?', 'TubeDesk reads your channel, tells y
         <tr><th>Applies fixes, with undo</th><td class="us">Yes</td><td>&mdash;</td><td>&mdash;</td></tr>
       </tbody>
     </table></div>
-    <p class="ap-note left">US list prices from vidiq.com on ${CHECKED}; they may have changed. "&mdash;" means we did not find it on their site. TubeDesk is free until January 12, 2027, and its Free plan stays free after that. vidIQ is a trademark of its owner; TubeDesk is not affiliated with it.</p>
+    <p class="ap-note left">US list prices from vidiq.com on ${CHECKED}; they may have changed. "&mdash;" means we did not find it on their site. New TubeDesk accounts are free until January 2, 2027, and the Free plan stays free after that. vidIQ is a trademark of its owner; TubeDesk is not affiliated with it.</p>
   </section>
 ${sec('Why creators try TubeDesk.', pts([
   ['It makes the fix.', 'Titles, descriptions and tags: see the before and after, apply it on YouTube, undo it in one click.'],
@@ -470,14 +470,14 @@ ${sec('Why creators try TubeDesk.', pts([
 ${sec('What vidIQ has that TubeDesk does not, yet.', notYet + `<p class="ap-note left">If you rely on one of these every day, keep vidIQ and add TubeDesk for the fixes. You can run both while you compare.</p>`)}
 ${sec('Try it next to vidIQ.', switchSteps)}
 ${sec('Questions.', faq([
-  ['Is TubeDesk free?', 'Everything is free until January 12, 2027. After that the Free plan keeps your channel report, research, the free channel check and the open-source Mac version. Creator is $9 a month or $79 a year.'],
+  ['Is TubeDesk free?', 'New accounts get everything free until January 2, 2027. After that the Free plan keeps your channel report, research, the free channel check and the open-source Mac version. Creator is $9 a month or $79 a year.'],
   ['Do I need a browser extension?', 'No. TubeDesk runs at app.gettubedesk.com, and on your phone in the browser.'],
   ['Does it show keyword search volume?', 'No. YouTube does not publish search numbers. TubeDesk shows the searches and questions around a topic with an interest level of high, medium or low, and says it is an estimate.'],
   ['Will it change my videos without asking?', 'No. Every change shows its before and after first, and nothing reaches YouTube until you say yes.'],
 ]))}
 ${end('See your channel in TubeDesk.')}` });
 
-pages.push({ file: 'tubebuddy-alternative.html', og: 'shots/s-report.jpg', title: 'A TubeBuddy alternative with no extension | TubeDesk', crumb: 'TubeBuddy alternative', desc: `TubeDesk reads your YouTube channel in plain sentences and applies fixes with undo, with no browser extension. Creator is $9 a month from January 12, 2027.`, body: `
+pages.push({ file: 'tubebuddy-alternative.html', og: 'shots/s-report.jpg', title: 'A TubeBuddy alternative with no extension | TubeDesk', crumb: 'TubeBuddy alternative', desc: `TubeDesk reads your YouTube channel in plain sentences and applies fixes with undo, with no browser extension. Creator is $9 a month after the free launch.`, body: `
 ${hero('Looking for a TubeBuddy alternative?', 'No extension to install. Sign in with Google, read your channel, fix what holds it back.', go(`<a class="more" href="compare.html">Full comparison</a>`))}
   <section class="ap-sec first">
     <div class="cmpwrap"><table class="cmp">
@@ -502,7 +502,7 @@ ${sec('Not in TubeDesk yet.', notYet)}
 ${sec('Try it in two minutes.', switchSteps)}
 ${sec('Questions.', faq([
   ['Is there a browser extension?', 'Not for the hosted app. The free, open-source Mac version has one for youtube.com.'],
-  ['What does it cost?', 'Free until January 12, 2027. Then Creator is $9 a month or $79 a year, and the Free plan keeps the channel report and research. Accounts made before January 12 keep Creator at $6 a month.'],
+  ['What does it cost?', 'Free for new accounts until January 2, 2027. Then Creator is $9 a month or $79 a year, and the Free plan keeps the channel report and research. Accounts made before January 12 keep Creator at $6 a month.'],
   ['Can I undo a bulk change?', 'Yes. Titles, descriptions and tags go back exactly as they were, from Recent changes.'],
 ]))}
 ${end('See your channel in TubeDesk.')}` });
@@ -568,7 +568,7 @@ ${sec('What it looks for in a title.', specs([
   ['Something specific', 'A number, a time frame or an amount.'],
 ]) + `<p class="ap-note left">These are checks, not a prediction of clicks. For proof, test the title: <a href="optimize.html">A/B title tests</a> let two or three titles take turns, one a day, and keep the winner.</p>`)}
 ${sec('Questions.', faq([
-  ['Is the YouTube title optimizer free?', 'Yes until January 12, 2027. After that, changing titles from TubeDesk is part of Creator at $9 a month, or $6 a month for people who joined before that date. The channel report and the one-title checker stay free.'],
+  ['Is the YouTube title optimizer free?', 'Yes for new accounts until January 2, 2027. After that, changing titles from TubeDesk is part of Creator at $9 a month, or $6 a month for people who joined before that date. The channel report and the one-title checker stay free.'],
   ['Will changing a title hurt my video?', 'It can go either way, which is why TubeDesk shows the result a week later and keeps the old title so you can put it back in one click.'],
   ['Can it change titles without asking me?', 'No. Nothing reaches YouTube until you approve it.'],
   ['Does it work for Shorts?', 'Yes. Shorts are compared with Shorts and long videos with long videos.'],
@@ -594,7 +594,7 @@ ${sec('Why sentences.', pts([
 ${sec('Questions.', faq([
   ['Where do the numbers come from?', 'From your own YouTube Analytics, after you sign in with Google. TubeDesk does not estimate your private numbers.'],
   ['How fresh are they?', 'YouTube Analytics runs about three days behind. Every screen names the last day it has.'],
-  ['Is it free?', 'Yes. The channel read and report are on the Free plan, and everything is free until January 12, 2027.'],
+  ['Is it free?', 'Yes. The channel read and report are on the Free plan, and new accounts get everything free until January 2, 2027.'],
   ['Do I need to understand YouTube Studio first?', 'No. If you can read a sentence, you can read your channel.'],
 ]))}
 ${end()}` });
@@ -694,7 +694,7 @@ pages.push({ file: 'guides/did-my-title-change-work.html', og: 'shots/s-report.j
 
   <h2>Doing this for more than a few videos</h2>
   <p>Doing it by hand works for one or two videos. It falls apart when you're changing ten titles a month, or reporting to a client.</p>
-  <p>TubeDesk logs every change it makes on YouTube: who made it, what changed and when, with undo. Once YouTube has a full week of numbers, the changed videos are compared with the rest of the channel in one sentence you can paste into a report. It's free to try until January 12, 2027, and the Free plan stays $0 for one channel after that.</p>
+  <p>TubeDesk logs every change it makes on YouTube: who made it, what changed and when, with undo. Once YouTube has a full week of numbers, the changed videos are compared with the rest of the channel in one sentence you can paste into a report. It's free to try until January 2, 2027 for new accounts, and the Free plan stays $0 for one channel after that.</p>
   <p>We don't promise more views; nobody honest can. What a log does is stop you guessing.</p>
   <p><a class="pill" href="pricing.html?ref=guide-title-change">See plans &rarr;</a></p>
   </article>` });

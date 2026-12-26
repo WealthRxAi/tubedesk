@@ -115,7 +115,7 @@ Shorts and thumbnails. Cut from your own video, with captions.
 
 TubeDesk is a YouTube analytics app that reads your channel in plain sentences, names the one thing to fix first, and makes the fix on YouTube when you say yes, with one-click undo. It works in your browser and on your phone. It is made by LLCreativity LLC.
 Q: Is TubeDesk free?
-Yes, everything is free until January 12, 2027. After that the Free plan stays free for one channel, Creator is $9 a month for five channels, and Agency is $49 a month. People who join before January 12, 2027 keep Creator at $6 a month.
+Yes, to start. New accounts get everything free until January 2, 2027 (accounts made before December 27 keep it until January 12). After that the Free plan stays free for one channel, Creator is $9 a month for five channels, and Agency is $49 a month. People who join before January 12, 2027 keep Creator at $6 a month.
 Q: Is TubeDesk a vidIQ or TubeBuddy alternative?
 Yes. TubeDesk covers channel analytics, research, title, tag and description fixes, A/B title tests and Shorts, for $9 a month instead of vidIQ Boost's $19 (list price on 22 November 2026). It needs no browser extension. See the full comparison.
 Q: Can TubeDesk change my channel without asking?
@@ -136,7 +136,7 @@ TubeDesk's use of information from Google APIs follows the Google API Services U
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/features.html
@@ -205,7 +205,7 @@ The Mac version is free and open source: github.com/WealthRxAi/tubedesk. There i
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/analytics.html
@@ -246,7 +246,7 @@ Screens show a sample channel.
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/research.html
@@ -279,7 +279,7 @@ Rank tracking Where your videos sit in search for keywords you choose. YouTube s
 ## Research your next video.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/optimize.html
@@ -318,7 +318,7 @@ Comment replies Public the moment they post. Delete them on YouTube.
 ## See what your report says.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/create.html
@@ -350,7 +350,7 @@ Posting Download, then post. The free Mac version can post and schedule.
 ## Cut your first Shorts.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/ai.html
@@ -383,7 +383,7 @@ TubeDesk's connector for ChatGPT and Claude checks titles and descriptions you p
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/pricing.html
@@ -392,7 +392,7 @@ Founding price: $6 a month, not $9. Ends January 12.
 
 # Simple pricing.
 
-Everything is free until January 12. Then pick a plan.
+Free until January 2 for new accounts. Agency and Managed are open today.
 Founding price: Creator at $6 a month, or $52.66 a year. Join before January 12 and it stays that price for as long as you stay subscribed. No card needed to join.
 0 days 00 hours 00 min 00 sec
 
@@ -424,7 +424,7 @@ for teams
 10 team seats
 100 competitors
 Everything in Creator
-Start free
+Start Agency today On sale now: sign in with Google, then choose Agency under Plan and billing.
 
 ## Compare plans.
 
@@ -441,7 +441,7 @@ Did a title fix work? How to check a title change in 7 days.
 
 ## Questions.
 
-Q: What happens on January 12 if I don't pay?
+Q: What happens when the free launch ends if I don't pay?
 Your account moves to Free. Nothing is deleted.
 Q: Can I cancel any time?
 Yes, from Plan and billing. Your plan runs to the end of what you paid for.
@@ -455,7 +455,7 @@ Yes. The Mac version is free and open source: github.com/WealthRxAi/tubedesk.
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/compare.html
@@ -490,7 +490,7 @@ Monthly search volumes, which YouTube does not publish
 ## Try it next to what you use now.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/tools.html
@@ -515,7 +515,7 @@ What each tool checks: channel audit · title checker
 ## Want this for your whole channel?
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/vidiq-alternative.html
@@ -531,7 +531,7 @@ Start free Full comparison
 | Yearly | $79 $52.66 for founding members | $199 | $468
 | Channels | 5 | 1 | 1
 | Applies fixes, with undo | Yes | — | —
-US list prices from vidiq.com on 22 November 2026; they may have changed. "—" means we did not find it on their site. TubeDesk is free until January 12, 2027, and its Free plan stays free after that. vidIQ is a trademark of its owner; TubeDesk is not affiliated with it.
+US list prices from vidiq.com on 22 November 2026; they may have changed. "—" means we did not find it on their site. New TubeDesk accounts are free until January 2, 2027, and the Free plan stays free after that. vidIQ is a trademark of its owner; TubeDesk is not affiliated with it.
 
 ## Why creators try TubeDesk.
 
@@ -558,7 +558,7 @@ Fix one thing Preview it, apply it, undo it if you change your mind.
 ## Questions.
 
 Q: Is TubeDesk free?
-Everything is free until January 12, 2027. After that the Free plan keeps your channel report, research, the free channel check and the open-source Mac version. Creator is $9 a month or $79 a year.
+New accounts get everything free until January 2, 2027. After that the Free plan keeps your channel report, research, the free channel check and the open-source Mac version. Creator is $9 a month or $79 a year.
 Q: Do I need a browser extension?
 No. TubeDesk runs at app.gettubedesk.com, and on your phone in the browser.
 Q: Does it show keyword search volume?
@@ -569,7 +569,7 @@ No. Every change shows its before and after first, and nothing reaches YouTube u
 ## See your channel in TubeDesk.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/tubebuddy-alternative.html
@@ -613,14 +613,14 @@ Fix one thing Preview it, apply it, undo it if you change your mind.
 Q: Is there a browser extension?
 Not for the hosted app. The free, open-source Mac version has one for youtube.com.
 Q: What does it cost?
-Free until January 12, 2027. Then Creator is $9 a month or $79 a year, and the Free plan keeps the channel report and research. Accounts made before January 12 keep Creator at $6 a month.
+Free for new accounts until January 2, 2027. Then Creator is $9 a month or $79 a year, and the Free plan keeps the channel report and research. Accounts made before January 12 keep Creator at $6 a month.
 Q: Can I undo a bulk change?
 Yes. Titles, descriptions and tags go back exactly as they were, from Recent changes.
 
 ## See your channel in TubeDesk.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-channel-audit.html
@@ -664,7 +664,7 @@ Not unless you approve a change. Every fix shows its before and after first, and
 ## Audit your own channel.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-title-checker.html
@@ -697,7 +697,7 @@ Fixed on YouTube. Change a title from TubeDesk and undo it later if you want.
 ## Test titles on your own channel.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-title-optimizer.html
@@ -735,7 +735,7 @@ These are checks, not a prediction of clicks. For proof, test the title: A/B tit
 ## Questions.
 
 Q: Is the YouTube title optimizer free?
-Yes until January 12, 2027. After that, changing titles from TubeDesk is part of Creator at $9 a month, or $6 a month for people who joined before that date. The channel report and the one-title checker stay free.
+Yes for new accounts until January 2, 2027. After that, changing titles from TubeDesk is part of Creator at $9 a month, or $6 a month for people who joined before that date. The channel report and the one-title checker stay free.
 Q: Will changing a title hurt my video?
 It can go either way, which is why TubeDesk shows the result a week later and keeps the old title so you can put it back in one click.
 Q: Can it change titles without asking me?
@@ -746,7 +746,7 @@ Yes. Shorts are compared with Shorts and long videos with long videos.
 ## See which of your titles to fix.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-analytics-plain-english.html
@@ -783,14 +783,14 @@ From your own YouTube Analytics, after you sign in with Google. TubeDesk does no
 Q: How fresh are they?
 YouTube Analytics runs about three days behind. Every screen names the last day it has.
 Q: Is it free?
-Yes. The channel read and report are on the Free plan, and everything is free until January 12, 2027.
+Yes. The channel read and report are on the Free plan, and new accounts get everything free until January 2, 2027.
 Q: Do I need to understand YouTube Studio first?
 No. If you can read a sentence, you can read your channel.
 
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/youtube-analytics-chatgpt-claude.html
@@ -824,7 +824,7 @@ No. Every change is previewed and needs your click, and one click undoes it.
 ## See yours.
 
 Start free with Google
-Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
+New accounts are free until January 2, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
 
 ----
 URL: https://gettubedesk.com/guides/find-outlier-videos.html
@@ -913,7 +913,7 @@ Log the change. Wait seven days. Check CTR, not just views. Compare with the res
 ## Doing this for more than a few videos
 
 Doing it by hand works for one or two videos. It falls apart when you're changing ten titles a month, or reporting to a client.
-TubeDesk logs every change it makes on YouTube: who made it, what changed and when, with undo. Once YouTube has a full week of numbers, the changed videos are compared with the rest of the channel in one sentence you can paste into a report. It's free to try until January 12, 2027, and the Free plan stays $0 for one channel after that.
+TubeDesk logs every change it makes on YouTube: who made it, what changed and when, with undo. Once YouTube has a full week of numbers, the changed videos are compared with the rest of the channel in one sentence you can paste into a report. It's free to try until January 2, 2027 for new accounts, and the Free plan stays $0 for one channel after that.
 We don't promise more views; nobody honest can. What a log does is stop you guessing.
 See plans &rarr;
 
@@ -1012,7 +1012,7 @@ AI app connections. If you connect ChatGPT or Claude, we store the name of the a
 Notifications in the iPhone app. If you turn on notifications in the TubeDesk iPhone app, we store your device's push token, which Apple's push service uses to deliver them, only to send you TubeDesk notices (your weekly summary is ready, a fix worked), and we delete it when you sign out of the app.
 Product usage events. A short record of product milestones, such as signed up, connected a channel, got a first report, applied a fix. These are kept in our own database. We do not use third-party analytics.
 Server logs. Technical logs of requests, including IP address, browser type and time.
-Payment information. TubeDesk is free during launch, until January 12, 2027, and we collect no payment information before you choose a paid plan. Payments are handled by Stripe. We will store your plan, your payment status and Stripe's reference numbers for you. We never see or store your card number.
+Payment information. TubeDesk is free during launch (until January 12, 2027 for accounts created before December 27, 2026, and until January 2, 2027 for accounts created from then), and we collect no payment information before you choose a paid plan. Payments are handled by Stripe. We will store your plan, your payment status and Stripe's reference numbers for you. We never see or store your card number.
 
 ## How we use information
 
@@ -1186,7 +1186,7 @@ Scores, interest levels, search positions and earnings figures in TubeDesk are e
 
 ## 8. Plans, billing and cancellation
 
-TubeDesk is free during launch, until January 12, 2027. The paid-plan section applies from that date. Limits on channels, uploads, Shorts and daily YouTube data apply during launch. Everyone who joined while TubeDesk was free gets at least 30 days' notice by email and a founding-member discount: the Creator plan at $6 a month ($52.66 a year) instead of $9, for as long as the subscription continues. A founding member may start the Creator plan before January 12, 2027: the card is saved at checkout, nothing is charged before January 12, 2027, and the first charge is made on that date. Cancelling before then, under Plan and billing, ends it with no charge. On January 12, 2027 accounts without a paid plan move to the Free plan; nothing is deleted.
+TubeDesk is free during launch. For accounts created before December 27, 2026 (New York time) the launch runs until January 12, 2027; for accounts created from December 27, 2026 it runs until January 2, 2027. The paid-plan section applies to each account from its date. Limits on channels, uploads, Shorts and daily YouTube data apply during launch. Accounts created before December 27, 2026 get at least 30 days' notice by email. Everyone who joins before January 12, 2027 gets a founding-member discount: the Creator plan at $6 a month ($52.66 a year) instead of $9, for as long as the subscription continues. A founding member may start the Creator plan before their launch ends: the card is saved at checkout, nothing is charged before the account's launch end date, and the first charge is made on that date. Cancelling before then, under Plan and billing, ends it with no charge. A founding member may also choose to start the Creator plan at once and be charged that day. The Agency and Managed plans can be bought during launch and are charged from the day they are bought. When an account's launch ends, it moves to the Free plan unless it has a paid plan; nothing is deleted.
 Paid plans. Paid plans are billed in advance through Stripe, monthly or yearly, and renew automatically until you cancel. You can cancel at any time under More, then Plan and billing, and your plan stays active until the end of the period you have paid for. Except where the law requires otherwise, payments are not refundable. Plans include monthly allowances for some features, and unused allowances do not carry over. If we change a price, we will tell you at least 30 days before it applies to you.
 
 ## 9. Availability and changes
