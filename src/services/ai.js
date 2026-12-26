@@ -64,11 +64,14 @@ async function runAnthropicApi(prompt, { imagePath, imagePaths = [], system } = 
   const res = await fetchRetry('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, max_tokens: 4096, system: system || undefined, messages: [{ role: 'user', content }] }),
+    // Sonnet 5.6 always thinks, and thinking counts toward max_tokens: 4096 could run out before any answer text.
+    body: JSON.stringify({ model, max_tokens: 12000, system: system || undefined, messages: [{ role: 'user', content }] }),
   }, { idempotent: true, timeoutMs: 180_000, retries: 2 }); // re-asking is harmless; 529 overloaded is retried too
   const j = await res.json();
   if (!res.ok) throw new AIError(j?.error?.message || `Anthropic API ${res.status}`);
-  return (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+  const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+  if (!text && j.stop_reason === 'max_tokens') throw new AIError('The AI ran out of room before answering. Try a shorter request.');
+  return text;
 }
 
 const SYSTEM = `You are TubeDesk's strategy engine for a YouTube creator who owns the channels being analyzed.
