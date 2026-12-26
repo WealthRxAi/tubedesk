@@ -268,7 +268,7 @@ test('the emails job: day-1 nudge, day-3 AI app, weekly from day 7, each once, n
   let r = await JOBS.emails({ now });
   assert.equal(r.failed, 0); assert.equal(r.sent, 3);
   assert.deepEqual(kinds(), [`${day1.email}:day1`, `${day3.email}:day3`, `${week.email}:weekly`].sort());
-  assert.match(mail.find(m => m.body.tags[0].value === 'day3').body.text, /#\/apps/);
+  assert.match(mail.find(m => m.body.tags[0].value === 'day3').body.text, /#\/growth/);
   assert.match(mail.find(m => m.body.tags[0].value === 'weekly').body.subject, /week/i);
   for (const m of mail) { assert.ok(m.body.headers['List-Unsubscribe']); assert.match(m.body.text, /Odessa, Florida 33556/); assert.ok(!(m.body.text + m.body.html + m.body.subject).includes('—')); }
   void fresh; void weekNoChannel;

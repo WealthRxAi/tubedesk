@@ -49,12 +49,12 @@
 
   <main>
   <h1>Privacy Policy</h1>
-  <p class="updated">Last updated 18 December 2026</p>
+  <p class="updated">Last updated 26 December 2026</p>
 
-  <p>This policy covers the hosted TubeDesk service: the app at app.gettubedesk.com, the TubeDesk connector for ChatGPT and Claude, the free tools at app.gettubedesk.com/check and app.gettubedesk.com/title-checker, and this website. TubeDesk is operated by LLCreativity LLC ("we", "us"). If you run the open-source version of TubeDesk on your own computer, your data stays on that computer and we do not receive it.</p>
+  <p>This policy covers the hosted TubeDesk service: the app at app.gettubedesk.com, the TubeDesk connector for ChatGPT and Claude (which checks text you paste and never receives YouTube data), the free tools at app.gettubedesk.com/check and app.gettubedesk.com/title-checker, and this website. TubeDesk is operated by LLCreativity LLC ("we", "us"). If you run the open-source version of TubeDesk on your own computer, your data stays on that computer and we do not receive it.</p>
 
   <h2>What TubeDesk is</h2>
-  <p>TubeDesk helps YouTube creators see what is holding a channel back and fix it: a channel report, edits to titles, descriptions, tags and thumbnails that you approve, replies to comments, search rank tracking, growth charts, and Shorts cut from a video file you upload. You can use it on our site or from ChatGPT or Claude through the TubeDesk connector. The hosted service does not post videos to YouTube or to any other platform.</p>
+  <p>TubeDesk helps YouTube creators see what is holding a channel back and fix it: a channel report, edits to titles, descriptions, tags and thumbnails that you approve, replies to comments, search rank tracking, growth charts, and Shorts cut from a video file you upload. Every change to YouTube waits for your approval. The hosted service does not post videos to YouTube or to any other platform.</p>
 
   <h2>YouTube API Services</h2>
   <p>TubeDesk uses YouTube API Services to read and manage your YouTube channel on your behalf. By using TubeDesk you agree to be bound by the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. Google's handling of your information is described in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
@@ -93,7 +93,7 @@
 
   <h2>Artificial intelligence</h2>
   <p>The hosted service does not send your data to an AI model provider of its own. Reports, fixes and scores are produced by TubeDesk's own code.</p>
-  <p>If you connect ChatGPT or Claude, that app can read the TubeDesk data you approve, and ask TubeDesk to make changes for you. What the app reads is then handled by the company that runs it (OpenAI or Anthropic) under its own terms and privacy policy and your settings there. You can remove the connection at any time on your TubeDesk account page or in the AI app.</p>
+  <p><strong>We do not pass Google user data to AI apps you connect.</strong> If you connect ChatGPT or Claude, the TubeDesk connector only checks titles and descriptions you paste into that chat and reads or changes your TubeDesk settings. It cannot read your YouTube channel, analytics or comments and cannot change anything on YouTube. What you type into the AI app is handled by the company that runs it (OpenAI or Anthropic) under its own terms. You can remove the connection at any time on your TubeDesk account page or in the AI app.</p>
 
   <h2>Services that process data for us</h2>
   <div class="table-scroll">
@@ -105,6 +105,7 @@
       <tr><td>Supabase</td><td>Storage for encrypted backups</td></tr>
       <tr><td>Resend</td><td>Sending email</td></tr>
       <tr><td>Stripe</td><td>Payments, when paid plans open</td></tr>
+      <tr><td>Anthropic (Claude API, commercial API terms)</td><td>Writes video ideas and title suggestions on paid plans from your channel's titles and numbers. Under its commercial API terms Anthropic does not use this data to train its models.</td></tr>
     </tbody>
   </table>
   </div>
@@ -113,7 +114,7 @@
   <h2>Who else we share information with</h2>
   <ul>
     <li><strong>YouTube.</strong> When you approve a change or a comment reply, we send it to YouTube.</li>
-    <li><strong>An AI app you connect</strong>, as described above.</li>
+    <li><strong>An AI app you connect</strong> receives no Google user data, as described above.</li>
     <li><strong>Legal reasons.</strong> If the law requires it, or to protect the rights and safety of our users or the public.</li>
     <li><strong>Business transfer.</strong> If the service is sold or merged, your information may transfer to the new operator, who must honor this policy.</li>
   </ul>
@@ -156,7 +157,7 @@
     <thead><tr><th>Purpose</th><th>Legal basis</th></tr></thead>
     <tbody>
       <tr><td>Running your account and the features you use, including changes you approve</td><td>Performance of our contract with you</td></tr>
-      <tr><td>Reading your YouTube channel data, and letting an AI app you connect read it</td><td>Your consent, given on Google's screen and on TubeDesk's approval screen. You can withdraw it at any time.</td></tr>
+      <tr><td>Reading your YouTube channel data</td><td>Your consent, given on Google's screen and on TubeDesk's approval screen. You can withdraw it at any time.</td></tr>
       <tr><td>Weekly summary email</td><td>Our legitimate interest in keeping you informed about a service you use. You can unsubscribe at any time.</td></tr>
       <tr><td>Security, abuse prevention, server logs and backups</td><td>Our legitimate interest in a safe and reliable service</td></tr>
       <tr><td>Product usage events</td><td>Our legitimate interest in improving the product</td></tr>
@@ -219,9 +220,9 @@
 
   <footer class="site">
     <div class="foot-cols">
-      <div><b>Product</b><a href="features.html">All features</a><a href="analytics.html">Analytics dashboard</a><a href="research.html">Research</a><a href="optimize.html">Fixes and tests</a><a href="create.html">Shorts and thumbnails</a><a href="ai.html">ChatGPT and Claude</a></div>
+      <div><b>Product</b><a href="features.html">All features</a><a href="analytics.html">Analytics dashboard</a><a href="research.html">Research</a><a href="optimize.html">Fixes and tests</a><a href="create.html">Shorts and thumbnails</a><a href="ai.html">Approve every change</a></div>
       <div><b>Plans</b><a href="pricing.html">Pricing</a><a href="compare.html">Compare with vidIQ and TubeBuddy</a><a href="vidiq-alternative.html">vidIQ alternative</a><a href="tubebuddy-alternative.html">TubeBuddy alternative</a></div>
-      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-title-optimizer.html">YouTube title optimizer</a><a href="youtube-analytics-plain-english.html">Analytics in plain English</a><a href="youtube-analytics-chatgpt-claude.html">Analytics in ChatGPT and Claude</a><a href="guides/find-outlier-videos.html">Find outlier videos</a></div>
+      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-title-optimizer.html">YouTube title optimizer</a><a href="youtube-analytics-plain-english.html">Analytics in plain English</a><a href="youtube-analytics-chatgpt-claude.html">YouTube analytics and AI apps</a><a href="guides/find-outlier-videos.html">Find outlier videos</a></div>
       <div><b>Company</b><a href="help.html">Help</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="mailto:support@gettubedesk.com">Contact</a><a href="https://github.com/WealthRxAi/tubedesk">GitHub</a></div>
     </div>
     <p>&copy; 2026 LLCreativity LLC. TubeDesk uses YouTube API Services. TubeDesk is not affiliated with or endorsed by YouTube, Google, OpenAI or Anthropic. YouTube is a trademark of Google LLC.</p>

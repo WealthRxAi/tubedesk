@@ -111,7 +111,7 @@ export function createCloudApp() {
     const a = control.getAccount(currentAccount() || '');
     if (!a) throw Object.assign(new Error('AI is not available outside an account.'), { status: 403 });
     const cap = limitsOf(a).aiPerMonth;
-    if (control.usageGet(a.id, 'ai') >= cap) throw Object.assign(new Error(cap ? `This account has used the ${cap} AI requests its plan includes this month. Your own AI app (ChatGPT or Claude) connected to TubeDesk has no such limit.` : 'TubeDesk\'s built-in AI comes with paid plans. Your own AI app (ChatGPT or Claude) connected to TubeDesk works on every plan.'), { status: 402 });
+    if (control.usageGet(a.id, 'ai') >= cap) throw Object.assign(new Error(cap ? `This account has used the ${cap} AI requests its plan includes this month. They start again on the first of next month.` : 'TubeDesk\'s built-in AI comes with paid plans.'), { status: 402 });
   };
   installUploads();
   const app = express();
@@ -411,7 +411,7 @@ export function createCloudApp() {
   // Everything the home screen needs in one call: the channel, its report, the top fixes and idea material.
   app.get('/api/app/home', requireAccount, apiLimit, w(async (req, res) => {
     const args = req.query.channel ? { channelId: String(req.query.channel) } : {};
-    const home = await runHostedTool(req.account.id, 'start', args, { base: publicUrl() });
+    const home = await runHostedTool(req.account.id, 'start', args, { base: publicUrl(), web: true });
     const shared = platformQuota();
     if (home.connected && !home.stillLoading) trackOnce(req.account.id, 'first_report_seen');
     // when the last refresh from YouTube failed, the stored numbers still answer, marked with the day they are from

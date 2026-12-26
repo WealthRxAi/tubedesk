@@ -99,6 +99,7 @@ test('outliers, niches and title formulas: every score is labelled as TubeDesk\'
 
 test('connector tools find_outliers, find_niches and title_formulas answer from the shared index', async () => {
   process.env.TUBEDESK_PUBLIC_URL = s.base;
+  process.env.TUBEDESK_CONNECTOR_YOUTUBE = '1';
   const { runHostedTool, toolList } = await import('../src/cloud/tools.js');
   const names = toolList().map(t => t.name);
   for (const t of ['find_outliers', 'find_niches', 'title_formulas']) assert.ok(names.includes(t), t);
@@ -110,6 +111,25 @@ test('connector tools find_outliers, find_niches and title_formulas answer from 
   const n = await runHostedTool(account.id, 'find_niches', {}, { base: s.base }); assert.ok(n.ready && n.results.length >= 1);
   const f = await runHostedTool(account.id, 'title_formulas', { limit: 5 }, { base: s.base }); assert.ok(f.ready && f.results.length >= 1 && f.results.length <= 5);
   await assert.rejects(runHostedTool(account.id, 'find_niches', { file: '/etc/passwd' }, { base: s.base }), /not an input/);
+  delete process.env.TUBEDESK_CONNECTOR_YOUTUBE;
+});
+
+test('by default the hosted connector offers no YouTube data or actions to AI apps (Google sign-in policy)', async () => {
+  delete process.env.TUBEDESK_CONNECTOR_YOUTUBE;
+  const { runHostedTool, toolList, connectorYouTubeOn } = await import('../src/cloud/tools.js');
+  assert.equal(connectorYouTubeOn(), false);
+  const names = toolList().map(t => t.name).sort();
+  assert.deepEqual(names, ['get_settings', 'score_description', 'score_title', 'start', 'update_settings']);
+  const account = control.listAccounts()[0];
+  const before = calls.length;
+  for (const t of ['channel_videos', 'channel_analytics', 'find_outliers', 'apply_bulk_edit', 'reply_to_comment', 'lookup_channel', 'list_comments']) {
+    await assert.rejects(runHostedTool(account.id, t, {}, { base: s.base }), /does not read or change YouTube data/, t);
+  }
+  const st = await runHostedTool(account.id, 'start', {}, { base: s.base });
+  assert.equal(st.youtubeData, false);
+  const sc = await runHostedTool(account.id, 'score_title', { title: 'How I grew my channel in 30 days' }, { base: s.base });
+  assert.ok(sc && typeof sc === 'object');
+  assert.equal(calls.length, before, 'no YouTube request was made');
 });
 
 test('the free channel check works signed out, spends at most 3 units from its own budget and touches no account', async () => {

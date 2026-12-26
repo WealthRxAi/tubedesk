@@ -118,7 +118,7 @@ before(async () => {
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, ['src/cloud/main.js'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, TUBEDESK_CLOUD: '1', PORT: String(port), TUBEDESK_BIND: '127.0.0.1', TUBEDESK_DATA_DIR: dataDir, TUBEDESK_NO_SCHEDULER: '1',
+    env: { ...process.env, TUBEDESK_CLOUD: '1', TUBEDESK_CONNECTOR_YOUTUBE: '1', PORT: String(port), TUBEDESK_BIND: '127.0.0.1', TUBEDESK_DATA_DIR: dataDir, TUBEDESK_NO_SCHEDULER: '1',
       TUBEDESK_SECRET_KEY: crypto.randomBytes(32).toString('hex'), TUBEDESK_PUBLIC_URL: base, TUBEDESK_GOOGLE_CLIENT_ID: 'client-id', TUBEDESK_GOOGLE_CLIENT_SECRET: 'client-secret', TUBEDESK_YT_API_KEY: 'platform-key',
       TUBEDESK_ACCOUNT_QUOTA: '260', TUBEDESK_QUOTA_CREATOR: '260', TUBEDESK_PLATFORM_QUOTA: '420', TUBEDESK_PLATFORM_QUOTA_RESERVE: '0', TUBEDESK_MCP_PER_MINUTE: '1000',
       GOOGLE_TOKEN_URL: `${g}/token`, GOOGLE_AUTH_URL: `${g}/auth`, GOOGLE_USERINFO_URL: `${g}/userinfo`, GOOGLE_REVOKE_URL: `${g}/revoke`,

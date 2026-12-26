@@ -62,7 +62,7 @@ export default async function showTranslate() {
     h('h2', {}, 'Translate titles and descriptions'),
     h('p', { class: 'headline answer' }, answerTranslate({ videos })),
     h('p', { class: 'sub' }, 'Add a title and description in another language. YouTube shows them to viewers who use that language; everyone else keeps seeing the original.'),
-    h('p', { class: 'sub' }, 'TubeDesk does not translate for you. Type or paste the translation here, or connect ChatGPT or Claude and ask it to translate your videos: it prepares the same preview for you to approve.'),
+    h('p', { class: 'sub' }, 'TubeDesk does not translate for you. Type or paste the translation here: TubeDesk shows a preview, and nothing changes on YouTube until you approve it.'),
     paid ? null : notice('You can preview on any plan. Putting a translation on YouTube comes with the Creator plan.', 'warn', h('a', { class: 'button small', href: '#/plan' }, 'See plans')),
     videos.length ? form : notice('This channel has no videos yet.'),
     h('p', { class: 'sub', style: 'margin-top:18px' }, h('a', { href: '#/changes' }, 'See every change TubeDesk has made'), ' · ', h('a', { href: '#/apps' }, 'Connect your AI')),

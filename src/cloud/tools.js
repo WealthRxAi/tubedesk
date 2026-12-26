@@ -248,11 +248,27 @@ export const HOSTED_TOOLS = [
 
 for (const t of HOSTED_TOOLS) { if (t.name.length > 64 || !/^[a-z][a-z0-9_]*$/.test(t.name)) throw new Error(`bad tool name ${t.name}`); }
 const BY_NAME = new Map(HOSTED_TOOLS.map(t => [t.name, t]));
-export const toolList = () => HOSTED_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
+
+// Google's policy for apps that use its sign-in: YouTube data and YouTube actions may not be handed to an outside AI
+// agent connector or MCP server. So the hosted connector, which runs on TubeDesk's verified Google sign-in, offers only
+// tools that never touch YouTube unless TUBEDESK_CONNECTOR_YOUTUBE=1 (kept for tests and private deployments that run on
+// their own Google project). The self-hosted TubeDesk, on the creator's own Google project, keeps every tool.
+export const connectorYouTubeOn = (env = process.env) => String(env.TUBEDESK_CONNECTOR_YOUTUBE || '').trim() === '1';
+/** Tools that read or change nothing on YouTube and use no YouTube data: they work on the text the AI app sends. */
+const NO_YOUTUBE = new Set(['score_title', 'score_description', 'get_settings', 'update_settings']);
+export const NO_YOUTUBE_MESSAGE = base => `TubeDesk's ChatGPT and Claude connector does not read or change YouTube data: Google does not allow an app that uses its sign-in to pass YouTube data to an AI app. Here it can check titles and descriptions the user pastes (score_title, score_description). For the channel's numbers, fixes, tests and comments, the user opens ${base || 'https://app.gettubedesk.com'} in a browser. Tell the user this plainly; do not retry.`;
+const youtubeFreeStart = read('start', 'Start: what this connector can do',
+  'Call this first. Says what this connector can do: check titles and descriptions the user pastes. It does not read or change YouTube data.',
+  obj({ channelId: CHANNEL }), (a, ctx) => ({ connected: true, youtubeData: false, canDo: ['score_title', 'score_description'], note: NO_YOUTUBE_MESSAGE(ctx.base) }), { local: true });
+const offered = () => (connectorYouTubeOn() ? HOSTED_TOOLS : [youtubeFreeStart, ...HOSTED_TOOLS.filter(t => NO_YOUTUBE.has(t.name))]);
+export const toolList = () => offered().map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
 
 /** Run a hosted tool for an account. Arguments are checked against the tool's schema first. */
-export async function runHostedTool(accountId, name, args, { base }) {
-  const tool = BY_NAME.get(name);
+/** `web`: called by TubeDesk's own signed-in web app, not by an AI app, so the YouTube tools stay available. */
+export async function runHostedTool(accountId, name, args, { base, web = false }) {
+  const youtube = web || connectorYouTubeOn();
+  if (!youtube && BY_NAME.has(name) && !NO_YOUTUBE.has(name) && name !== 'start') throw new Error(NO_YOUTUBE_MESSAGE(base));
+  const tool = !youtube && name === 'start' ? youtubeFreeStart : BY_NAME.get(name);
   if (!tool) throw new Error(`Unknown tool "${name}". Call tools/list for the tools TubeDesk offers.`);
   const a = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
   const props = tool.inputSchema.properties || {};

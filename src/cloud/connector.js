@@ -8,7 +8,7 @@ import express from 'express';
 import { getSetting } from '../db.js';
 import { sign, verify } from '../lib/secretbox.js';
 import * as control from './control.js';
-import { toolList, runHostedTool } from './tools.js';
+import { toolList, runHostedTool, connectorYouTubeOn, NO_YOUTUBE_MESSAGE } from './tools.js';
 import { track } from './events.js';
 import { isOff, OFF_MESSAGE, hit } from './limits.js';
 import { withActor } from '../services/changelog.js';
@@ -19,7 +19,8 @@ const publicUrl = () => (getSetting('public_base_url', '') || '').replace(/\/$/,
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const w = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-const INSTRUCTIONS = base => `TubeDesk (${base}) is this user's YouTube growth tool, connected to their own channel. Use it for anything about their channel: how it is doing, what to make next, keyword research, titles, descriptions, tags, comments and competitors.
+const INSTRUCTIONS = base => (connectorYouTubeOn() ? FULL_INSTRUCTIONS(base) : `TubeDesk (${base}) checks YouTube titles and descriptions that the user pastes. ${NO_YOUTUBE_MESSAGE(base)}`);
+const FULL_INSTRUCTIONS = base => `TubeDesk (${base}) is this user's YouTube growth tool, connected to their own channel. Use it for anything about their channel: how it is doing, what to make next, keyword research, titles, descriptions, tags, comments and competitors.
 Call "start" first: it returns the channel report, the three biggest problems and the material for video ideas.
 Tools that read never change anything. Tools that change something on YouTube (apply_bulk_edit, reply_to_comment) must only be called after the user has seen exactly what will change and said yes; edits are previewed with preview_bulk_edit and can be put back with undo_bulk_edit.
 Speak plainly to the user: say what you found and what you suggest, not which tools you called. Search volumes are estimates; say so. If a tool says the daily YouTube allowance is used up, tell the user fresh data returns after midnight Pacific and carry on with what is already loaded.`;
@@ -83,10 +84,10 @@ function consentPage({ client, account, channels, request, token }) {
 <h1>Let the app at ${esc(host)} use your TubeDesk account?</h1>
 <p>It calls itself <strong>${esc(client.name)}</strong>. Only continue if you started this from that app yourself. Signed in as <strong>${esc(account.email || account.name || 'your account')}</strong>.</p>
 <p>It will be able to:</p>
-<ul><li>Read your channel's videos, analytics, comments and the competitors you track</li><li>Research keywords, channels and video ideas</li><li>Change titles, descriptions, tags and thumbnails, run title tests and reply to comments, when you ask it to</li><li>Cut Shorts from videos you uploaded, and change what TubeDesk tracks for you</li></ul>
+${connectorYouTubeOn() ? `<ul><li>Read your channel's videos, analytics, comments and the competitors you track</li><li>Research keywords, channels and video ideas</li><li>Change titles, descriptions, tags and thumbnails, run title tests and reply to comments, when you ask it to</li><li>Cut Shorts from videos you uploaded, and change what TubeDesk tracks for you</li></ul>` : `<ul><li>Check titles and descriptions you paste into the chat</li><li>Read and change your TubeDesk settings</li></ul><p><strong>It cannot see or change anything on YouTube.</strong> Google does not allow apps that use its sign-in to pass YouTube data to AI apps, so your channel's numbers, fixes, tests and comments stay in TubeDesk.</p>`}
 <p class="note">What the app reads from TubeDesk is then handled under that app's own terms and privacy policy. TubeDesk's are here: <a href="https://gettubedesk.com/privacy.html">Privacy Policy</a>, <a href="https://gettubedesk.com/terms.html">Terms</a>. You can disconnect the app at any time in TubeDesk under More, Use it in ChatGPT or Claude.</p>
 <p>Channels in this account:</p><ul>${list}</ul>
-<p>It cannot see your Google password or your YouTube earnings, and you can disconnect it at any time from TubeDesk.</p>
+<p>It cannot see your Google password${connectorYouTubeOn() ? ' or your YouTube earnings' : ''}, and you can disconnect it at any time from TubeDesk.</p>
 <form method="post" action="/oauth/authorize" class="row">
 <input type="hidden" name="request" value="${esc(token)}">
 <button class="button" name="decision" value="allow">Connect</button>

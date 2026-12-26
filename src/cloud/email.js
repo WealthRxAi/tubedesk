@@ -312,9 +312,9 @@ export async function lifecycleFor(account, { now = Date.now() } = {}) {
   }
   if (age >= 3 * DAY && age < 7 * DAY && !sentRow(account.id, 'day3') && !hasEvent(account.id, 'ai_app_connected') && !control.listGrants(account.id).length) {
     return { kind: 'day3', ...(await sendProductEmail(account, 'day3', {
-      subject: 'Use TubeDesk inside ChatGPT or Claude',
-      lines: ['You can connect TubeDesk to the AI app you already use. Then you can ask it about your channel in plain words, and it answers from your real numbers.', 'It takes two minutes and you can disconnect it at any time.'],
-      button: { label: 'Connect my AI app', url: `${base}/#/apps` },
+      subject: 'Fix the one thing holding your channel back',
+      lines: ['Your channel report lists the problem that holds back the most videos, with the fix next to it.', 'You see every change before it goes to YouTube, nothing changes until you approve it, and one click puts the old version back. A week later TubeDesk tells you whether it worked.'],
+      button: { label: 'Open my report', url: `${base}/#/growth` },
     }, { now })) };
   }
   if (age >= 7 * DAY) {

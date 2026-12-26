@@ -153,7 +153,6 @@ async function showNext() {
       : wins.length ? null : h('p', { class: 'sub' }, 'Track a few competitors and this fills with their breakout videos and what viewers ask for.'),
     h('p', {}, h('a', { href: '#/changes-seen' }, 'See what your competitors changed on their videos')),
     slots.length ? h('div', {}, h('h2', {}, 'Good times to publish'), h('ul', { class: 'rows' }, slots.map(s => h('li', {}, slotWhen(s))))) : null,
-    h('div', { class: 'notice' }, 'Want finished video ideas, not just material? Connect TubeDesk to ChatGPT or Claude and ask "what should I make next?".', h('div', { class: 'acts' }, h('a', { class: 'button small quiet', href: '#/apps' }, 'Connect your AI'))),
   ));
 }
 
@@ -321,9 +320,6 @@ async function showDo() {
     h('h2', {}, 'Fix titles, descriptions and tags'),
     h('p', { class: 'sub' }, 'The report lists what holds back the most videos, with an editor for each.'),
     h('a', { class: 'button quiet', href: '#/growth' }, 'Open the report'),
-    h('h2', {}, 'Hand the rest to your AI'),
-    h('p', { class: 'sub' }, 'Connected to ChatGPT or Claude, TubeDesk can rewrite titles across many videos, draft replies and plan your next uploads. You approve each change.'),
-    h('a', { class: 'button quiet', href: '#/apps' }, 'Connect your AI'),
     h('h2', {}, 'Cut Shorts and make thumbnails'),
     h('p', { class: 'sub' }, 'Upload the original file of a long video. TubeDesk cuts captioned vertical Shorts from it and makes thumbnails from its frames.'),
     h('a', { class: 'button quiet', href: '#/shorts' }, 'Open Shorts and thumbnails'),
@@ -515,10 +511,11 @@ async function showApps() {
   }
   fill(view, h('section', { class: 'view' },
     h('h2', {}, 'Use TubeDesk inside ChatGPT or Claude'),
-    h('p', { class: 'sub' }, 'Your AI can then read your channel, research topics and make the changes you approve, just by you asking in your own words.'),
+    h('p', { class: 'sub' }, 'In ChatGPT or Claude, TubeDesk checks titles and descriptions you paste into the chat and says what to change.'),
+    h('div', { class: 'notice' }, 'The connector cannot see or change anything on YouTube. Google does not allow apps that use its sign-in to pass YouTube data to AI apps, so your channel\'s numbers, fixes, tests and comments stay here in TubeDesk.'),
     h('ol', { class: 'steps' }, h('li', {}, 'In your AI app, open the settings for connectors (ChatGPT calls them apps or plugins) and choose to add a custom one.'), h('li', {}, 'Paste this address:'), ),
     h('code', { class: 'addr' }, addr), copy,
-    h('ol', { class: 'steps', start: '3', style: 'margin-top:12px' }, h('li', {}, 'Approve the connection on the TubeDesk screen that opens.'), h('li', {}, 'Ask: "How is my channel doing?"')),
+    h('ol', { class: 'steps', start: '3', style: 'margin-top:12px' }, h('li', {}, 'Approve the connection on the TubeDesk screen that opens.'), h('li', {}, 'Paste a title and ask: "Check this title with TubeDesk."')),
     h('h2', {}, 'Connected apps'), list,
   ));
   draw();
@@ -612,7 +609,7 @@ async function showPlan() {
       h('p', { class: 'sub' }, 'Everything below is yours at no cost while TubeDesk launches. No card is needed.'),
       h('div', { class: 'card included' }, h('h3', {}, 'What is included'), h('ul', {},
         [`Up to ${b.limits.channels} channels`, `Track up to ${b.limits.competitors} competitors`, 'Apply fixes to your videos on YouTube, with undo', 'Reply to comments', 'Track search rankings',
-          inc.shortsPerMonth ? `Cut Shorts from ${inc.shortsPerMonth} videos a month${inc.uploadGb ? `, from files up to ${inc.uploadGb} GB` : ''}` : null, 'Make thumbnails from your own video', 'Use TubeDesk inside ChatGPT or Claude'].filter(Boolean).map(x => h('li', {}, x)))),
+          inc.shortsPerMonth ? `Cut Shorts from ${inc.shortsPerMonth} videos a month${inc.uploadGb ? `, from files up to ${inc.uploadGb} GB` : ''}` : null, 'Make thumbnails from your own video', 'Title and description checks inside ChatGPT or Claude'].filter(Boolean).map(x => h('li', {}, x)))),
       notice(b.launchNote || 'When paid plans open, everyone who joined free gets 30 days\' notice and a founding-member discount.'),
       lockInCard(b),
       b.paidFrom ? h('div', { class: 'plans' }, ['creator', 'agency', 'managed'].map(p => {

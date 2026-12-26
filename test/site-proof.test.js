@@ -82,10 +82,11 @@ test('example verdict cards are labelled as examples and cover a rise, no differ
   assert.ok(caseCard({ what: 'x', days: 7, before: 100, after: 150 }, 'Real').includes('+50%'));
 });
 
-test('home shows the connector address with a copy button, demo steps and the promise under the headline', () => {
+test('home makes no claim that AI apps read YouTube data, shows demo steps and the promise under the headline', () => {
   const home = fs.readFileSync(path.join(DOCS, 'index.html'), 'utf8');
-  assert.match(home, /<code id="mcp-url">https:\/\/app\.gettubedesk\.com\/mcp<\/code><button type="button" class="copy"/);
-  assert.equal(home.match(/class="chap"[\s\S]*?<\/ol>/)[0].match(/data-t="/g).length, 7);
+  assert.ok(!home.includes('id="mcp-url"'), 'no connector call to action on the home page');
+  assert.ok(!/ChatGPT or Claude plan you already/.test(home));
+  assert.equal(home.match(/class="chap"[\s\S]*?<\/ol>/)[0].match(/data-t="/g).length, 6);
   for (const t of ['Nothing changes until you approve it', 'One click to undo']) assert.ok(home.includes(t), t);
   for (const f of ['research', 'optimize', 'create', 'compare', 'features']) assert.ok(fs.readFileSync(path.join(DOCS, f + '.html'), 'utf8').includes('keep Creator at $6'), f);
 });
