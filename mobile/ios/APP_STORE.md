@@ -40,16 +40,9 @@ Install **TestFlight** from the App Store on the iPhone. In App Store Connect, o
 
 Not needed with GitHub. If a Mac ever has Xcode: `open mobile/ios/TubeDesk.xcodeproj`, pick the team under **Signing & Capabilities**, choose **Any iOS Device (arm64)**, then **Product › Archive › Distribute App › App Store Connect**. Raise **General › Build** for each upload.
 
-## 4. Create the app in App Store Connect
+## 4. The app in App Store Connect (done)
 
-1. Go to [appstoreconnect.apple.com](https://appstoreconnect.apple.com), then **Apps › + › New App**.
-2. Fill it in:
-   - Platform: **iOS**
-   - Name: **TubeDesk** (if that name is taken, use **TubeDesk: Channel Coach**)
-   - Primary language: **English (U.S.)**
-   - Bundle ID: **com.llcreativity.tubedesk**
-   - SKU: **tubedesk-ios**
-   - User access: **Full Access**
+Created on 26 Dec 2026: **TubeDesk: Channel Coach** (plain "TubeDesk" was already taken on the App Store), iOS, English (U.S.), bundle id `com.llcreativity.tubedesk` (registered with Push Notifications), SKU `tubedesk-ios`, Full Access.
 
 ## 5. Upload the build
 
