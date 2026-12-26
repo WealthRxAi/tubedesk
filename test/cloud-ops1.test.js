@@ -23,14 +23,14 @@ const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k
 /** Run the server until it exits (it should refuse to start). */
 function runMain(env) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-ops-'));
-  const r = spawnSync(process.execPath, ['src/cloud/main.js'], { cwd: ROOT, encoding: 'utf8', timeout: 20_000, env: { ...cleanEnv(), TUBEDESK_CLOUD: '1', PORT: String(port()), TUBEDESK_BIND: '127.0.0.1', TUBEDESK_DATA_DIR: dir, TUBEDESK_NO_SCHEDULER: '1', ...env } });
+  const r = spawnSync(process.execPath, ['src/cloud/main.js'], { cwd: ROOT, encoding: 'utf8', timeout: 20_000, env: { ...cleanEnv(), TUBEDESK_CLOUD: '1', TUBEDESK_CONNECTOR_YOUTUBE: '1', PORT: String(port()), TUBEDESK_BIND: '127.0.0.1', TUBEDESK_DATA_DIR: dir, TUBEDESK_NO_SCHEDULER: '1', ...env } });
   fs.rmSync(dir, { recursive: true, force: true });
   return { code: r.status, out: r.stdout + r.stderr };
 }
 /** Start a bare server (no sign-in) and wait until it answers anything. */
 async function startBare(env) {
   const p = port(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-ops-'));
-  const child = spawn(process.execPath, ['src/cloud/main.js'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'], env: { ...cleanEnv(), PATH: process.env.PATH, TUBEDESK_CLOUD: '1', PORT: String(p), TUBEDESK_BIND: '127.0.0.1', TUBEDESK_DATA_DIR: dir, TUBEDESK_NO_SCHEDULER: '1', ...GOOD(), ...env } });
+  const child = spawn(process.execPath, ['src/cloud/main.js'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'], env: { ...cleanEnv(), PATH: process.env.PATH, TUBEDESK_CLOUD: '1', TUBEDESK_CONNECTOR_YOUTUBE: '1', PORT: String(p), TUBEDESK_BIND: '127.0.0.1', TUBEDESK_DATA_DIR: dir, TUBEDESK_NO_SCHEDULER: '1', ...GOOD(), ...env } });
   let err = ''; child.stderr.on('data', d => err += d);
   const base = `http://127.0.0.1:${p}`;
   for (let i = 0; i < 100; i++) { try { await fetch(base + '/healthz'); break; } catch { if (i === 99) throw new Error('server did not start: ' + err); await sleep(100); } }

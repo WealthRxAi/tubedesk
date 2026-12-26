@@ -29,9 +29,9 @@ ${NAV.map(([href, label]) => `        <a href="${href}"${href === here ? ' aria-
   </header>`;
 const footer = `  <footer class="site">
     <div class="foot-cols">
-      <div><b>Product</b><a href="features.html">All features</a><a href="analytics.html">Analytics dashboard</a><a href="research.html">Research</a><a href="optimize.html">Fixes and tests</a><a href="create.html">Shorts and thumbnails</a><a href="ai.html">ChatGPT and Claude</a></div>
+      <div><b>Product</b><a href="features.html">All features</a><a href="analytics.html">Analytics dashboard</a><a href="research.html">Research</a><a href="optimize.html">Fixes and tests</a><a href="create.html">Shorts and thumbnails</a><a href="ai.html">Approve every change</a></div>
       <div><b>Plans</b><a href="pricing.html">Pricing</a><a href="compare.html">Compare with vidIQ and TubeBuddy</a><a href="vidiq-alternative.html">vidIQ alternative</a><a href="tubebuddy-alternative.html">TubeBuddy alternative</a></div>
-      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-title-optimizer.html">YouTube title optimizer</a><a href="youtube-analytics-plain-english.html">Analytics in plain English</a><a href="youtube-analytics-chatgpt-claude.html">Analytics in ChatGPT and Claude</a><a href="guides/find-outlier-videos.html">Find outlier videos</a></div>
+      <div><b>Free</b><a href="tools.html">Free tools</a><a href="youtube-channel-audit.html">YouTube channel audit</a><a href="youtube-title-checker.html">YouTube title checker</a><a href="youtube-title-optimizer.html">YouTube title optimizer</a><a href="youtube-analytics-plain-english.html">Analytics in plain English</a><a href="youtube-analytics-chatgpt-claude.html">YouTube analytics and AI apps</a><a href="guides/find-outlier-videos.html">Find outlier videos</a></div>
       <div><b>Company</b><a href="help.html">Help</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="mailto:support@gettubedesk.com">Contact</a><a href="https://github.com/WealthRxAi/tubedesk">GitHub</a></div>
     </div>
     <p>&copy; 2026 LLCreativity LLC. TubeDesk uses YouTube API Services. TubeDesk is not affiliated with or endorsed by YouTube, Google, OpenAI or Anthropic. YouTube is a trademark of Google LLC.</p>
@@ -130,29 +130,23 @@ pages.push({ file: 'index.html', og: 'shots/app-home.jpg', title: 'TubeDesk: You
       <li><button type="button" data-t="34"><b>0:34</b> You press the button. Undo</button></li>
       <li><button type="button" data-t="41"><b>0:41</b> A week later: did it work?</button></li>
       <li><button type="button" data-t="48"><b>0:48</b> What to make next</button></li>
-      <li><button type="button" data-t="56"><b>0:56</b> In ChatGPT and Claude</button></li>
     </ol>
     <p class="ap-note left" id="demo-say">The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, changes YouTube only when you press the button, and a week later says whether it worked. Sound on for the walkthrough, or read the captions. Pick a step to jump to it.</p>
   </section>
 
 ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section class="ap-sec" id="ai">
-    <div class="ap-head"><h2>Ask in ChatGPT or Claude.<br>No AI credits to buy.</h2></div>
+    <div class="ap-head"><h2>Nothing changes until you say yes.<br>One click puts it back.</h2></div>
     <div class="ai-row">
-      <div class="m-chat" aria-hidden="true"><p class="you">Why isn't my channel growing?</p><p class="ai">Most of your views come from search, and 24 videos have almost no tags. Want me to add them?</p><p class="you">Yes, show me first.</p></div>
+      <div class="m-swap" aria-hidden="true"><div><s>Short 31 FINAL</s><b>Nafs Does Not Just Mean Ego</b></div><div><s>Short 32 FINAL</s><b>Qalb Is Not an Energy Center</b></div></div>
       <div class="ai-say">
-        <p><b>Your channel, inside the AI you already use.</b> Add TubeDesk as a connector, then ask about views, traffic, or what to make next, in your own words.</p>
-        <p><b>Nothing extra to pay for.</b> Other tools sell AI credits by the month. TubeDesk uses the ChatGPT or Claude plan you already have.</p>
-        <p><b>Still your call.</b> It can suggest a fix in the chat, and nothing changes on YouTube until you approve it.</p>
-        <div class="conn">
-          <p class="conn-h">Connect it in a minute</p>
-          <ol><li>In ChatGPT or Claude, open Settings and add a connector.</li><li>Paste this address:</li></ol>
-          <div class="conn-url"><code id="mcp-url">${APP}/mcp</code><button type="button" class="copy" data-copy="${APP}/mcp">Copy</button></div>
-          <p class="conn-f">Sign in with Google when it asks, then ask about your channel. Free on every plan.</p>
-        </div>
-        <a class="more" href="ai.html">How it works with ChatGPT and Claude</a>
+        <p><b>You see every change first.</b> Titles, descriptions and tags show the before and after. TubeDesk changes YouTube only when you press Apply.</p>
+        <p><b>Every change is yours.</b> No change and no reply goes to YouTube on its own. Suggestions wait for your click.</p>
+        <p><b>Undo in one click.</b> TubeDesk keeps the old version, so any title, tag or description change can be put back.</p>
+        <p><b>A week later, a verdict.</b> The changed videos against the rest of your channel, in a sentence: worked, no clear difference, or got worse and undone.</p>
+        <a class="more" href="ai.html">How approvals and undo work</a>
       </div>
     </div>
-    <p class="ap-note left">Illustration of a chat, from a sample channel.</p>
+    <p class="ap-note left">Illustration from a sample channel.</p>
   </section>
 
   <section class="ap-sec" id="free-tools">
@@ -169,7 +163,7 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
       ${card('Your channel in <b>plain words.</b>', 'No charts to decode. Where viewers find you, whether they stay, what worked.', `<div class="m-read"><b>Views are up 18% this month.</b><span>71% come from YouTube search.</span><span>Viewers watch 44% of a video.</span><span class="g">"Is a Trust Worth It?" did 5&times; your usual.</span></div>`)}
       ${card('<b>One thing</b> to do first.', 'Not a hundred scores. The fix most likely to move your channel.', `<div class="m-one"><small>Do this first</small><b>Give 9 videos real titles</b><em>Fix the titles</em></div>`)}
       ${card('Fixed on YouTube <b>when you say yes.</b>', 'See every change first. Undo any one, any time.', `<div class="m-swap"><div><s>Short 31 FINAL</s><b>Nafs Does Not Just Mean Ego</b></div><div><s>Short 32 FINAL</s><b>Qalb Is Not an Energy Center</b></div><div><s>Short 28 FINAL</s><b>Dantian Are Fields</b></div></div>`)}
-      ${card('Ask in <b>ChatGPT or Claude.</b>', 'Same channel, same answers, in your own words.', `<div class="m-chat"><p class="you">Why isn't my channel growing?</p><p class="ai">Most of your views come from search, and 24 videos have almost no tags. Want me to add them?</p></div>`)}
+      ${card('<b>A verdict</b> a week later.', 'Did the fix work? The changed videos against the rest, in one sentence.', `<div class="m-read"><b>Worked.</b><span>The 9 retitled videos got 31% more views a day than before.</span><span>The rest of the channel was flat.</span></div>`)}
     </div>
     <p class="ap-note left">Cards show a sample channel.</p>
   </section>
@@ -180,7 +174,7 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
       <div class="tile wide"><span class="num">$9</span><span class="lab">a month for Creator.</span><span class="foot">vidIQ Boost is $19.* Founding members keep TubeDesk at $6.</span></div>
       <div class="tile"><span class="num">5</span><span class="lab">channels on one plan.</span></div>
       <div class="tile"><span class="num">1 click</span><span class="lab">to undo any title, tag or description change.</span></div>
-      <div class="tile wide dark"><span class="num">0</span><span class="lab">AI credits to buy.</span><span class="foot">Bring the ChatGPT or Claude you already have.</span></div>
+      <div class="tile wide dark"><span class="num">0</span><span class="lab">changes without your yes.</span><span class="foot">Every change waits for your click.</span></div>
     </div>
     <p class="ap-note left">*vidIQ's list price on 22 November 2026.</p>
   </section>
@@ -192,7 +186,6 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
       <tbody>
         <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>$19</td></tr>
         <tr><th>Channels</th><td class="us">5</td><td>1</td></tr>
-        <tr><th>AI credits a month</th><td class="us">None needed<small>Uses your ChatGPT or Claude</small></td><td>2,000</td></tr>
         <tr><th>Applies fixes, with undo</th><td class="us">Yes</td><td>&mdash;</td></tr>
       </tbody>
     </table></div>
@@ -210,12 +203,12 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
 
   <section class="ap-sec" id="what-is-tubedesk">
     <div class="ap-head"><h2>What is TubeDesk?</h2></div>
-    <p class="what">TubeDesk is a YouTube analytics app that reads your channel in plain sentences, names the one thing to fix first, and makes the fix on YouTube when you say yes, with one-click undo. It works in your browser and inside ChatGPT and Claude. It is made by LLCreativity LLC.</p>
+    <p class="what">TubeDesk is a YouTube analytics app that reads your channel in plain sentences, names the one thing to fix first, and makes the fix on YouTube when you say yes, with one-click undo. It works in your browser and on your phone. It is made by LLCreativity LLC.</p>
     <div class="faq">
     <details><summary>Is TubeDesk free?</summary><p>Yes, everything is free until January 12, 2027. After that the Free plan stays free for one channel, Creator is $9 a month for five channels, and Agency is $49 a month. People who join before January 12, 2027 keep Creator at $6 a month.</p></details>
-    <details><summary>Is TubeDesk a vidIQ or TubeBuddy alternative?</summary><p>Yes. TubeDesk covers channel analytics, research, title, tag and description fixes, A/B title tests and Shorts, for $9 a month instead of vidIQ Boost's $19 (list price on 22 November 2026). It needs no browser extension and no AI credits. See the <a href="compare.html">full comparison</a>.</p></details>
+    <details><summary>Is TubeDesk a vidIQ or TubeBuddy alternative?</summary><p>Yes. TubeDesk covers channel analytics, research, title, tag and description fixes, A/B title tests and Shorts, for $9 a month instead of vidIQ Boost's $19 (list price on 22 November 2026). It needs no browser extension. See the <a href="compare.html">full comparison</a>.</p></details>
     <details><summary>Can TubeDesk change my channel without asking?</summary><p>No. TubeDesk changes a title, tag or description, or replies to a comment, only after you approve it, and you can undo any title, tag or description change in one click.</p></details>
-    <details><summary>Does TubeDesk work with ChatGPT and Claude?</summary><p>Yes. Add <code>https://app.gettubedesk.com/mcp</code> as a connector in ChatGPT or Claude, approve it, and ask about your channel in your own words. It uses the ChatGPT or Claude plan you already have.</p></details>
+    <details><summary>Does TubeDesk work with ChatGPT and Claude?</summary><p>Only for checking titles and descriptions you paste into the chat. TubeDesk does not pass your YouTube data to AI apps: Google does not allow apps that use its sign-in to do that, so your channel's numbers and changes stay in TubeDesk.</p></details>
     <details><summary>What does TubeDesk do with my Google data?</summary><p>It reads your channel and YouTube Analytics to explain your numbers. It does not sell your data, show ads, or use your YouTube data to train AI models, and you can remove its access at any time.</p></details>
     </div>
   </section>
@@ -261,7 +254,7 @@ const end = (h2 = 'See yours.') => `  <section class="ap-end">
   </section>`;
 const SAMPLE = '<p class="ap-note">Screens show a sample channel.</p>';
 
-pages.push({ file: 'features.html', title: 'TubeDesk features: YouTube analytics, research and fixes', crumb: 'Features', desc: 'YouTube analytics that explain themselves, video ideas from what already worked, fixes with undo, Shorts from your own video, and ChatGPT and Claude.', body: `
+pages.push({ file: 'features.html', title: 'TubeDesk features: YouTube analytics, research and fixes', crumb: 'Features', desc: 'YouTube analytics that explain themselves, video ideas from what already worked, fixes with undo, Shorts from your own video, and a verdict on every fix.', body: `
 ${hero('Everything TubeDesk does.', 'Five things. One app.', go())}
   <section class="ap-sec first">
     <div class="fx">
@@ -269,7 +262,7 @@ ${hero('Everything TubeDesk does.', 'Five things. One app.', go())}
       <a class="fx-t" href="research.html"><div class="fx-c"><h2>Research</h2><p>What to make next, from what already worked.</p><span class="more">Learn more</span></div><img src="shots/s-next.jpg" alt="" loading="lazy"></a>
       <a class="fx-t" href="optimize.html"><div class="fx-c"><h2>Fixes and tests</h2><p>Preview, apply, undo. A/B titles.</p><span class="more">Learn more</span></div><img src="shots/s-report.jpg" alt="" loading="lazy"></a>
       <a class="fx-t dark" href="create.html"><div class="fx-c"><h2>Shorts</h2><p>Cut from your own video, with captions.</p><span class="more">Learn more</span></div><div class="vids" aria-hidden="true"><div><span>Medicaid checks five years back.</span></div><div><span>Most families miss this form.</span></div><div><span>Here is the one exception.</span></div></div></a>
-      <a class="fx-t" href="ai.html"><div class="fx-c"><h2>ChatGPT and Claude</h2><p>Ask about your channel in your own words.</p><span class="more">Learn more</span></div><div class="m-chat pad" aria-hidden="true"><p class="you">What should I make next?</p><p class="ai">Your Medicaid videos do 5&times; your usual. Make the follow-up on the lookback rule.</p></div></a>
+      <a class="fx-t" href="ai.html"><div class="fx-c"><h2>Approve every change</h2><p>Nothing goes to YouTube without your click. Undo in one.</p><span class="more">Learn more</span></div><div class="m-read pad" aria-hidden="true"><b>Waiting for you</b><span>3 new titles to approve</span><span>Undo is one click</span></div></a>
     </div>
   </section>
 ${sec('The full list.', specs([
@@ -289,7 +282,7 @@ ${sec('The full list.', specs([
   ['Translated titles, chapters, replies', 'Titles in other languages, chapter lines, and answers to comments.'],
   ['Shorts and thumbnails', 'Upright Shorts with captions, and thumbnails from your own frames.'],
   ['Media kit', 'One page of your real numbers for sponsors.'],
-  ['ChatGPT and Claude connector', 'Ask, and approve fixes, from your AI app.'],
+  ['Approvals and undo', 'Every change waits for your click and can be put back.'],
 ]))}
 ${sec('Also in the free Mac version.', `<ul class="maclist"><li>Posting and scheduling to YouTube, Instagram and TikTok</li><li>Voiceover for Shorts and videos</li><li>Autopilot title and thumbnail tests</li><li>A browser extension for youtube.com</li></ul><p class="ap-note left">The Mac version is free and open source: <a href="https://github.com/WealthRxAi/tubedesk">github.com/WealthRxAi/tubedesk</a>. There is no mobile app.</p>`)}
 ${end()}` });
@@ -369,19 +362,25 @@ ${sec('The details.', specs([
 ]))}
 ${end('Cut your first Shorts.')}` });
 
-pages.push({ file: 'ai.html', title: 'Use TubeDesk in ChatGPT and Claude for your YouTube channel', crumb: 'ChatGPT and Claude', desc: 'Add TubeDesk to ChatGPT or Claude and ask about your channel in your own words. Nothing changes until you approve it.', body: `
-${hero('Just ask.', 'TubeDesk works inside ChatGPT and Claude. Nothing changes until you approve it.', go('<a class="more" href="help.html#chatgpt">How to connect</a>'))}
-  <section class="ap-sec first"><div class="chatstage" aria-hidden="true"><div class="m-chat"><p class="you">Why isn't my channel growing?</p><p class="ai">Most of your views come from search, and 24 videos have almost no tags. Want me to add them? I'll show you each one first.</p><p class="you">Yes, show me.</p></div></div><p class="ap-note">Illustration.</p></section>
-${sec('Things to ask.', `<div class="asks3"><div><h3>Understand</h3><p>"Why isn't my channel growing?"</p><p>"Which videos beat my usual?"</p><p>"Where did my views come from?"</p></div><div><h3>Plan</h3><p>"What should I make next?"</p><p>"What do people search about sourdough?"</p><p>"What did competitors change?"</p></div><div><h3>Do</h3><p>"Fix my last ten descriptions. Show me first."</p><p>"Start a title test."</p><p>"Undo the last change."</p></div></div>`)}
-${sec('Three steps to connect.', `<ol class="steps3"><li><b>Sign in</b><span>Start free at app.gettubedesk.com and pick your channel.</span></li><li><b>Add the connector</b><span>In ChatGPT or Claude, add <code>https://app.gettubedesk.com/mcp</code>.</span></li><li><b>Approve</b><span>Confirm on the TubeDesk screen. Then ask.</span></li></ol>` + frame('s-apps', 'The TubeDesk screen with the connector address and the steps to add it.') + `<p class="ap-note">No API keys, no AI credits. You use the ChatGPT or Claude plan you already have.</p>`)}
-${end('Connect your channel, then your AI.')}` });
+pages.push({ file: 'ai.html', title: 'TubeDesk approvals: nothing changes on YouTube until you say yes', crumb: 'Approvals and undo', desc: 'TubeDesk shows every change to your YouTube channel before it happens, changes nothing without your click, and undoes any change in one click.', body: `
+${hero('Your channel. Your yes.', 'TubeDesk changes nothing on YouTube until you press the button. One click puts it back.', go())}
+${sec('How a change happens.', `<ol class="steps3"><li><b>See it</b><span>The before and after for every video, side by side.</span></li><li><b>Approve it</b><span>You press Apply. Until then nothing changes on YouTube.</span></li><li><b>Undo it</b><span>TubeDesk keeps the old version. One click puts it back.</span></li></ol>`)}
+${sec('What waits for your click.', specs([
+  ['Titles, descriptions and tags', 'Previewed first, applied only when you approve, undone in one click.'],
+  ['Title A/B tests', 'You start each test and approve its titles. Stopping it puts the original back.'],
+  ['Comment replies', 'Posted only after you approve the exact text.'],
+  ['Suggested fixes for new uploads', 'TubeDesk suggests a new title when a video lags. It changes nothing until you approve it.'],
+  ['Shorts', 'Cut for you to watch and download first.'],
+]))}
+${sec('ChatGPT and Claude.', `<p class="what">TubeDesk's connector for ChatGPT and Claude checks titles and descriptions you paste into the chat. It does not read or change anything on YouTube: Google does not allow apps that use its sign-in to pass YouTube data to AI apps, so your channel's numbers, fixes, tests and comments stay in TubeDesk.</p>`)}
+${end()}` });
 
 pages.push({ file: 'pricing.html', title: 'TubeDesk pricing: Free, Creator $9 a month, Agency $49', crumb: 'Pricing', desc: 'TubeDesk is free until January 12, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.', body: `
 ${hero('Simple pricing.', 'Everything is free until January 12. Then pick a plan.')}
   <section class="ap-sec first">
     ${fclock('<b>Founding price: Creator at $6 a month, or $52.66 a year.</b> Join before January 12 and it stays that price for as long as you stay subscribed. No card needed to join.')}
     <div class="plans3">
-      <div class="pl"><h2>Free</h2><p class="pr">$0</p><p class="per">forever</p><ul><li>1 channel</li><li>Your channel, read</li><li>Report and research</li><li>ChatGPT and Claude</li></ul><a class="pill ghost" href="${APP}">Start free</a></div>
+      <div class="pl"><h2>Free</h2><p class="pr">$0</p><p class="per">forever</p><ul><li>1 channel</li><li>Your channel, read</li><li>Report and research</li><li>Free title checks</li></ul><a class="pill ghost" href="${APP}">Start free</a></div>
       <div class="pl pick"><h2>Creator</h2><p class="pr">$9<small>/mo</small></p><p class="per">or $79 a year</p><ul><li>5 channels</li><li>Fixes with undo</li><li>A/B title tests</li><li>Shorts and thumbnails</li></ul><a class="pill" href="${APP}">Start free</a><p class="found">Join before January 12 and keep it at <b>$6 a month</b>, or <b>$52.66 a year</b> (about $4.39 a month), for as long as you stay.</p></div>
       <div class="pl"><h2>Agency</h2><p class="pr">$49<small>/mo</small></p><p class="per">for teams</p><ul><li>25 channels</li><li>10 team seats</li><li>100 competitors</li><li>Everything in Creator</li></ul><a class="pill ghost" href="${APP}">Start free</a></div>
     </div>
@@ -394,12 +393,11 @@ ${sec('Compare plans.', specs([
   ['A/B title tests', '&mdash;', '&#10003;', '&#10003;'],
   ['Shorts cut a month', '&mdash;', '20', '100'],
   ['Channel read, report, research', '&#10003;', '&#10003;', '&#10003;'],
-  ['ChatGPT and Claude connector', '&#10003;', '&#10003;', '&#10003;'],
 ], ['', 'Free', 'Creator', 'Agency']) + `<p class="ap-note left">Every plan has a daily YouTube data allowance. If it runs out, TubeDesk shows the last numbers it has and says which day they are from. Want us to run a channel for you? Managed is $199 a month per channel. <a href="mailto:salman@llcreativityllc.com?subject=TubeDesk%20Managed">Ask about Managed</a>.</p><p class="ap-note left">Did a title fix work? <a href="guides/did-my-title-change-work.html">How to check a title change in 7 days</a>.</p>`, 'cmp4')}
 ${sec('Questions.', `<div class="faq">
     <details><summary>What happens on January 12 if I don't pay?</summary><p>Your account moves to Free. Nothing is deleted.</p></details>
     <details><summary>Can I cancel any time?</summary><p>Yes, from Plan and billing. Your plan runs to the end of what you paid for.</p></details>
-    <details><summary>Do I pay for AI credits?</summary><p>No. TubeDesk has no AI of its own; it works with the ChatGPT or Claude plan you already have.</p></details>
+    <details><summary>Do I pay for AI credits?</summary><p>No. There are no credits to buy or run out of.</p></details>
     <details><summary>How does the founding price work?</summary><p>Sign up before January 12, 2027. When you choose Creator, $6 a month is applied at checkout for as long as you stay subscribed. Paying yearly is $52.66, about $4.39 a month. The founding price ends at midnight Eastern time as January 12 begins. You get 30 days' notice by email before paid plans start.</p></details>
     <details><summary>Can I run it myself?</summary><p>Yes. The Mac version is free and open source: <a href="https://github.com/WealthRxAi/tubedesk">github.com/WealthRxAi/tubedesk</a>.</p></details>
   </div>`)}
@@ -414,7 +412,6 @@ ${hero('TubeDesk, vidIQ and TubeBuddy.', 'Side by side. Prices checked on 22 Nov
         <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>$19</td><td>$49</td><td>Not listed</td></tr>
         <tr><th>Yearly</th><td class="us">$79<small>$52.66 for founding members</small></td><td>$199</td><td>$468</td><td>$408<small>on sale at $204</small></td></tr>
         <tr><th>Channels</th><td class="us">5</td><td>1</td><td>1</td><td>Not listed</td></tr>
-        <tr><th>AI credits a month</th><td class="us">None needed<small>Uses your ChatGPT or Claude</small></td><td>2,000</td><td>6,000</td><td>Not listed</td></tr>
         <tr><th>Applies fixes, with undo</th><td class="us">Yes</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td></tr>
         <tr><th>Run it on your own computer</th><td class="us">Yes, open source</td><td>No</td><td>No</td><td>No</td></tr>
       </tbody>
@@ -423,7 +420,7 @@ ${hero('TubeDesk, vidIQ and TubeBuddy.', 'Side by side. Prices checked on 22 Nov
   </section>
 ${sec('Where TubeDesk is different.', pts([
   ['It makes the fix.', 'Preview the change, apply it on YouTube, undo it later.'],
-  ['No credits to run out.', 'It works inside the ChatGPT or Claude plan you already pay for.'],
+  ['Nothing changes without you.', 'Every change waits for your click, and one click puts it back.'],
   ['It says what the numbers mean.', 'Sentences first, charts as proof, sources on every figure.'],
 ]))}
 ${sec('Not in TubeDesk yet.', `<ul class="maclist"><li>A mobile app</li><li>A browser extension for the hosted app</li><li>Outlier research across all of YouTube</li><li>Monthly search volumes, which YouTube does not publish</li></ul>`)}
@@ -458,7 +455,6 @@ ${hero('Looking for a vidIQ alternative?', 'TubeDesk reads your channel, tells y
         <tr><th>Monthly</th><td class="us">$9<small>$6 for founding members</small></td><td>$19</td><td>$49</td></tr>
         <tr><th>Yearly</th><td class="us">$79<small>$52.66 for founding members</small></td><td>$199</td><td>$468</td></tr>
         <tr><th>Channels</th><td class="us">5</td><td>1</td><td>1</td></tr>
-        <tr><th>AI credits a month</th><td class="us">None needed<small>Uses your ChatGPT or Claude</small></td><td>2,000</td><td>6,000</td></tr>
         <tr><th>Applies fixes, with undo</th><td class="us">Yes</td><td>&mdash;</td><td>&mdash;</td></tr>
       </tbody>
     </table></div>
@@ -466,7 +462,7 @@ ${hero('Looking for a vidIQ alternative?', 'TubeDesk reads your channel, tells y
   </section>
 ${sec('Why creators try TubeDesk.', pts([
   ['It makes the fix.', 'Titles, descriptions and tags: see the before and after, apply it on YouTube, undo it in one click.'],
-  ['No credits to run out.', 'Ask about your channel inside the ChatGPT or Claude plan you already pay for.'],
+  ['Nothing changes without you.', 'Every change waits for your click, and one click puts it back.'],
   ['Five channels on one plan.', 'Creator covers up to five channels you manage.'],
   ['Proof a week later.', 'The changed videos against the rest of your channel, in a sentence.'],
 ]))}
@@ -593,7 +589,7 @@ ${sec('Why sentences.', pts([
   ['Hours back.', 'The question is rarely "what is my watch time". It is "what should I do". TubeDesk answers that one first.'],
   ['One thing, not a hundred scores.', 'The fix most likely to move your channel, at the top.'],
   ['The numbers are still there.', 'Every sentence sits on the chart it came from. Open it when you want the detail.'],
-  ['Ask your own question.', 'Connect ChatGPT or Claude and ask about your channel in your own words.'],
+  ['Proof, not guesses.', 'A week after a fix, the changed videos against the rest of your channel.'],
 ]))}
 ${sec('Questions.', faq([
   ['Where do the numbers come from?', 'From your own YouTube Analytics, after you sign in with Google. TubeDesk does not estimate your private numbers.'],
@@ -603,31 +599,20 @@ ${sec('Questions.', faq([
 ]))}
 ${end()}` });
 
-pages.push({ file: 'youtube-analytics-chatgpt-claude.html', og: 'shots/s-apps.jpg', title: 'YouTube analytics in ChatGPT and Claude | TubeDesk', crumb: 'YouTube analytics in ChatGPT and Claude', desc: 'Connect your YouTube channel to ChatGPT or Claude and ask about views, watch time, traffic and what to make next. Nothing changes until you approve.', body: `
-${hero('Your YouTube analytics, in ChatGPT and Claude.', 'Ask about your channel in your own words. TubeDesk answers from your real numbers.', go('<a class="more" href="help.html#chatgpt">How to connect</a>'))}
-  <section class="ap-sec first"><div class="chatstage" aria-hidden="true"><div class="m-chat"><p class="you">Where did my views come from last month?</p><p class="ai">71% came from YouTube search, mostly "medicaid lookback". Suggested videos brought 18%. Want the searches that found you?</p></div></div><p class="ap-note">Illustration.</p></section>
-${sec('What your AI can read.', specs([
+pages.push({ file: 'youtube-analytics-chatgpt-claude.html', og: 'shots/s-charts.jpg', title: 'Can ChatGPT or Claude read my YouTube analytics? | TubeDesk', crumb: 'YouTube analytics and AI apps', desc: 'Why TubeDesk does not pass your YouTube Analytics to ChatGPT or Claude, and how it explains your numbers in plain sentences instead.', body: `
+${hero('Your YouTube analytics, in plain sentences.', 'TubeDesk explains your numbers itself, so your YouTube data never has to leave it.', go())}
+${sec('Why not in ChatGPT or Claude?', `<p class="what">Google does not allow apps that use its sign-in to pass YouTube data to an outside AI app. TubeDesk follows that rule: its ChatGPT and Claude connector only checks titles and descriptions you paste into the chat. Your channel's numbers stay in TubeDesk, which reads them to you in sentences.</p>`)}
+${sec('What TubeDesk tells you.', specs([
   ['Channel analytics', 'Views, watch time, subscribers and average viewing, from YouTube Analytics.'],
   ['Traffic and searches', 'Where views come from, impressions and click-through, the searches that found you.'],
-  ['Video by video', 'Each video against your usual result, with a checklist and an earnings estimate.'],
+  ['Video by video', 'Each video against your usual result, with a checklist.'],
   ['Channel report', 'What is holding the channel back, biggest problem first.'],
-  ['Research', 'Keyword research, idea material, title formulas, similar channels, the best time to publish.'],
-  ['Competitors', 'Tracked channels, their recent uploads and what they changed.'],
-  ['Forecast and media kit', 'How far from YouTube\'s thresholds for earning, and your numbers for sponsors.'],
-]))}
-${sec('What it can change, only with your yes.', specs([
-  ['Titles, descriptions, tags', 'Previewed first, applied on YouTube, undone in one click.'],
-  ['Title A/B tests', 'Started and stopped; stopping puts the original back.'],
-  ['Comment replies', 'Posted only when you approve them.'],
-  ['Rank tracking and competitors', 'Keywords and channels you choose to follow.'],
-]) + `<p class="ap-note left">Reading is on every plan. From January 12, 2027, applying changes, replies, tests and rank tracking need the Creator plan.</p>`)}
-${sec('Three steps to connect.', `<ol class="steps3"><li><b>Sign in</b><span>Start free at app.gettubedesk.com and pick your channel.</span></li><li><b>Add the connector</b><span>In ChatGPT or Claude, add <code>https://app.gettubedesk.com/mcp</code>.</span></li><li><b>Approve</b><span>Confirm on the TubeDesk screen. Then ask.</span></li></ol>` + frame('s-apps', 'The TubeDesk screen with the connector address and the steps to add it.') + SAMPLE)}
+]) + frame('s-report', 'The TubeDesk channel report: a score, three graded parts and what to fix first.') + SAMPLE)}
 ${sec('Questions.', faq([
-  ['Do I need AI credits?', 'No. TubeDesk has no AI of its own here; it works inside the ChatGPT or Claude plan you already have.'],
-  ['Which ChatGPT or Claude plans work?', 'Any plan that lets you add a custom connector. ChatGPT may need developer mode or custom connectors switched on. See <a href="help.html#chatgpt">Help</a>.'],
-  ['Can the AI change my channel on its own?', 'No. Reading and changing are separate tools, and every change is previewed and needs your approval.'],
+  ['Can I paste a title into ChatGPT and have TubeDesk check it?', 'Yes. Add the TubeDesk connector and paste the title or description. It does not see your channel.'],
+  ['Can TubeDesk change my channel on its own?', 'No. Every change is previewed and needs your click, and one click undoes it.'],
 ]))}
-${end('Connect your channel, then your AI.')}` });
+${end()}` });
 
 // Guide: Marketing's "find outlier videos" text (was docs/guides/find-outlier-videos.md, rendered by Jekyll without the
 // site's header, footer or search tags). Same address as before, so existing links keep working.
@@ -717,7 +702,7 @@ pages.push({ file: 'guides/did-my-title-change-work.html', og: 'shots/s-report.j
 for (const p of pages) { fs.mkdirSync(path.dirname(path.join(DOCS, p.file)), { recursive: true }); fs.writeFileSync(path.join(DOCS, p.file), page(p)); }
 // hand-written pages: the shared header and footer, and the same search and share tags as the generated pages
 const HAND = {
-  'help.html': { title: 'TubeDesk help: connect ChatGPT and Claude, undo, delete', crumb: 'Help' },
+  'help.html': { title: 'TubeDesk help: approvals, undo, disconnect and delete', crumb: 'Help' },
   'privacy.html': { crumb: 'Privacy Policy', desc: 'How TubeDesk, the YouTube analytics app from LLCreativity LLC, collects, uses, keeps and deletes your data, including your Google and YouTube data.' },
   'terms.html': { crumb: 'Terms of Service', desc: 'The terms for using TubeDesk, the YouTube analytics app from LLCreativity LLC: accounts, plans, YouTube data, changes with undo, and your rights.' },
 };

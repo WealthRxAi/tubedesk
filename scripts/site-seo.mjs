@@ -32,7 +32,7 @@ const WEBSITE = { '@type': 'WebSite', '@id': SITE + '#website', name: 'TubeDesk'
 export const APPLICATION = {
   '@type': 'SoftwareApplication', '@id': SITE + '#app', name: 'TubeDesk', url: SITE,
   applicationCategory: 'BusinessApplication', applicationSubCategory: 'YouTube analytics', operatingSystem: 'Web, macOS',
-  description: 'TubeDesk reads a YouTube channel in plain sentences, names the one thing to fix first and applies title, tag and description fixes on YouTube with one-click undo. It also works inside ChatGPT and Claude as a connector.',
+  description: 'TubeDesk reads a YouTube channel in plain sentences, names the one thing to fix first and applies title, tag and description fixes on YouTube with one-click undo.',
   image: SITE + 'shots/app-home.jpg', screenshot: SITE + 'shots/app-home.jpg',
   publisher: { '@id': SITE + '#org' }, isAccessibleForFree: true,
   offers: [
@@ -136,13 +136,13 @@ export function llmsTxt(pages) {
   const group = (h, files) => `## ${h}\n\n${files.map(f => pages.find(p => p.file === f)).filter(Boolean).map(line).join('\n')}`;
   return `# TubeDesk
 
-> TubeDesk is a YouTube analytics and channel-fixing app from LLCreativity LLC. You sign in with Google, and it reads your channel in plain sentences, names the one thing to fix first, and applies title, tag and description fixes on YouTube only after you approve them, with one-click undo. It also works inside ChatGPT and Claude as a connector (https://app.gettubedesk.com/mcp).
+> TubeDesk is a YouTube analytics and channel-fixing app from LLCreativity LLC. You sign in with Google, and it reads your channel in plain sentences, names the one thing to fix first, and applies title, tag and description fixes on YouTube only after you approve them, with one-click undo.
 
 Key facts:
 
 - Website: https://gettubedesk.com. The app: https://app.gettubedesk.com (sign in with Google).
 - Price: everything is free until January 12, 2027. After that, Free stays $0 (1 channel), Creator is $9 a month or $79 a year (5 channels, fixes with undo, A/B title tests, Shorts), and Agency is $49 a month (25 channels, 10 seats). People who join before January 12, 2027 keep Creator at $6 a month.
-- No AI credits to buy: TubeDesk's AI features run inside the ChatGPT or Claude plan the user already has.
+- No change reaches YouTube without the user's approval, and one click undoes it. TubeDesk does not pass YouTube data to AI apps such as ChatGPT or Claude.
 - Changes to a channel happen only after the user approves them, and titles, tags and descriptions can be undone in one click.
 - Free tools with no sign-up: a channel check (${APP}/check) and a title checker (${APP}/title-checker).
 - A free, open-source Mac version exists at https://github.com/WealthRxAi/tubedesk.
@@ -157,7 +157,7 @@ ${group('Free tools and guides', ['tools.html', 'youtube-channel-audit.html', 'y
 
 ## Optional
 
-- [Help](${SITE}help.html): How to connect TubeDesk to ChatGPT and Claude, how undo works, and how to disconnect and delete.
+- [Help](${SITE}help.html): How approvals and undo work, and how to disconnect and delete.
 - [Privacy Policy](${SITE}privacy.html)
 - [Terms of Service](${SITE}terms.html)
 - [Every page as plain text](${SITE}llms-full.txt)

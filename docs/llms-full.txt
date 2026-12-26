@@ -31,7 +31,6 @@ Play with sound
 0:34 You press the button. Undo
 0:41 A week later: did it work?
 0:48 What to make next
-0:56 In ChatGPT and Claude
 The real app, filmed with a sample channel: it reads the channel, picks the one thing to fix first, shows the before and after, changes YouTube only when you press the button, and a week later says whether it worked. Sound on for the walkthrough, or read the captions. Pick a step to jump to it.
 
 ## A week later, you see if it worked.
@@ -66,21 +65,16 @@ A new title on 1 video. One click put the old title back.
 Example, sample channel
 These are examples from a sample channel, not customers' results. Real results will replace them here as channels pass their first week.
 
-## Ask in ChatGPT or Claude. No AI credits to buy.
+## Nothing changes until you say yes. One click puts it back.
 
-Why isn't my channel growing?
-Most of your views come from search, and 24 videos have almost no tags. Want me to add them?
-Yes, show me first.
-Your channel, inside the AI you already use. Add TubeDesk as a connector, then ask about views, traffic, or what to make next, in your own words.
-Nothing extra to pay for. Other tools sell AI credits by the month. TubeDesk uses the ChatGPT or Claude plan you already have.
-Still your call. It can suggest a fix in the chat, and nothing changes on YouTube until you approve it.
-Connect it in a minute
-In ChatGPT or Claude, open Settings and add a connector.
-Paste this address:
-https://app.gettubedesk.com/mcp Copy
-Sign in with Google when it asks, then ask about your channel. Free on every plan.
-How it works with ChatGPT and Claude
-Illustration of a chat, from a sample channel.
+Short 31 FINAL Nafs Does Not Just Mean Ego
+Short 32 FINAL Qalb Is Not an Energy Center
+You see every change first. Titles, descriptions and tags show the before and after. TubeDesk changes YouTube only when you press Apply.
+Every change is yours. No change and no reply goes to YouTube on its own. Suggestions wait for your click.
+Undo in one click. TubeDesk keeps the old version, so any title, tag or description change can be put back.
+A week later, a verdict. The changed videos against the rest of your channel, in a sentence: worked, no clear difference, or got worse and undone.
+How approvals and undo work
+Illustration from a sample channel.
 
 ## Try it before you sign in.
 
@@ -92,7 +86,7 @@ Check a title, free. Type the title you are thinking of. Get a checklist of what
 Your channel in plain words. No charts to decode. Where viewers find you, whether they stay, what worked.
 One thing to do first. Not a hundred scores. The fix most likely to move your channel.
 Fixed on YouTube when you say yes. See every change first. Undo any one, any time.
-Ask in ChatGPT or Claude. Same channel, same answers, in your own words.
+A verdict a week later. Did the fix work? The changed videos against the rest, in one sentence.
 Cards show a sample channel.
 
 ## The numbers that matter.
@@ -100,7 +94,7 @@ Cards show a sample channel.
 $9 a month for Creator. vidIQ Boost is $19.* Founding members keep TubeDesk at $6.
 5 channels on one plan.
 1 click to undo any title, tag or description change.
-0 AI credits to buy. Bring the ChatGPT or Claude you already have.
+0 changes without your yes. Every change waits for your click.
 *vidIQ's list price on 22 November 2026.
 
 ## Next to vidIQ.
@@ -108,7 +102,6 @@ $9 a month for Creator. vidIQ Boost is $19.* Founding members keep TubeDesk at $
 | | | TubeDesk Creator | vidIQ Boost
 | Monthly | $9 $6 for founding members | $19
 | Channels | 5 | 1
-| AI credits a month | None needed Uses your ChatGPT or Claude | 2,000
 | Applies fixes, with undo | Yes | —
 US list prices from vidiq.com on 22 November 2026; they may have changed. "—" means we did not find it on their site. vidIQ is a trademark of its owner; TubeDesk is not affiliated with it. Full comparison with vidIQ and TubeBuddy
 
@@ -120,15 +113,15 @@ Shorts and thumbnails. Cut from your own video, with captions.
 
 ## What is TubeDesk?
 
-TubeDesk is a YouTube analytics app that reads your channel in plain sentences, names the one thing to fix first, and makes the fix on YouTube when you say yes, with one-click undo. It works in your browser and inside ChatGPT and Claude. It is made by LLCreativity LLC.
+TubeDesk is a YouTube analytics app that reads your channel in plain sentences, names the one thing to fix first, and makes the fix on YouTube when you say yes, with one-click undo. It works in your browser and on your phone. It is made by LLCreativity LLC.
 Q: Is TubeDesk free?
 Yes, everything is free until January 12, 2027. After that the Free plan stays free for one channel, Creator is $9 a month for five channels, and Agency is $49 a month. People who join before January 12, 2027 keep Creator at $6 a month.
 Q: Is TubeDesk a vidIQ or TubeBuddy alternative?
-Yes. TubeDesk covers channel analytics, research, title, tag and description fixes, A/B title tests and Shorts, for $9 a month instead of vidIQ Boost's $19 (list price on 22 November 2026). It needs no browser extension and no AI credits. See the full comparison.
+Yes. TubeDesk covers channel analytics, research, title, tag and description fixes, A/B title tests and Shorts, for $9 a month instead of vidIQ Boost's $19 (list price on 22 November 2026). It needs no browser extension. See the full comparison.
 Q: Can TubeDesk change my channel without asking?
 No. TubeDesk changes a title, tag or description, or replies to a comment, only after you approve it, and you can undo any title, tag or description change in one click.
 Q: Does TubeDesk work with ChatGPT and Claude?
-Yes. Add https://app.gettubedesk.com/mcp as a connector in ChatGPT or Claude, approve it, and ask about your channel in your own words. It uses the ChatGPT or Claude plan you already have.
+Only for checking titles and descriptions you paste into the chat. TubeDesk does not pass your YouTube data to AI apps: Google does not allow apps that use its sign-in to do that, so your channel's numbers and changes stay in TubeDesk.
 Q: What does TubeDesk do with my Google data?
 It reads your channel and YouTube Analytics to explain your numbers. It does not sell your data, show ads, or use your YouTube data to train AI models, and you can remove its access at any time.
 
@@ -175,10 +168,11 @@ Learn more
 Cut from your own video, with captions.
 Learn more
 
-## ChatGPT and Claude
+## Approve every change
 
-Ask about your channel in your own words.
+Nothing goes to YouTube without your click. Undo in one.
 Learn more
+Waiting for you 3 new titles to approve Undo is one click
 
 ## The full list.
 
@@ -198,7 +192,7 @@ A/B title tests Two or three titles take turns; the winner is kept.
 Translated titles, chapters, replies Titles in other languages, chapter lines, and answers to comments.
 Shorts and thumbnails Upright Shorts with captions, and thumbnails from your own frames.
 Media kit One page of your real numbers for sponsors.
-ChatGPT and Claude connector Ask, and approve fixes, from your AI app.
+Approvals and undo Every change waits for your click and can be put back.
 
 ## Also in the free Mac version.
 
@@ -363,43 +357,30 @@ URL: https://gettubedesk.com/ai.html
 
 Founding price: $6 a month, not $9. Ends January 12.
 
-# Just ask.
+# Your channel. Your yes.
 
-TubeDesk works inside ChatGPT and Claude. Nothing changes until you approve it.
-Start free How to connect
-Why isn't my channel growing?
-Most of your views come from search, and 24 videos have almost no tags. Want me to add them? I'll show you each one first.
-Yes, show me.
-Illustration.
+TubeDesk changes nothing on YouTube until you press the button. One click puts it back.
+Start free Check any channel
 
-## Things to ask.
+## How a change happens.
 
-### Understand
+See it The before and after for every video, side by side.
+Approve it You press Apply. Until then nothing changes on YouTube.
+Undo it TubeDesk keeps the old version. One click puts it back.
 
-"Why isn't my channel growing?"
-"Which videos beat my usual?"
-"Where did my views come from?"
+## What waits for your click.
 
-### Plan
+Titles, descriptions and tags Previewed first, applied only when you approve, undone in one click.
+Title A/B tests You start each test and approve its titles. Stopping it puts the original back.
+Comment replies Posted only after you approve the exact text.
+Suggested fixes for new uploads TubeDesk suggests a new title when a video lags. It changes nothing until you approve it.
+Shorts Cut for you to watch and download first.
 
-"What should I make next?"
-"What do people search about sourdough?"
-"What did competitors change?"
+## ChatGPT and Claude.
 
-### Do
+TubeDesk's connector for ChatGPT and Claude checks titles and descriptions you paste into the chat. It does not read or change anything on YouTube: Google does not allow apps that use its sign-in to pass YouTube data to AI apps, so your channel's numbers, fixes, tests and comments stay in TubeDesk.
 
-"Fix my last ten descriptions. Show me first."
-"Start a title test."
-"Undo the last change."
-
-## Three steps to connect.
-
-Sign in Start free at app.gettubedesk.com and pick your channel.
-Add the connector In ChatGPT or Claude, add https://app.gettubedesk.com/mcp.
-Approve Confirm on the TubeDesk screen. Then ask.
-No API keys, no AI credits. You use the ChatGPT or Claude plan you already have.
-
-## Connect your channel, then your AI.
+## See yours.
 
 Start free with Google
 Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
@@ -422,7 +403,7 @@ forever
 1 channel
 Your channel, read
 Report and research
-ChatGPT and Claude
+Free title checks
 Start free
 
 ## Creator
@@ -455,7 +436,6 @@ Fixes on YouTube, with undo — yes yes
 A/B title tests — yes yes
 Shorts cut a month — 20 100
 Channel read, report, research yes yes yes
-ChatGPT and Claude connector yes yes yes
 Every plan has a daily YouTube data allowance. If it runs out, TubeDesk shows the last numbers it has and says which day they are from. Want us to run a channel for you? Managed is $199 a month per channel. Ask about Managed.
 Did a title fix work? How to check a title change in 7 days.
 
@@ -466,7 +446,7 @@ Your account moves to Free. Nothing is deleted.
 Q: Can I cancel any time?
 Yes, from Plan and billing. Your plan runs to the end of what you paid for.
 Q: Do I pay for AI credits?
-No. TubeDesk has no AI of its own; it works with the ChatGPT or Claude plan you already have.
+No. There are no credits to buy or run out of.
 Q: How does the founding price work?
 Sign up before January 12, 2027. When you choose Creator, $6 a month is applied at checkout for as long as you stay subscribed. Paying yearly is $52.66, about $4.39 a month. The founding price ends at midnight Eastern time as January 12 begins. You get 30 days' notice by email before paid plans start.
 Q: Can I run it myself?
@@ -490,7 +470,6 @@ Start free Check any channel
 | Monthly | $9 $6 for founding members | $19 | $49 | Not listed
 | Yearly | $79 $52.66 for founding members | $199 | $468 | $408 on sale at $204
 | Channels | 5 | 1 | 1 | Not listed
-| AI credits a month | None needed Uses your ChatGPT or Claude | 2,000 | 6,000 | Not listed
 | Applies fixes, with undo | Yes | — | — | —
 | Run it on your own computer | Yes, open source | No | No | No
 US list prices from vidiq.com and tubebuddy.com on 22 November 2026; they may have changed. "Not listed" means the pricing page did not say. "—" means we did not find it on their site. TubeDesk Creator prices apply from 12 January 2027. vidIQ and TubeBuddy are trademarks of their owners; TubeDesk is not affiliated with either.
@@ -498,7 +477,7 @@ US list prices from vidiq.com and tubebuddy.com on 22 November 2026; they may ha
 ## Where TubeDesk is different.
 
 It makes the fix. Preview the change, apply it on YouTube, undo it later.
-No credits to run out. It works inside the ChatGPT or Claude plan you already pay for.
+Nothing changes without you. Every change waits for your click, and one click puts it back.
 It says what the numbers mean. Sentences first, charts as proof, sources on every figure.
 
 ## Not in TubeDesk yet.
@@ -551,14 +530,13 @@ Start free Full comparison
 | Monthly | $9 $6 for founding members | $19 | $49
 | Yearly | $79 $52.66 for founding members | $199 | $468
 | Channels | 5 | 1 | 1
-| AI credits a month | None needed Uses your ChatGPT or Claude | 2,000 | 6,000
 | Applies fixes, with undo | Yes | — | —
 US list prices from vidiq.com on 22 November 2026; they may have changed. "—" means we did not find it on their site. TubeDesk is free until January 12, 2027, and its Free plan stays free after that. vidIQ is a trademark of its owner; TubeDesk is not affiliated with it.
 
 ## Why creators try TubeDesk.
 
 It makes the fix. Titles, descriptions and tags: see the before and after, apply it on YouTube, undo it in one click.
-No credits to run out. Ask about your channel inside the ChatGPT or Claude plan you already pay for.
+Nothing changes without you. Every change waits for your click, and one click puts it back.
 Five channels on one plan. Creator covers up to five channels you manage.
 Proof a week later. The changed videos against the rest of your channel, in a sentence.
 Screens show a sample channel.
@@ -796,7 +774,7 @@ Example sentences from a sample channel. Yours are written from your own YouTube
 Hours back. The question is rarely "what is my watch time". It is "what should I do". TubeDesk answers that one first.
 One thing, not a hundred scores. The fix most likely to move your channel, at the top.
 The numbers are still there. Every sentence sits on the chart it came from. Open it when you want the detail.
-Ask your own question. Connect ChatGPT or Claude and ask about your channel in your own words.
+Proof, not guesses. A week after a fix, the changed videos against the rest of your channel.
 
 ## Questions.
 
@@ -819,49 +797,31 @@ URL: https://gettubedesk.com/youtube-analytics-chatgpt-claude.html
 
 Founding price: $6 a month, not $9. Ends January 12.
 
-# Your YouTube analytics, in ChatGPT and Claude.
+# Your YouTube analytics, in plain sentences.
 
-Ask about your channel in your own words. TubeDesk answers from your real numbers.
-Start free How to connect
-Where did my views come from last month?
-71% came from YouTube search, mostly "medicaid lookback". Suggested videos brought 18%. Want the searches that found you?
-Illustration.
+TubeDesk explains your numbers itself, so your YouTube data never has to leave it.
+Start free Check any channel
 
-## What your AI can read.
+## Why not in ChatGPT or Claude?
+
+Google does not allow apps that use its sign-in to pass YouTube data to an outside AI app. TubeDesk follows that rule: its ChatGPT and Claude connector only checks titles and descriptions you paste into the chat. Your channel's numbers stay in TubeDesk, which reads them to you in sentences.
+
+## What TubeDesk tells you.
 
 Channel analytics Views, watch time, subscribers and average viewing, from YouTube Analytics.
 Traffic and searches Where views come from, impressions and click-through, the searches that found you.
-Video by video Each video against your usual result, with a checklist and an earnings estimate.
+Video by video Each video against your usual result, with a checklist.
 Channel report What is holding the channel back, biggest problem first.
-Research Keyword research, idea material, title formulas, similar channels, the best time to publish.
-Competitors Tracked channels, their recent uploads and what they changed.
-Forecast and media kit How far from YouTube's thresholds for earning, and your numbers for sponsors.
-
-## What it can change, only with your yes.
-
-Titles, descriptions, tags Previewed first, applied on YouTube, undone in one click.
-Title A/B tests Started and stopped; stopping puts the original back.
-Comment replies Posted only when you approve them.
-Rank tracking and competitors Keywords and channels you choose to follow.
-Reading is on every plan. From January 12, 2027, applying changes, replies, tests and rank tracking need the Creator plan.
-
-## Three steps to connect.
-
-Sign in Start free at app.gettubedesk.com and pick your channel.
-Add the connector In ChatGPT or Claude, add https://app.gettubedesk.com/mcp.
-Approve Confirm on the TubeDesk screen. Then ask.
 Screens show a sample channel.
 
 ## Questions.
 
-Q: Do I need AI credits?
-No. TubeDesk has no AI of its own here; it works inside the ChatGPT or Claude plan you already have.
-Q: Which ChatGPT or Claude plans work?
-Any plan that lets you add a custom connector. ChatGPT may need developer mode or custom connectors switched on. See Help.
-Q: Can the AI change my channel on its own?
-No. Reading and changing are separate tools, and every change is previewed and needs your approval.
+Q: Can I paste a title into ChatGPT and have TubeDesk check it?
+Yes. Add the TubeDesk connector and paste the title or description. It does not see your channel.
+Q: Can TubeDesk change my channel on its own?
+No. Every change is previewed and needs your click, and one click undoes it.
 
-## Connect your channel, then your AI.
+## See yours.
 
 Start free with Google
 Free until January 12, then $9 a month. Join before then and keep Creator at $6. Ends January 12.
@@ -973,23 +933,18 @@ Choose the Google account that owns your YouTube channel and allow the access Go
 Your channel report appears with your top fixes.
 Want a look before you sign in? The channel check and the title checker are free and need no account.
 
-## Connect ChatGPT
+## Approvals and undo
 
-In ChatGPT, open Settings, then Apps or Connectors.
-Choose to add a custom connector.
+TubeDesk changes nothing on YouTube until you press Apply. Every title, description and tag change shows the before and after first, and one click on Recent changes puts the old version back. Comment replies are posted only after you approve the exact text, and suggestions for new uploads wait for your click.
+
+## ChatGPT and Claude
+
+The TubeDesk connector for ChatGPT and Claude checks titles and descriptions you paste into the chat. It cannot see or change anything on YouTube: Google does not allow apps that use its sign-in to pass YouTube data to AI apps, so your channel's numbers, fixes, tests and comments stay in TubeDesk.
+In ChatGPT or Claude, open Settings, then Connectors (ChatGPT may call them Apps), and add a custom connector.
 Paste this address: https://app.gettubedesk.com/mcp
-ChatGPT opens a TubeDesk screen. Sign in with Google if asked, then approve the connection.
-Ask: "Why isn't my channel growing?"
-If you cannot see the option to add a custom connector, your ChatGPT plan may need developer mode or custom connectors switched on first. ChatGPT's menus change from time to time, so the names may differ slightly.
-
-## Connect Claude
-
-In Claude, open Settings, then Connectors.
-Choose "Add custom connector".
-Paste this address: https://app.gettubedesk.com/mcp
-Claude opens a TubeDesk screen. Sign in with Google if asked, then approve the connection.
-Ask: "Why isn't my channel growing?"
-What ChatGPT or Claude reads from TubeDesk is handled by that company under its own terms. You can remove a connection at any time on your TubeDesk account page.
+Approve the connection on the TubeDesk screen that opens.
+Paste a title and ask: "Check this title with TubeDesk."
+You can remove a connection at any time on your TubeDesk account page.
 
 ## What TubeDesk can and cannot change
 
@@ -1001,7 +956,7 @@ It cannot:
 post or schedule videos to YouTube, Instagram or TikTok. You download a Short and upload it yourself;
 delete videos, comments or your channel;
 change anything on its own. There is no autopilot in the hosted app;
-write video ideas by itself. Ideas come from ChatGPT or Claude, using TubeDesk's data.
+write finished video ideas on the Free plan. It gives you the material: competitors' breakout videos, rising searches and what viewers ask.
 
 ## How undo works
 
@@ -1030,12 +985,12 @@ Founding price: $6 a month, not $9. Ends January 12.
 
 # Privacy Policy
 
-Last updated 18 December 2026
-This policy covers the hosted TubeDesk service: the app at app.gettubedesk.com, the TubeDesk connector for ChatGPT and Claude, the free tools at app.gettubedesk.com/check and app.gettubedesk.com/title-checker, and this website. TubeDesk is operated by LLCreativity LLC ("we", "us"). If you run the open-source version of TubeDesk on your own computer, your data stays on that computer and we do not receive it.
+Last updated 26 December 2026
+This policy covers the hosted TubeDesk service: the app at app.gettubedesk.com, the TubeDesk connector for ChatGPT and Claude (which checks text you paste and never receives YouTube data), the free tools at app.gettubedesk.com/check and app.gettubedesk.com/title-checker, and this website. TubeDesk is operated by LLCreativity LLC ("we", "us"). If you run the open-source version of TubeDesk on your own computer, your data stays on that computer and we do not receive it.
 
 ## What TubeDesk is
 
-TubeDesk helps YouTube creators see what is holding a channel back and fix it: a channel report, edits to titles, descriptions, tags and thumbnails that you approve, replies to comments, search rank tracking, growth charts, and Shorts cut from a video file you upload. You can use it on our site or from ChatGPT or Claude through the TubeDesk connector. The hosted service does not post videos to YouTube or to any other platform.
+TubeDesk helps YouTube creators see what is holding a channel back and fix it: a channel report, edits to titles, descriptions, tags and thumbnails that you approve, replies to comments, search rank tracking, growth charts, and Shorts cut from a video file you upload. Every change to YouTube waits for your approval. The hosted service does not post videos to YouTube or to any other platform.
 
 ## YouTube API Services
 
@@ -1075,7 +1030,7 @@ TubeDesk's use and transfer to any other app of information received from Google
 ## Artificial intelligence
 
 The hosted service does not send your data to an AI model provider of its own. Reports, fixes and scores are produced by TubeDesk's own code.
-If you connect ChatGPT or Claude, that app can read the TubeDesk data you approve, and ask TubeDesk to make changes for you. What the app reads is then handled by the company that runs it (OpenAI or Anthropic) under its own terms and privacy policy and your settings there. You can remove the connection at any time on your TubeDesk account page or in the AI app.
+We do not pass Google user data to AI apps you connect. If you connect ChatGPT or Claude, the TubeDesk connector only checks titles and descriptions you paste into that chat and reads or changes your TubeDesk settings. It cannot read your YouTube channel, analytics or comments and cannot change anything on YouTube. What you type into the AI app is handled by the company that runs it (OpenAI or Anthropic) under its own terms. You can remove the connection at any time on your TubeDesk account page or in the AI app.
 
 ## Services that process data for us
 
@@ -1085,12 +1040,13 @@ If you connect ChatGPT or Claude, that app can read the TubeDesk data you approv
 | Supabase | Storage for encrypted backups
 | Resend | Sending email
 | Stripe | Payments, when paid plans open
+| Anthropic (Claude API, commercial API terms) | Writes video ideas and title suggestions on paid plans from your channel's titles and numbers. Under its commercial API terms Anthropic does not use this data to train its models.
 Each one may use the data only to provide its service to us.
 
 ## Who else we share information with
 
 YouTube. When you approve a change or a comment reply, we send it to YouTube.
-An AI app you connect, as described above.
+An AI app you connect receives no Google user data, as described above.
 Legal reasons. If the law requires it, or to protect the rights and safety of our users or the public.
 Business transfer. If the service is sold or merged, your information may transfer to the new operator, who must honor this policy.
 
@@ -1125,7 +1081,7 @@ The controller of your personal data is LLCreativity LLC, 11185 Egeria Dr, Odess
 
 | | Purpose | Legal basis
 | Running your account and the features you use, including changes you approve | Performance of our contract with you
-| Reading your YouTube channel data, and letting an AI app you connect read it | Your consent, given on Google's screen and on TubeDesk's approval screen. You can withdraw it at any time.
+| Reading your YouTube channel data | Your consent, given on Google's screen and on TubeDesk's approval screen. You can withdraw it at any time.
 | Weekly summary email | Our legitimate interest in keeping you informed about a service you use. You can unsubscribe at any time.
 | Security, abuse prevention, server logs and backups | Our legitimate interest in a safe and reliable service
 | Product usage events | Our legitimate interest in improving the product
@@ -1191,8 +1147,8 @@ Founding price: $6 a month, not $9. Ends January 12.
 
 # Terms of Service
 
-Last updated 18 December 2026
-These terms are an agreement between you and LLCreativity LLC ("we", "us") for your use of the hosted TubeDesk service at app.gettubedesk.com, including the TubeDesk connector for ChatGPT and Claude and the free tools on that site. By creating an account or using TubeDesk you agree to these terms. The open-source version of TubeDesk is covered by its own license and not by these terms.
+Last updated 26 December 2026
+These terms are an agreement between you and LLCreativity LLC ("we", "us") for your use of the hosted TubeDesk service at app.gettubedesk.com, including the TubeDesk connector for ChatGPT and Claude (title and description checks only) and the free tools on that site. By creating an account or using TubeDesk you agree to these terms. The open-source version of TubeDesk is covered by its own license and not by these terms.
 
 ## 1. YouTube
 
@@ -1204,12 +1160,12 @@ You must be at least 16 and able to enter into a contract. You are responsible f
 
 ## 3. What you authorize TubeDesk to do
 
-When you connect a channel, you authorize TubeDesk to read its data and, when you ask for or approve it, to change your videos' titles, descriptions, tags and thumbnails and to post replies to comments on your behalf. You are responsible for the changes and replies you approve, including those you approve through ChatGPT or Claude.
+When you connect a channel, you authorize TubeDesk to read its data and, when you ask for or approve it, to change your videos' titles, descriptions, tags and thumbnails and to post replies to comments on your behalf. You are responsible for the changes and replies you approve. Nothing is changed on YouTube without your approval.
 TubeDesk keeps a record of the changes it makes. Edits to titles, descriptions and tags can be undone in one click. When TubeDesk changes a thumbnail it keeps the previous image so you can put it back. A comment reply is public as soon as it is posted; TubeDesk cannot take it back, and you remove it on YouTube.
 
 ## 4. AI apps you connect
 
-If you connect ChatGPT or Claude, you approve the connection on a TubeDesk screen and can remove it at any time. The AI app is provided by its own company under its own terms. You are responsible for what you ask it to do with TubeDesk, and you should read what it proposes before you approve a change.
+If you connect ChatGPT or Claude, you approve the connection on a TubeDesk screen and can remove it at any time. The connector checks titles and descriptions you paste and cannot read or change anything on YouTube. The AI app is provided by its own company under its own terms.
 
 ## 5. Acceptable use
 

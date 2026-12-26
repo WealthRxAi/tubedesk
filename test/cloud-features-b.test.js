@@ -25,7 +25,7 @@ before(async () => {
   ACCOUNT = fs.readdirSync(path.join(s.dataDir, 'accounts'))[0];
   // the same settings the server child got, so the job can run here against the same data and the same mock YouTube
   G = new URL((await fetch(s.base + '/auth/google', { redirect: 'manual' })).headers.get('location')).origin;
-  Object.assign(process.env, { TUBEDESK_CLOUD: '1', TUBEDESK_DATA_DIR: s.dataDir, TUBEDESK_SECRET_KEY: KEY, TUBEDESK_PUBLIC_URL: s.base, TUBEDESK_GOOGLE_CLIENT_ID: 'c', TUBEDESK_GOOGLE_CLIENT_SECRET: 's', TUBEDESK_YT_API_KEY: 'k',
+  Object.assign(process.env, { TUBEDESK_CLOUD: '1', TUBEDESK_CONNECTOR_YOUTUBE: '1', TUBEDESK_DATA_DIR: s.dataDir, TUBEDESK_SECRET_KEY: KEY, TUBEDESK_PUBLIC_URL: s.base, TUBEDESK_GOOGLE_CLIENT_ID: 'c', TUBEDESK_GOOGLE_CLIENT_SECRET: 's', TUBEDESK_YT_API_KEY: 'k',
     GOOGLE_TOKEN_URL: `${G}/token`, YT_API_BASE: `${G}/youtube/v3`, YT_ANALYTICS_BASE: `${G}/v2/reports`, YT_UPLOAD_BASE: `${G}/upload`, TUBEDESK_RETRY_BASE_MS: '5', TUBEDESK_ACCOUNT_QUOTA: '100000' });
   dbm = await import('../src/db.js');
   ({ JOBS } = await import('../src/cloud/scheduler.js'));

@@ -110,7 +110,7 @@ before(async () => {
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, ['src/cloud/main.js'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, TUBEDESK_CLOUD: '1', PORT: String(port), TUBEDESK_BIND: '127.0.0.1', TUBEDESK_DATA_DIR: dataDir, TUBEDESK_NO_SCHEDULER: '1',
+    env: { ...process.env, TUBEDESK_CLOUD: '1', TUBEDESK_CONNECTOR_YOUTUBE: '1', PORT: String(port), TUBEDESK_BIND: '127.0.0.1', TUBEDESK_DATA_DIR: dataDir, TUBEDESK_NO_SCHEDULER: '1',
       TUBEDESK_SECRET_KEY: crypto.randomBytes(32).toString('hex'), TUBEDESK_PUBLIC_URL: base, TUBEDESK_GOOGLE_CLIENT_ID: 'client-id', TUBEDESK_GOOGLE_CLIENT_SECRET: 'client-secret', TUBEDESK_YT_API_KEY: 'platform-key',
       TUBEDESK_STRIPE_SECRET_KEY: 'sk_test_key', TUBEDESK_STRIPE_WEBHOOK_SECRET: WH_SECRET, STRIPE_API_BASE: `http://127.0.0.1:${stripeSrv.address().port}`,
       TUBEDESK_STRIPE_PRICE_CREATOR_MONTH: PRICES.creatorMonth, TUBEDESK_STRIPE_PRICE_CREATOR_YEAR: PRICES.creatorYear, TUBEDESK_STRIPE_PRICE_AGENCY_MONTH: PRICES.agencyMonth, TUBEDESK_STRIPE_PRICE_MANAGED_MONTH: PRICES.managedMonth,
