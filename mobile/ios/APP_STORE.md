@@ -2,44 +2,43 @@
 
 This is what to do on the Mac Mini. It takes about 45 minutes, most of it waiting for uploads.
 
-**Before you start:** the server part of the app (pull request "TubeDesk for iPhone") must be merged and deployed. Without it, sign-in in the app cannot finish.
+**Before you start:** the server part of the app (pull request "TubeDesk for iPhone") must be merged and deployed. Without it, sign-in in the app cannot finish. (Done: it shipped on 18 Dec 2026.)
 
-## About the seller name: please decide
+## Seller: LLCreativity LLC
 
-Your Apple Developer membership is under **WealthRx**. If you publish with it, the App Store shows WealthRx as the seller of TubeDesk, even though TubeDesk belongs to LLCreativity LLC. You have two options:
+TubeDesk is sold by **LLCreativity LLC**. The Apple Developer membership (Team ID `95466H36L5`) was enrolled as an Individual. On 26 Dec 2026 Apple was asked to convert it to an Organization membership for LLCreativity LLC (D-U-N-S 118892279, Apple case 103054709372). The Team ID stays the same, so nothing below changes. **Do not submit for review until Apple confirms the conversion**, or the App Store shows a personal name as the seller.
 
-- **Publish now with the WealthRx account.** It works today. Later you can move the app to an LLCreativity account with Apple's "App Transfer". It keeps its reviews, its users and the bundle id `com.llcreativity.tubedesk`.
-- **First enroll LLCreativity LLC as its own Apple Developer organization.** This costs $99 a year and needs a D-U-N-S number, which can take several days. The seller then shows LLCreativity from day one.
+## 1. How the app gets built: GitHub, no Mac needed
 
-Both options use the same project. Nothing in it changes.
+The Mac Mini does not have Xcode, and does not need it. `.github/workflows/ios.yml` builds the app on GitHub's Mac machines, free for this public repo:
 
-## 1. Get the latest code
+- Every pull request that touches `mobile/ios` gets a **compile check**.
+- Every push to `main` that touches `mobile/ios`, or **Actions › iOS app › Run workflow**, archives, signs and **uploads a build to TestFlight**. The build number is the run number, so it always goes up.
 
-In Terminal:
+The upload needs one App Store Connect API key, made once:
 
-```
-cd ~/Documents/GitHub/tubedesk
-git pull
-open mobile/ios/TubeDesk.xcodeproj
-```
+1. Go to [appstoreconnect.apple.com/access/integrations/api](https://appstoreconnect.apple.com/access/integrations/api). If asked, click **Request Access**, then **Generate API Key**.
+2. Name: **TubeDesk GitHub**. Access: **Admin** (needed so the build can register the app and its push setting by itself). Click **Generate**.
+3. Note the **Issuer ID** (top of the page) and the key's **Key ID**. Click **Download API Key**. Apple lets you download it only once.
+4. In GitHub, open [the repo's Actions secrets](https://github.com/WealthRxAi/tubedesk/settings/secrets/actions) and add three **repository secrets**:
+   - `APP_STORE_CONNECT_KEY`: open the downloaded `.p8` file in TextEdit and paste everything, including the BEGIN and END lines
+   - `APP_STORE_CONNECT_KEY_ID`: the Key ID
+   - `APP_STORE_CONNECT_ISSUER_ID`: the Issuer ID
+5. The `APPLE_TEAM_ID` repository variable (`95466H36L5`) is already set.
 
-Xcode opens the project.
+Then run **Actions › iOS app › Run workflow**. Until the secrets exist, the upload step is skipped with a notice, never failed.
 
-## 2. Pick your team
+## 2. Try it on your iPhone
 
-1. In the left column, click **TubeDesk** (the blue icon at the top).
-2. Under TARGETS, click **TubeDesk**, then the **Signing & Capabilities** tab.
-3. Leave **Automatically manage signing** ticked. For **Team**, pick your team.
-4. Wait a few seconds. Xcode registers `com.llcreativity.tubedesk` with Push Notifications on its own. A red error here usually means you are not signed in to Xcode: go to **Xcode › Settings › Accounts**, add your Apple ID, then try again.
+Install **TestFlight** from the App Store on the iPhone. In App Store Connect, open TubeDesk › **TestFlight**, add yourself as an internal tester, and open the invite on the phone. Then check:
 
-## 3. Try it on your iPhone (5 minutes)
+- **Continue with Google** signs in and your channel appears;
+- More › **App settings** opens;
+- **Media kit › Print or save as PDF** opens the share sheet.
 
-1. Connect the iPhone with a cable. If asked, tap **Trust** on the phone. If the phone asks for **Developer Mode**, turn it on under Settings › Privacy & Security, then restart the phone.
-2. At the top of Xcode, pick your iPhone, then press **⌘R**.
-3. On the phone: tap **Continue with Google**, sign in, and allow notifications when asked. Then check:
-   - your channel appears;
-   - More › **App settings** opens;
-   - **Media kit › Print or save as PDF** opens the share sheet.
+## 3. (Only if building on a Mac) Xcode
+
+Not needed with GitHub. If a Mac ever has Xcode: `open mobile/ios/TubeDesk.xcodeproj`, pick the team under **Signing & Capabilities**, choose **Any iOS Device (arm64)**, then **Product › Archive › Distribute App › App Store Connect**. Raise **General › Build** for each upload.
 
 ## 4. Create the app in App Store Connect
 
@@ -54,12 +53,7 @@ Xcode opens the project.
 
 ## 5. Upload the build
 
-1. In Xcode, at the top, pick **Any iOS Device (arm64)** instead of your phone.
-2. Choose **Product › Archive**. This takes a few minutes, then the Organizer window opens.
-3. Click **Distribute App**, then **App Store Connect**, then **Distribute**, and keep the defaults.
-4. Wait until it says it was uploaded. Apple then processes the build for 10 to 30 minutes and sends you an email.
-
-For any later upload, first raise the build number: target **TubeDesk › General › Build**, from 1 to 2 and so on.
+Run **Actions › iOS app › Run workflow** in GitHub (or push a change under `mobile/ios` to `main`). Apple processes the build for 10 to 30 minutes and emails you when it is ready.
 
 ## 6. Fill in the listing
 
