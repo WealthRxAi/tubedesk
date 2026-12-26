@@ -101,7 +101,7 @@ export function emailSummary() {
 export function sendTestEmail(to, { name = '' } = {}) {
   const when = new Date().toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' });
   const body = compose({
-    greeting: `Hi ${String(name || '').trim().split(/\s+/)[0] || 'there'},`,
+    greeting: greeting({ name }),
     lines: [`This is a test email from your TubeDesk server, sent ${when} (New York time) from the Service status page.`, `If it arrived, account emails, the welcome email and the paid-plans notice can reach people too. They are sent from ${from()}.`],
     footer: [POSTAL_ADDRESS],
   });
@@ -170,10 +170,17 @@ function compose({ greeting, lines, button = null, footer }) {
 }
 // A Brand Account signs in under the channel's name ("The Unseen Map"), not a person's, so greet it plainly.
 const NOT_A_NAME = new Set(['the', 'a', 'an', 'my', 'our', 'your']);
-const hello = account => {
-  const first = isRelayAddress(account.email) ? '' : String(account.name || '').trim().split(/\s+/)[0] || '';
-  return `Hi ${first && !NOT_A_NAME.has(first.toLowerCase()) ? first : 'there'},`;
-};
+/**
+ * The first line of every email: "Hi <first name>," when the name looks like a person's, else "Hi there,". A Brand
+ * Account's relay address, an article ("The ...", "A ..."), a handle ("@...") or a word that does not start with a
+ * letter ("2Minute Recipes") is never used as a first name.
+ */
+export function greeting({ name = '', email = '' } = {}) {
+  const first = isRelayAddress(email) ? '' : String(name || '').trim().split(/\s+/)[0] || '';
+  const person = first && /^\p{L}/u.test(first) && !NOT_A_NAME.has(first.toLowerCase());
+  return `Hi ${person ? first : 'there'},`;
+}
+const hello = account => greeting({ name: account.name, email: account.email });
 
 /**
  * A product email to the account's owner: skipped when they unsubscribed, when it was already sent, or when there
