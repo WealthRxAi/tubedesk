@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free YouTube channel check | TubeDesk</title>
+<meta name="description" content="Paste a YouTube channel link and get a free report card: how often it uploads, typical views, and three things to fix.">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/public/tools.css">
+</head>
+<body>
+<main class="signin tool" data-tool="check">
+  <a class="brand" href="https://gettubedesk.com/">TubeDesk</a>
+  <h1>Free channel check.</h1>
+  <p>Paste a YouTube channel link or @handle. You get a report card from the channel's public numbers: how often it uploads, what a typical video gets, and three things to fix. No sign-in.</p>
+  <form class="search" id="form">
+    <input type="text" id="q" name="channel" placeholder="youtube.com/@yourchannel" aria-label="Channel link or @handle" maxlength="200" autocomplete="off" required>
+    <button class="button" type="submit">Check</button>
+  </form>
+  <div id="out" aria-live="polite"></div>
+  <p class="note"><a href="/title-checker">Check a video title too</a>. TubeDesk uses YouTube API Services, so the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> apply. Nothing you check here is saved. <a href="https://gettubedesk.com/privacy.html">TubeDesk privacy</a>.</p>
+</main>
+<script type="module" src="/public/tools.js"></script>
+</body>
+</html>

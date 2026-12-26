@@ -3,6 +3,8 @@
 // (creating a comment, posting media) are retried only when the request never reached the server.
 
 const BASE_MS = () => Number(process.env.TUBEDESK_RETRY_BASE_MS || 800);
+const HOSTED = process.env.TUBEDESK_CLOUD === '1';
+const MAX_WAIT_MS = 20_000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const TRANSIENT_STATUS = new Set([408, 425, 429, 500, 502, 503, 504, 529]);
 
@@ -25,14 +27,15 @@ function retryAfterMs(res) {
  * - idempotent (default: GET/HEAD/PUT/DELETE): retry on network errors, timeouts and transient statuses.
  * - not idempotent (POST): retry only when the connection was never made.
  * - retryStatus(res): optional extra check (e.g. YouTube's 403 rateLimitExceeded) — async, may read a clone.
+ * - serverErrorsOnly (default: on in the hosted service): only 5xx answers and network failures are retried, never a 4xx.
  * Returns the last Response; throws the last network error if every attempt failed to connect.
  */
-export async function fetchRetry(url, init = {}, { retries = 3, timeoutMs = 30_000, idempotent, retryStatus } = {}) {
+export async function fetchRetry(url, init = {}, { retries = 3, timeoutMs = 30_000, idempotent, retryStatus, serverErrorsOnly = HOSTED } = {}) {
   const method = (init.method || 'GET').toUpperCase();
   const safe = idempotent ?? ['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS'].includes(method);
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
-    const backoff = BASE_MS() * 3 ** attempt * (0.75 + Math.random() * 0.5);
+    const backoff = Math.min(MAX_WAIT_MS, BASE_MS() * 3 ** attempt * (0.75 + Math.random() * 0.5)); // exponential, with jitter, bounded
     let res;
     try {
       res = await fetch(url, { ...init, signal: init.signal || AbortSignal.timeout(timeoutMs) });
@@ -42,7 +45,10 @@ export async function fetchRetry(url, init = {}, { retries = 3, timeoutMs = 30_0
       if (attempt < retries && (neverSent(e) || (safe && (timeout || e instanceof TypeError)))) { await sleep(backoff); continue; }
       throw e;
     }
-    const again = safe && (TRANSIENT_STATUS.has(res.status) || (retryStatus && await retryStatus(res.clone()).catch(() => false)));
+    // serverErrorsOnly (the hosted service): a 4xx is never repeated. It is either the caller's mistake or a quota or
+    // rate limit, and asking again only spends more of a shared allowance.
+    const again = safe && (serverErrorsOnly ? res.status >= 500 && res.status < 600
+      : TRANSIENT_STATUS.has(res.status) || (retryStatus && await retryStatus(res.clone()).catch(() => false)));
     if (!again || attempt === retries) return res;
     await res.arrayBuffer().catch(() => {});
     await sleep(retryAfterMs(res) ?? backoff);

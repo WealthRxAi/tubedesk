@@ -82,7 +82,9 @@ CREATE TABLE IF NOT EXISTS igagent_replies (
 try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN fiction INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
 try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN voice_id TEXT'); } catch { /* already there */ }
 try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN format TEXT'); } catch { /* already there */ } // 'cards' (typographic scenes, default) | 'diagram' (animated workflow map)
-try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN brand_mark TEXT'); } catch { /* already there */ } // vertical brand text on diagram reels (default @username) // this account's narrator voice (HeyGen/ElevenLabs id); blank = Settings default
+try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN brand_mark TEXT'); } catch { /* already there */ }
+try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN keyword_replies_json TEXT'); } catch { /* already there */ } // [{match, dm, reply, fallback}]: fixed replies for comments with a keyword (e.g. "STEPS")
+try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN replies_only INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ } // keyword replies run even when the daily reel is off // vertical brand text on diagram reels (default @username) // this account's narrator voice (HeyGen/ElevenLabs id); blank = Settings default
 
 // A run still marked running when TubeDesk starts was cut off by a restart: close it so the account is not blocked.
 db.prepare("UPDATE igagent_runs SET status = 'failed', error = 'Interrupted: TubeDesk restarted while this reel was being made.', updated_at = datetime('now') WHERE status = 'running'").run();
@@ -156,11 +158,27 @@ const DEFAULT_PALETTE = { bg: '#101318', accent: '#c6ff3d', text: '#ffffff', mut
 const pubCfg = c => c && ({
   username: c.username, enabled: !!c.enabled, niche: c.niche, audience: c.audience, voice: c.voice, style: c.style,
   keywords: J(c.keywords_json, []), watch: J(c.watch_json, []), palette: { ...DEFAULT_PALETTE, ...J(c.palette_json, {}) },
-  postTime: c.post_time || settings().postTime, postTimeIsDefault: !c.post_time, voiceId: c.voice_id || null, format: c.format === 'diagram' ? 'diagram' : 'cards', brandMark: c.brand_mark || null, replies: !!c.replies, fiction: !!c.fiction, repliesError: c.replies_error || null,
+  postTime: c.post_time || settings().postTime, postTimeIsDefault: !c.post_time, voiceId: c.voice_id || null, format: c.format === 'diagram' ? 'diagram' : 'cards', brandMark: c.brand_mark || null, replies: !!c.replies, repliesOnly: !!c.replies_only, keywordReplies: J(c.keyword_replies_json, []), fiction: !!c.fiction, repliesError: c.replies_error || null,
   instagramResearch: c.discovery_ok === null || c.discovery_ok === undefined ? 'not checked yet' : c.discovery_ok ? 'working' : 'not available on this login type (research uses your own winners + YouTube Shorts outliers)',
   bootstrappedAt: c.bootstrapped_at, updatedAt: c.updated_at,
 });
 
+/** Validate keyword reply rules: up to 10 of {match (one word), dm (private message, may hold a link), reply (short public reply), fallback (public reply when the DM can't be sent)}. */
+export function cleanKeywordRules(list) {
+  if (!Array.isArray(list)) throw err('keywordReplies must be a list of {match, dm, reply, fallback}.');
+  return list.slice(0, 10).map(r => {
+    const match = String(r?.match || '').trim().replace(/^#/, '');
+    if (!/^[\p{L}\p{N}_-]{1,30}$/u.test(match)) throw err(`keywordReplies: "${match}" must be one word (letters, numbers, _ or -).`);
+    const dm = String(r?.dm || '').trim().slice(0, 900), reply = String(r?.reply || '').trim().slice(0, 300), fallback = String(r?.fallback || '').trim().slice(0, 300);
+    if (!dm && !reply && !fallback) throw err(`keywordReplies: "${match}" needs a dm, reply or fallback text.`);
+    return { match, dm, reply, fallback };
+  });
+}
+/** The first rule whose keyword appears in the comment as a whole word, any case ("Steps please!" matches STEPS). */
+export function matchKeyword(rules, text) {
+  const t = String(text || '');
+  return (rules || []).find(r => r?.match && new RegExp(`(^|[^\\p{L}\\p{N}_])${r.match.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}($|[^\\p{L}\\p{N}_])`, 'iu').test(t)) || null;
+}
 const HEX = /^#[0-9a-f]{6}$/i;
 /** Change an account's brand profile or switches. Unknown fields are ignored. */
 export function configure(sel, body = {}) {
@@ -175,6 +193,8 @@ export function configure(sel, body = {}) {
   if (b.palette !== undefined) { const p = {}; for (const [k, v] of Object.entries(b.palette || {})) if (k in DEFAULT_PALETTE && HEX.test(String(v))) p[k] = String(v); set.palette_json = JSON.stringify(p); }
   if (b.voiceId !== undefined) set.voice_id = String(b.voiceId || '').trim().slice(0, 80) || null;
   if (b.format !== undefined) { if (b.format && !['cards', 'diagram'].includes(b.format)) throw err("format must be 'cards' or 'diagram'."); set.format = b.format || null; }
+  if (b.repliesOnly !== undefined) set.replies_only = b.repliesOnly ? 1 : 0;
+  if (b.keywordReplies !== undefined) set.keyword_replies_json = JSON.stringify(cleanKeywordRules(b.keywordReplies));
   if (b.brandMark !== undefined) set.brand_mark = String(b.brandMark || '').trim().slice(0, 40) || null;
   if (b.postTime !== undefined) { if (b.postTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(b.postTime))) throw err('postTime must be HH:MM (24-hour, local time).'); set.post_time = b.postTime || null; }
   const keys = Object.keys(set);
@@ -797,9 +817,46 @@ Write ONE concrete lesson the strategy agent should follow from now on (one sent
 
 // ---------- reply agent ----------
 const PERMISSION = /code (10|200|190|3)\b|permission|not authorized|OAuthException|missing.*scope/i;
+/**
+ * Comments that carry a keyword (e.g. "STEPS") get a fixed answer: the dm text as a private reply to the comment
+ * (links work there), then the short public reply. If Instagram refuses the DM, the public reply uses fallback
+ * (which may carry the link as text). Returns the comments no rule matched.
+ */
+async function keywordReplies(row, u, rules, comments) {
+  const counts = { replied: 0, failed: 0 }, rest = [];
+  const save = db.prepare('INSERT OR IGNORE INTO igagent_replies (comment_id, username, media_id, author, text, reply, reply_id, status, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  for (const b of comments) {
+    const rule = matchKeyword(rules, b.text);
+    if (!rule) { rest.push(b); continue; }
+    let dmOk = false, dmErr = null;
+    if (rule.dm) {
+      try { await deps.ig(`${row.account_id}/messages`, { method: 'POST', params: { recipient: JSON.stringify({ comment_id: b.id }), message: JSON.stringify({ text: rule.dm }) } }); dmOk = true; }
+      catch (e) { dmErr = e.message; }
+    }
+    const text = dmOk ? rule.reply : (rule.fallback || rule.reply || (!rule.dm ? '' : rule.dm.slice(0, 300)));
+    let replyId = null, replyErr = null;
+    if (text) {
+      try { replyId = (await deps.ig(`${b.id}/replies`, { method: 'POST', params: { message: text } }))?.id || null; }
+      catch (e) {
+        replyErr = e.message;
+        if (!dmOk && PERMISSION.test(e.message)) {
+          db.prepare('UPDATE igagent_accounts SET replies_error = ? WHERE username = ?').run(e.message.slice(0, 300), u);
+          return { counts, rest, error: e.message };
+        }
+      }
+    }
+    const ok = dmOk || !!replyId;
+    const note = clip(`keyword:${rule.match}${dmOk ? ' dm sent' : rule.dm ? ` dm failed: ${dmErr}` : ''}${replyErr ? ` reply failed: ${replyErr}` : ''}`, 200);
+    save.run(b.id, u, b.media, b.author, b.text, [dmOk ? `DM: ${rule.dm}` : '', replyId ? text : ''].filter(Boolean).join(' | ') || null, replyId, ok ? 'replied' : 'failed', note);
+    if (ok) counts.replied++; else counts.failed++;
+  }
+  return { counts, rest };
+}
 export async function replyAccount(row, { log = () => {} } = {}) {
   const u = uname(row); const cfg = ensureCfg(u); const s = settings();
-  if (!cfg.enabled || !cfg.replies) return { account: '@' + u, skipped: 'replies off' };
+  const rules = J(cfg.keyword_replies_json, []);
+  const aiReplies = !!cfg.enabled; // AI replies need the full agent profile; replies_only accounts answer keyword comments only
+  if (!cfg.replies || !(cfg.enabled || (cfg.replies_only && rules.length))) return { account: '@' + u, skipped: 'replies off' };
   return accounts.withAccount('instagram', row, async () => {
     const since = deps.now() - s.replyDays * DAY;
     let media;
@@ -822,8 +879,13 @@ export async function replyAccount(row, { log = () => {} } = {}) {
       }
     }
     if (cfg.replies_error) db.prepare('UPDATE igagent_accounts SET replies_error = NULL WHERE username = ?').run(u);
-    const batch = pending.slice(0, s.maxReplies);
-    if (!batch.length) return { account: '@' + u, replied: 0 };
+    const kw = await keywordReplies(row, u, rules, pending.slice(0, s.maxReplies));
+    if (kw.error) return { account: '@' + u, ...kw.counts, error: kw.error };
+    const batch = aiReplies ? kw.rest : [];
+    if (!batch.length) {
+      if (kw.counts.replied) log(`[igagent] @${u}: answered ${kw.counts.replied} keyword comment(s)`);
+      return { account: '@' + u, replied: kw.counts.replied, skipped: 0, failed: kw.counts.failed };
+    }
     const out = await deps.ask('igagent_replies', `You reply to comments on the Instagram account @${u} as the account itself.
 ${profileText(cfg)}
 Comments (JSON): ${JSON.stringify(batch.map(b => ({ id: b.id, post: b.post, from: b.author, comment: b.text })))}
@@ -846,6 +908,7 @@ Return JSON: {"replies": [{"id": "...", "reply": "..." or null, "reason": "why s
         failed++;
       }
     }
+    replied += kw.counts.replied; failed += kw.counts.failed;
     if (replied) log(`[igagent] @${u}: replied to ${replied} comment(s)`);
     return { account: '@' + u, replied, skipped, failed };
   });

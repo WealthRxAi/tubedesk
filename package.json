@@ -13,7 +13,8 @@
     "test": "node --test test/*.test.js",
     "snapshot": "node src/jobs/run-snapshot.js",
     "plugin": "node scripts/build-plugin.mjs",
-    "agents": "node scripts/build-agent-docs.mjs"
+    "agents": "node scripts/build-agent-docs.mjs",
+    "cloud": "TUBEDESK_CLOUD=1 node src/cloud/main.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",

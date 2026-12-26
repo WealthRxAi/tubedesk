@@ -20,6 +20,7 @@ const QUESTIONS = ['how', 'what', 'why', 'is', 'can', 'does', 'should', 'when'];
 export async function demandIndex(seed, { country = 'US', sample = null } = {}) {
   const s = seed.toLowerCase().trim();
   const regionLists = await Promise.all(REGIONS.map(r => suggest(s, { country: r })));
+  if (regionLists.every(l => l.failed)) throw Object.assign(new Error('Could not reach YouTube search suggestions just now. Try again in a minute.'), { status: 503 });
   const presentIn = REGIONS.filter((r, i) => regionLists[i].some(x => x.toLowerCase() === s || x.toLowerCase().startsWith(s + ' ')));
   const home = regionLists[REGIONS.indexOf(country)] || regionLists[0] || [];
   const homePos = home.findIndex(x => x.toLowerCase() === s);
@@ -110,10 +111,10 @@ export function channelScore(channelId) {
   const weakest = Object.entries(comps).sort((a, b) => a[1] - b[1])[0];
   const advice = {
     consistency: 'Upload cadence is the weakest signal: pick a schedule you can hold for 90 days.',
-    packaging: 'Metadata health is the weakest signal: fix the top-viewed videos flagged under Packaging → Channel health first.',
+    packaging: 'Metadata health is the weakest signal: fix the titles, descriptions and tags on your most-viewed videos first.',
     hitRate: 'Hit rate is the weakest signal: study your breakouts and make more of what already worked.',
     engagement: 'Engagement is the weakest signal: end videos with a specific question and reply to comments within the first hours.',
-    growth: 'Growth is the weakest signal: subscriber conversion is low relative to size — check which videos earn subscribers under Analytics → Subscribers.',
+    growth: 'Growth is the weakest signal: subscriber conversion is low relative to size — check which of your videos earn subscribers and make more like them.',
   }[weakest[0]];
   return { channelId, score, grade: grade(score), components: comps, weights, weakest: weakest[0], advice, sample: { videos: vids.length, recent90d: recent.length, snapshotDays: hist.length } };
 }

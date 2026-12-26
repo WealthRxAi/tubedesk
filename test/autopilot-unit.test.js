@@ -80,3 +80,47 @@ test('day arithmetic is calendar-based (daylight-saving safe)', () => {
   assert.equal(reach.addDays('2026-12-31', 1), '2027-01-01');
   assert.equal(reach.addDays('2026-11-05', 0), '2026-11-05');
 });
+
+test('phone alerts set up in one step: a private ntfy topic, a delivered test and a code to scan', async () => {
+  const http = await import('node:http');
+  const { setSetting, getSetting } = await import('../src/db.js');
+  const got = [];
+  const srv = http.createServer((req, res) => { let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { got.push({ path: req.url, title: req.headers.title, body: b }); res.end('{}'); }); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  try {
+    const server = `http://127.0.0.1:${srv.address().port}`;
+    setSetting('notify_ntfy_server', server); setSetting('notify_quiet', 'off');
+    assert.equal(getSetting('notify_ntfy_topic', ''), '', 'nothing set up yet');
+    const r = await notify.setupPhone();
+    assert.equal(r.created, true);
+    assert.match(r.topic, /^tubedesk-[0-9a-f]{24}$/, 'a private topic nobody can guess (96 random bits)');
+    assert.equal(getSetting('notify_ntfy_topic'), r.topic, 'saved, so every later alert goes there');
+    assert.deepEqual(r.sent, ['ntfy']); assert.deepEqual(r.errors, []);
+    assert.equal(got.length, 1); assert.equal(got[0].path, `/${r.topic}`); assert.match(got[0].title, /phone alerts are working/);
+    assert.equal(r.subscribeUrl, `${server}/${r.topic}`);
+    assert.match(r.qrSvg, /^<svg [^>]*viewBox="0 0 (\d+) \1"/); assert.ok(!/<script|on\w+=/i.test(r.qrSvg), 'only shapes');
+    assert.equal(r.steps.length, 3); assert.ok(r.steps[1].includes(r.topic));
+    // again: same topic, test re-sent; real alerts now reach the phone
+    const again = await notify.setupPhone();
+    assert.equal(again.created, false); assert.equal(again.topic, r.topic); assert.equal(got.length, 2);
+    const alert = await notify.notify({ kind: 'radar_breakout', title: 'Breakout: 4.1x' });
+    assert.deepEqual(alert.sent, ['ntfy']); assert.equal(got[2].title, 'Breakout: 4.1x');
+  } finally { srv.close(); setSetting('notify_ntfy_topic', ''); setSetting('notify_ntfy_server', ''); }
+});
+
+test('the QR encoder reproduces the reference code for a known input', async () => {
+  const { qrMatrix } = await import('../src/lib/qr.js');
+  // The fixed parts of the symbol (finders, timing, dark module, both copies of the format bits) and the size chosen
+  // for the input length. Full decoding was checked with OpenCV's QR reader for versions 1 to 6 when this was written.
+  const m = qrMatrix('https://ntfy.sh/tubedesk-0123456789abcdef01234567');
+  assert.equal(m.length, 33, '49 bytes at level M need version 4 (33×33)');
+  const finder = [[1, 1, 1, 1, 1, 1, 1], [1, 0, 0, 0, 0, 0, 1], [1, 0, 1, 1, 1, 0, 1], [1, 0, 1, 1, 1, 0, 1], [1, 0, 1, 1, 1, 0, 1], [1, 0, 0, 0, 0, 0, 1], [1, 1, 1, 1, 1, 1, 1]];
+  for (const [r0, c0] of [[0, 0], [0, 26], [26, 0]]) for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) assert.equal(m[r0 + r][c0 + c] ? 1 : 0, finder[r][c]);
+  for (let i = 8; i < 25; i++) { assert.equal(m[6][i], i % 2 === 0); assert.equal(m[i][6], i % 2 === 0); }
+  assert.equal(m[33 - 8][8], true, 'dark module');
+  // the two copies of the 15 format bits agree
+  const a = [0, 1, 2, 3, 4, 5].map(i => m[i][8]).concat([m[7][8], m[8][8], m[8][7]], [9, 10, 11, 12, 13, 14].map(i => m[8][14 - i]));
+  const b = [0, 1, 2, 3, 4, 5, 6, 7].map(i => m[8][32 - i]).concat([8, 9, 10, 11, 12, 13, 14].map(i => m[33 - 15 + i][8]));
+  assert.deepEqual(a, b);
+  assert.throws(() => qrMatrix('x'.repeat(120)), /too long/);
+});

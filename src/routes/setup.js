@@ -4,7 +4,7 @@ import { Router } from 'express';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getSetting, DATA_DIR } from '../db.js';
+import { getSetting, dataDir } from '../db.js';
 import { ytGet } from '../youtube/client.js';
 import { authUrl } from '../youtube/oauth.js';
 import * as ch from '../services/channels.js';
@@ -34,7 +34,7 @@ export const isRemote = req => req.headers['x-tubedesk-origin'] === 'remote';
 
 // ---------- guard for calls arriving from remote AI apps (through the public listener) ----------
 const MEDIA_EXT = /\.(mp4|mov|m4v|webm|mp3|wav|m4a|aac|jpg|jpeg|png|webp|gif|srt|vtt|json)$/i;
-const outputRoots = () => [DATA_DIR, os.tmpdir(), ...['Movies', 'Desktop', 'Documents', 'Downloads', 'Pictures', 'Music'].map(d => path.join(os.homedir(), d))].map(p => path.resolve(p) + path.sep);
+const outputRoots = () => [dataDir(), os.tmpdir(), ...['Movies', 'Desktop', 'Documents', 'Downloads', 'Pictures', 'Music'].map(d => path.join(os.homedir(), d))].map(p => path.resolve(p) + path.sep);
 export function remoteGuard(req, res, next) {
   if (!isRemote(req)) return next();
   // Express matches routes case-insensitively and ignores a trailing slash, so compare a normalised path.
@@ -48,7 +48,7 @@ export function remoteGuard(req, res, next) {
   if ((p.startsWith('/social-accounts/') && (req.method === 'DELETE' || p.endsWith('/default'))) || p === '/social/tiktok/disconnect') return res.status(403).json({ error: 'Removing accounts or changing the default account can only be done on the Mac running TubeDesk (Settings → Social accounts).' });
   // Backups, restores and updates replace the program or its data: Mac only.
   if ((p.startsWith('/backups') || p.startsWith('/update') || p.startsWith('/jobs')) && req.method !== 'GET') return res.status(403).json({ error: 'Backups, updates and scheduled jobs are managed on the Mac.' });
-  if (p === '/plugin/download' || p.startsWith('/admin') || p.startsWith('/system') || p === '/notify/log' || (p.startsWith('/ai-clients') && req.method !== 'GET')) return res.status(403).json({ error: 'Only available on the Mac.' });
+  if (p === '/plugin/download' || p.startsWith('/admin') || p.startsWith('/system') || p === '/notify/log' || p === '/notify/setup' || (p.startsWith('/ai-clients') && req.method !== 'GET')) return res.status(403).json({ error: 'Only available on the Mac.' });
   // Files a remote app asks TubeDesk to write must be media in the user's media folders or TubeDesk's data folder.
   const out = req.body && typeof req.body === 'object' ? req.body.output : undefined;
   if (out !== undefined && out !== null && out !== '') {

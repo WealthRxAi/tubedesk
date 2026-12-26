@@ -1,6 +1,26 @@
 # TubeDesk
 
-A self-hosted YouTube channel desk for the channels you own: analytics, keyword research, outliers, competitor tracking, packaging tools, an AI coach, production helpers and a comment inbox. It runs on your own machine against Google's free APIs and your existing Claude Code install, so there is nothing to subscribe to.
+**Your own YouTube research desk. Self-hosted, MIT-licensed, built for the channels you run.**
+
+Keyword trees with a demand score, outliers and breakouts, competitor snapshots, owner analytics and a comments inbox that groups what your viewers keep asking. It runs at `localhost:4949` on your machine, against your own YouTube API quota, and your data never leaves your computer.
+
+```bash
+git clone https://github.com/WealthRxAi/tubedesk && cd tubedesk
+npm install && npm start   # open http://localhost:4949
+```
+
+Needs Node 20+, a Google Cloud project with the YouTube Data API v3 and YouTube Analytics API, and Claude Code on your PATH or an Anthropic API key for the AI coach.
+
+| You get | Where |
+| --- | --- |
+| Keyword trees, long-tail and question lists, demand score | Keywords |
+| Outliers and breakouts across your channels and competitors | Outliers |
+| Daily competitor snapshots, comparisons and alerts | Competitors |
+| Retention, traffic sources, audience, revenue (owner) | Analytics |
+| Title, tag, chapter and thumbnail checks, A/B planning | Packaging |
+| Viewer questions clustered, AI reply drafts | Comments |
+
+Free and open source. If it helps your channel, a star helps other creators find it.
 
 <p align="center">
   <img src="docs/screenshots/dashboard.jpg" width="49%" alt="Dashboard: channel score, Analytics API numbers, breakouts">
@@ -21,6 +41,8 @@ A self-hosted YouTube channel desk for the channels you own: analytics, keyword 
 </p>
 
 ## What it does
+
+New to outliers? Start with the guide: [How to find outlier videos in your YouTube niche](https://gettubedesk.com/guides/find-outlier-videos.html).
 
 | Area | Features | Data source |
 |---|---|---|
@@ -137,7 +159,7 @@ To act it writes four honest alternative titles (the description is the source o
 
 **Daily ideas** (06:50). Evidence first: competitor uploads at ≥ 2× their channel's usual views in the last 30 days, your own ≥ 1.75× winners, the real YouTube search terms that brought viewers to you (owner Analytics), new autocomplete suggestions around your strongest topics, and the questions your viewers keep asking in comments (last 30 days, not yet answered by you, grouped by topic; `ideas_comments`). The AI turns that into ideas (three titles, thumbnail text, a hook, format) that must cite their evidence; every title is radar-scored, near-repeats of the last 14 days are dropped, and the top three go to your phone. Dashboard shows today's top three.
 
-**Phone alerts.** Breakouts (YouTube and Instagram), lagging uploads, autopilot changes/reverts, the idea list, Shorts cut and scheduled, failed scheduled uploads and the Monday summary. Channels (all free): **iMessage** sent by the Mac's own Messages app (`notify_imessage_to`; first send asks macOS for permission to control Messages), **ntfy** push app (`notify_ntfy_topic`), or any **webhook** (`notify_webhook_url`; Slack/Discord-compatible body). Quiet hours (`notify_quiet`, default `22-7`; `off` or empty for none) hold messages and send them as one digest afterwards. Kinds: `notify_kinds`.
+**Phone alerts.** Breakouts (YouTube and Instagram), lagging uploads, autopilot changes/reverts, the idea list, Shorts cut and scheduled, failed scheduled uploads and the Monday summary. **One-step setup:** Virality radar → Autopilot → Phone alerts → **Set up phone alerts** (or `POST /api/notify/setup`, or the `setup_phone_alerts` tool from an AI on the Mac). TubeDesk picks a private ntfy topic, sends a test and shows a QR code; install the free ntfy app on the phone and scan it (or tap + and enter the topic). Channels (all free): **iMessage** sent by the Mac's own Messages app (`notify_imessage_to`; first send asks macOS for permission to control Messages), **ntfy** push app (`notify_ntfy_topic`), or any **webhook** (`notify_webhook_url`; Slack/Discord-compatible body). Quiet hours (`notify_quiet`, default `22-7`; `off` or empty for none) hold messages and send them as one digest afterwards. Kinds: `notify_kinds`.
 
 ## Shorts from breakouts, best publish times, all channels
 

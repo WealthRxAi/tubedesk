@@ -1,7 +1,8 @@
 // Titles, descriptions, tags, chapters, thumbnails, staged metadata edits.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DATA_DIR } from '../db.js';
+import { db, dataDir, CLOUD } from '../db.js';
+import { assertPublicUrl, fetchPublic } from '../lib/net-guard.js';
 import { ytGet, ytWrite, suggest } from '../youtube/client.js';
 import { getVideo } from './channels.js';
 import * as ai from './ai.js';
@@ -89,7 +90,16 @@ export function knownChannelNames() {
   } catch {}
   return [...names];
 }
-const normTag = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** Plain lowercase form of a text: links removed, accents folded (Nirvāṇa gives nirvana), apostrophes straightened. */
+export const fold = s => String(s || '').replace(/https?:\/\/\S+|www\.\S+/gi, ' ').normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[’‘ʼ]/g, "'").toLowerCase();
+/** A working file name left in place of a title: "TUM Short 31 FINAL", "IMG_2041", "episode export v3.mp4". */
+export function isPlaceholderTitle(title = '') {
+  const t = String(title).trim();
+  if (/\.(mp4|mov|m4v|avi|mkv|webm)$/i.test(t)) return true;
+  if (/^(img|vid|mov|dsc|pxl|gopr|untitled)[ _-]?\d+$/i.test(t)) return true;
+  return /\d/.test(t) && /\b(final|draft|export|render|copy)(\s*v?\d+)?$/i.test(t);
+}
+const normTag = s => fold(s).replace(/'/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 export function filterTagCandidates(candidates, { channelNames = [], maxWords = 6, maxChars = 60 } = {}) {
   const names = channelNames.map(normTag).filter(n => n.length >= 4);
   const kept = [], excluded = [];
@@ -110,17 +120,74 @@ export function titleSeed(title = '') {
   return seed.split(/\s+/).length <= 6 ? seed : '';
 }
 
+/**
+ * Phrases worth searching for inside a title. The title is cut at punctuation and at joining words (is, are, not,
+ * in, why, uses…), filler is trimmed off each piece, and what is left is kept, longest first.
+ * "The Cloud of Unknowing in 50 Seconds" gives "cloud of unknowing", never "unknowing seconds".
+ */
+const FILLER = new Set([...STOP, 'how', 'why', 'what', 'when', 'not', 'no', 'vs', 'into', 'really', 'do', 'does', 'than', 'its', 'their', 'our', 'seconds', 'minutes', 'second', 'minute', 'part', 'final', 'short', 'shorts', 'video', 'full', 'new', 'complete', 'season', 'episode',
+  'there', 'these', 'those', 'then', 'more', 'most', 'just', 'same', 'always', 'never', 'ever', 'actually', 'every', 'also', 'only', 'still', 'even', 'here', 'about', 'like',
+  'have', 'has', 'had', 'been', 'was', 'were', 'will', 'would', 'could', 'should', 'can', 'they', 'them', 'very', 'much', 'many', 'some', 'such', 'each', 'both', 'any', 'all',
+  'mean', 'means', 'meant', 'made', 'make', 'before', 'after', 'first', 'last', 'begin', 'simply', 'did', 'but', 'if', 'so', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
+  'eight', 'nine', 'ten', 'isn\'t', 'aren\'t', 'wasn\'t', 'weren\'t', 'don\'t', 'doesn\'t', 'didn\'t', 'can\'t', 'won\'t']);
+const BREAK = new Set(['is', 'are', 'was', 'were', 'not', 'vs', 'and', 'or', 'in', 'on', 'for', 'with', 'to', 'from', 'by', 'at', 'as', 'why', 'how', 'what', 'when', 'that', 'this', 'do', 'does', 'did', 'really', 'than', 'uses', 'use', 'needs', 'need', 'has', 'have', 'can', 'will', 'isn\'t', 'aren\'t', 'wasn\'t', 'weren\'t', 'don\'t', 'doesn\'t', 'didn\'t', 'can\'t', 'won\'t']);
+export function titlePhrases(title = '') {
+  const out = [];
+  for (const piece of fold(title).split(/[^\p{L}\p{N}\s'-]+|\s[-–—]\s/u)) {
+    let run = [];
+    const flush = () => {
+      while (run.length && (FILLER.has(run[0]) || /^\d+$/.test(run[0]))) run.shift();
+      while (run.length && (FILLER.has(run.at(-1)) || /^\d+$/.test(run.at(-1)))) run.pop();
+      const phrase = run.join(' ');
+      if (run.length && run.length <= 4 && phrase.length > 3 && !run.some(w => /^\d+$/.test(w)) && !out.includes(phrase)) out.push(phrase);
+      run = [];
+    };
+    for (const w of piece.split(/\s+/).filter(Boolean)) { if (BREAK.has(w)) flush(); else run.push(w); }
+    flush();
+  }
+  return out.sort((x, y) => y.split(' ').length - x.split(' ').length);
+}
+
+/** Words that fit almost any topic, so a search completion that only adds one of these is still on topic. */
+const GENERIC = new Set(['explained', 'explanation', 'meaning', 'summary', 'history', 'documentary', 'analysis', 'guide', 'tutorial', 'review', 'beginners', 'introduction', 'intro', 'lecture', 'basics', 'definition', 'overview', 'examples', 'facts', 'origin', 'origins']);
+const PLAIN_FILLER = new Set([...FILLER].map(w => w.replace(/'/g, '')));
+// words of a text with apostrophes dropped (wasn't gives wasnt), filler included; callers filter with PLAIN_FILLER
+const wordsOf = s => fold(s).replace(/'/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length > 2);
+/** Every word this channel already uses in its titles and tags, plus the words of the video in hand. */
+function channelVocabulary(text) {
+  const vocab = new Set(wordsOf(text));
+  try { for (const r of db.prepare('SELECT title, tags_json FROM videos LIMIT 2000').all()) { for (const w of wordsOf(r.title)) vocab.add(w); for (const tag of JSON.parse(r.tags_json || '[]')) for (const w of wordsOf(tag)) vocab.add(w); } } catch { /* no videos yet */ }
+  return vocab;
+}
+/**
+ * Does a search completion belong with this video? "cloud of unknowing audiobook" and "cloud of unknowing gorillaz"
+ * are both real searches, but only words this channel uses (or a generic one like "explained") keep a completion.
+ */
+export function onTopic(completion, seeds, vocab) {
+  const seedWords = new Set(seeds.flatMap(wordsOf).filter(w => !PLAIN_FILLER.has(w)));
+  const words = wordsOf(completion).filter(w => !PLAIN_FILLER.has(w));
+  if (!words.some(w => seedWords.has(w))) return false; // shares nothing but filler with what was searched
+  return words.filter(w => !seedWords.has(w)).every(w => GENERIC.has(w) || vocab.has(w));
+}
+
 export async function suggestTags({ title = '', description = '', keyword = '', country = 'US' }) {
-  const text = `${title} ${description}`.toLowerCase().replace(/[^\w\s]/g, ' ');
-  const freq = {};
-  for (const w of text.split(/\s+/)) if (w.length > 3 && !STOP.has(w)) freq[w] = (freq[w] || 0) + 1;
-  const topWords = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
-  const seeds = [keyword, titleSeed(title)].filter(Boolean).map(s => s.trim()).filter(Boolean);
-  const sugg = (await Promise.all(seeds.map(s => suggest(s, { country })))).flat();
-  const candidates = [...new Set([...seeds, ...sugg, ...topWords, ...topWords.slice(0, 3).map((w, i) => topWords[i + 1] ? `${w} ${topWords[i + 1]}` : null).filter(Boolean)])];
+  // a file name left as the title says nothing about the video, so read its first line of description instead
+  if (isPlaceholderTitle(title)) title = String(description).split(/\n|(?<=[.!?])\s/)[0].slice(0, 100);
+  // single words: only the subject words of the title, the ones the description repeats first
+  const said = wordsOf(description);
+  const topWords = [...new Set(wordsOf(title).filter(w => w.length > 3 && !PLAIN_FILLER.has(w) && !/^\d+$/.test(w)))]
+    .map(w => [w, said.filter(x => x === w).length]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+  const phrases = titlePhrases(title).slice(0, 5);
+  const vocab = channelVocabulary(`${title} ${description}`);
+  // search for the whole title when it is short, otherwise for its two strongest phrases
+  const seeds = [...new Set([keyword, fold(titleSeed(title)), ...phrases.slice(0, 2)].map(s => String(s || '').trim()).filter(Boolean))].slice(0, 3);
+  const sugg = (await Promise.all(seeds.map(s => suggest(s, { country }).catch(() => [])))).map(list => list.slice(0, 5));
+  // one suggestion from each search in turn, so no single phrase crowds out the rest
+  const mixed = []; for (let i = 0; i < 5; i++) for (const list of sugg) if (list[i] && onTopic(list[i], seeds, vocab)) mixed.push(list[i]);
+  const candidates = [...new Set([...seeds, ...phrases, ...mixed, ...topWords])];
   const { kept, excluded } = filterTagCandidates(candidates, { channelNames: knownChannelNames() });
   let total = 0; const tags = [];
-  for (const c of kept) { if (total + c.length + 1 > 480) break; tags.push(c); total += c.length + 1; }
+  for (const c of kept) { if (tags.length >= 15 || total + c.length + 1 > 480) break; tags.push(c); total += c.length + 1; }
   return { tags, excluded, charactersUsed: total, limit: 500, note: 'Tags are a weak ranking signal; use them for misspellings and alternate phrasings. Suggestions naming other channels are removed (misleading metadata). The 500-character limit is enforced here.' };
 }
 
@@ -152,11 +219,13 @@ export function channelHealth(channelId) {
     const d = v.description || '';
     const problems = [];
     if (!v.is_short && !(d.match(/^(\d{1,2}:)?\d{1,2}:\d{2}\s/gm) || []).length) problems.push('no chapters');
-    if (d.split(/\s+/).filter(Boolean).length < 100) problems.push('thin description');
+    // a Short needs a sentence or two; a long video needs a real description
+    if (d.split(/\s+/).filter(Boolean).length < (v.is_short ? 20 : 100)) problems.push('thin description');
     if (tags.length < 5) problems.push('few tags');
     if (!v.default_language) problems.push('no language');
     if (v.title.length > 70) problems.push('title too long');
-    if (v.title.length < 20) problems.push('title too short');
+    if (isPlaceholderTitle(v.title)) problems.push('file name as title');
+    else if (v.title.length < 20) problems.push('title too short');
     if (problems.length) issues.push({ id: v.id, title: v.title, published_at: v.published_at, view_count: v.view_count, problems });
   }
   const summary = {};
@@ -200,12 +269,17 @@ Return JSON: {"score":0-100,"strengths":[],"weaknesses":[],"fixes":[],"textDetec
 }
 
 export async function downloadImage(url) {
-  const dir = path.join(DATA_DIR, 'thumbs');
+  const dir = path.join(dataDir(), 'thumbs');
   fs.mkdirSync(dir, { recursive: true });
   const name = Buffer.from(url).toString('base64url').slice(0, 80) + (url.includes('.png') ? '.png' : '.jpg');
   const file = path.join(dir, name);
   if (fs.existsSync(file)) return file;
-  const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (CLOUD) { // public https addresses only, images only, 8 MB at most
+    const { body } = await fetchPublic(url, { type: 'image' });
+    fs.writeFileSync(file, body);
+    return file;
+  }
+  const res = await fetch(url, { signal: AbortSignal.timeout(20_000), redirect: CLOUD ? 'error' : 'follow' });
   if (!res.ok) throw new Error(`Could not fetch image (${res.status})`);
   fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
   return file;
@@ -287,12 +361,37 @@ export async function applyStaged(channelId, videoId) {
 }
 
 export function assertThumbPath(p) {
-  const dir = path.resolve(DATA_DIR, 'thumbs');
+  const dir = path.resolve(dataDir(), 'thumbs');
   const r = path.resolve(String(p || ''));
   if (!r.startsWith(dir + path.sep)) throw new Error('Image path must be inside the app thumbs folder (use the upload button or an image URL).');
   return r;
 }
 
+const prevDir = () => { const d = path.join(dataDir(), 'thumbs', 'previous'); fs.mkdirSync(d, { recursive: true }); return d; };
+/** Save the thumbnail YouTube shows now, before it is replaced. Returns the saved file, or null if it could not be read. */
+async function keepCurrentThumbnail(videoId) {
+  const id = String(videoId).replace(/[^\w-]/g, '');
+  const row = db.prepare('SELECT thumbnail FROM videos WHERE id = ?').get(videoId);
+  const urls = [row?.thumbnail, `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${id}/hqdefault.jpg`].filter(Boolean);
+  for (const u of urls) {
+    try {
+      const body = CLOUD && !process.env.YT_API_BASE ? (await fetchPublic(u, { type: 'image', maxBytes: 4 * 1024 * 1024 })).body
+        : Buffer.from(await (await fetch(u, { signal: AbortSignal.timeout(15_000) })).arrayBuffer());
+      if (body.length < 100 || !(body[0] === 0xff && body[1] === 0xd8 || body.subarray(1, 4).toString('latin1') === 'PNG' || body.subarray(0, 4).toString('latin1') === 'RIFF')) continue; // not an image
+      const file = path.join(prevDir(), `${id}-${Date.now()}.jpg`);
+      fs.writeFileSync(file, body);
+      return file;
+    } catch { /* try the next size */ }
+  }
+  return null;
+}
+/** The newest saved earlier thumbnail of a video, or null. */
+export function previousThumbnail(videoId) {
+  const id = String(videoId).replace(/[^\w-]/g, '');
+  let files; try { files = fs.readdirSync(prevDir()).filter(f => f.startsWith(id + '-')).sort(); } catch { return null; }
+  // the newest file is the image that was live before the latest change
+  return files.length ? path.join(prevDir(), files.at(-1)) : null;
+}
 export async function setThumbnail(channelId, videoId, imagePath) {
   imagePath = assertThumbPath(imagePath);
   const { logApi } = await import('../youtube/client.js');
@@ -303,10 +402,14 @@ export async function setThumbnail(channelId, videoId, imagePath) {
   url.searchParams.set('videoId', videoId);
   url.searchParams.set('uploadType', 'media');
   const { getAccessToken } = await import('../youtube/oauth.js');
-  const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${await getAccessToken(channelId)}`, 'Content-Type': ct }, body: data });
-  const j = await res.json();
+  const previous = await keepCurrentThumbnail(videoId); // so the change can be put back
+  let res;
+  try { res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${await getAccessToken(channelId)}`, 'Content-Type': ct }, body: data, signal: AbortSignal.timeout(60_000) }); }
+  catch { throw Object.assign(new Error('YouTube did not answer. Nothing was changed. Try again in a minute.'), { status: 503 }); }
+  const j = await res.json().catch(() => ({}));
   logApi({ api: 'data', endpoint: 'thumbnails.set', units: 50, cached: 0, ok: res.ok ? 1 : 0 });
   if (!res.ok) throw new Error(j?.error?.message || `thumbnails.set failed ${res.status}`);
-  db.prepare('INSERT INTO metadata_history (video_id, field, old_value, new_value) VALUES (?, ?, ?, ?)').run(videoId, 'thumbnail', null, 'uploaded ' + path.basename(imagePath));
+  db.prepare('INSERT INTO metadata_history (video_id, field, old_value, new_value) VALUES (?, ?, ?, ?)').run(videoId, 'thumbnail', previous ? 'kept ' + path.basename(previous) : null, 'uploaded ' + path.basename(imagePath));
+  (await import('./changelog.js')).noteWrite('thumbnails.set', { params: { videoId }, channelId });
   return j;
 }

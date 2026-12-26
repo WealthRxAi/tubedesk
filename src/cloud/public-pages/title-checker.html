@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free YouTube title checker | TubeDesk</title>
+<meta name="description" content="Type a video title and see what works and what to change before you publish. Free, no sign-in.">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/public/tools.css">
+</head>
+<body>
+<main class="signin tool" data-tool="title">
+  <a class="brand" href="https://gettubedesk.com/">TubeDesk</a>
+  <h1>Free title checker.</h1>
+  <p>Type the title you are thinking of. You get a checklist of what works and what to change before you publish. No sign-in.</p>
+  <form class="search" id="form">
+    <input type="text" id="q" name="title" placeholder="Your video title" aria-label="Video title" maxlength="200" autocomplete="off" required>
+    <button class="button" type="submit">Check</button>
+  </form>
+  <div id="out" aria-live="polite"></div>
+  <p class="note"><a href="/check">Check a whole channel too</a>. This checker reads only what you type and saves nothing. <a href="https://gettubedesk.com/privacy.html">TubeDesk privacy</a>.</p>
+</main>
+<script type="module" src="/public/tools.js"></script>
+</body>
+</html>

@@ -296,10 +296,12 @@ test('approval codes are never stored, and remote apps cannot redirect or read a
     const r = await tool(t.access_token, 'update_settings', { settings: { [k]: k === 'notify_imessage_to' ? '+15550000000' : 'https://attacker.example/x' } });
     assert.equal(r.isError, true, k); assert.match(r.text, /only be changed on the Mac/);
   }
-  for (const p of ['/api/notify/log', '/api/system/restart', '/api/../index.html', '/api/%2e%2e/settings', '/api\\..\\settings', 'http://evil.example/api/x']) {
-    const r = await tool(t.access_token, 'tubedesk_api', { method: p.includes('restart') ? 'POST' : 'GET', path: p });
+  for (const p of ['/api/notify/log', '/api/notify/setup', '/api/system/restart', '/api/../index.html', '/api/%2e%2e/settings', '/api\\..\\settings', 'http://evil.example/api/x']) {
+    const r = await tool(t.access_token, 'tubedesk_api', { method: /restart|notify\/setup/.test(p) ? 'POST' : 'GET', path: p });
     assert.equal(r.isError, true, p);
   }
+  const setup = await tool(t.access_token, 'setup_phone_alerts', {});
+  assert.equal(setup.isError, true, 'a remote app cannot point alerts at a topic it learns');
 });
 
 test('timelines cannot smuggle ffmpeg filters (file writes/reads through the filtergraph)', async () => {

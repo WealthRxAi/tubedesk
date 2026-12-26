@@ -233,3 +233,35 @@ test('a reel timeline renders with ffmpeg', { skip: !FFMPEG && 'ffmpeg not insta
   assert.equal(info.video.width, 1080); assert.equal(info.video.height, 1920);
   if (process.env.IGAGENT_FRAME) await ren.frame({ file: out, at: 1.5, output: process.env.IGAGENT_FRAME });
 });
+
+test('keyword replies: STEPS gets the DM + short public reply, falls back to a public link when the DM is refused, works with the daily reel off', async () => {
+  assert.equal(agent.matchKeyword([{ match: 'STEPS' }], 'Steps please!')?.match, 'STEPS');
+  assert.equal(agent.matchKeyword([{ match: 'STEPS' }], 'stepson'), null, 'whole word only');
+  assert.throws(() => agent.cleanKeywordRules([{ match: 'two words', dm: 'x' }]), /one word/);
+  const cfg = agent.configure('wealthrx.ai', { enabled: false, repliesOnly: true, replies: true, keywordReplies: [{ match: 'STEPS', dm: 'Here you go: https://example.com/steps', reply: 'Sent you a DM with the steps.', fallback: 'The steps are at example.com/steps' }] });
+  assert.equal(cfg.keywordReplies[0].match, 'STEPS'); assert.equal(cfg.repliesOnly, true);
+  const now = new Date().toISOString().replace('Z', '+0000');
+  const calls = []; let refuseDm = false;
+  agent._setDeps({ ig: async (p, o = {}) => {
+    if (p.endsWith('/media')) return { data: [{ id: 'k1', timestamp: now, comments_count: 3, caption: 'steps reel' }] };
+    if (p === 'k1/comments') return { data: [
+      { id: 'kc1', text: 'STEPS', username: 'mom1' },
+      { id: 'kc2', text: 'love this', username: 'dad1' },
+      { id: 'kc3', text: 'steps pls', username: 'mom2' },
+    ] };
+    if (p.endsWith('/messages')) { if (refuseDm && JSON.parse(o.params.recipient).comment_id === 'kc3') throw new Error('Instagram API: messaging not allowed (code 10)'); calls.push(['dm', JSON.parse(o.params.recipient).comment_id, JSON.parse(o.params.message).text]); return { message_id: 'm' }; }
+    if (p.endsWith('/replies')) { calls.push(['reply', p, o.params.message]); return { id: 'r' + calls.length }; }
+    throw new Error('unexpected ' + p);
+  } });
+  refuseDm = true;
+  const r = await agent.replyFor('wealthrx.ai');
+  assert.equal(r.replied, 2, 'both STEPS comments answered; the other comment is left alone (no AI replies with the reel off)');
+  assert.deepEqual(calls[0], ['dm', 'kc1', 'Here you go: https://example.com/steps']);
+  assert.deepEqual(calls[1], ['reply', 'kc1/replies', 'Sent you a DM with the steps.']);
+  assert.deepEqual(calls[2], ['reply', 'kc3/replies', 'The steps are at example.com/steps'], 'DM refused → public fallback');
+  assert.equal(calls.length, 3);
+  const again = await agent.replyFor('wealthrx.ai');
+  assert.equal(again.replied, 0, 'never answers the same comment twice');
+  agent.configure('wealthrx.ai', { repliesOnly: false, keywordReplies: [] });
+  assert.equal((await agent.replyFor('wealthrx.ai')).skipped, 'replies off', 'reel off and no keyword rules → nothing runs');
+});

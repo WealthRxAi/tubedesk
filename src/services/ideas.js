@@ -1,7 +1,7 @@
 // Daily idea list: every morning, turn fresh evidence (competitor breakouts, your own winners, the search terms that
 // bring viewers to you, new autocomplete suggestions) into video ideas, score every title on the virality radar,
 // and send the top three to your phone. Ideas always cite the signals they came from.
-import { db, getSetting } from '../db.js';
+import { db, getSetting, registerSchema } from '../db.js';
 import { text as knowledgeText } from './knowledge.js';
 import { getChannel, listChannels } from './channels.js';
 import { analyticsQuery, dateRange } from '../youtube/analytics.js';
@@ -14,7 +14,7 @@ import { fetchThreads, clusterQuestions } from './comments.js';
 import { notify } from './notify.js';
 import * as ai from './ai.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS radar_ideas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_id TEXT NOT NULL,
@@ -67,7 +67,7 @@ export async function gatherSignals(channelId) {
   if (isAuthorized(channelId)) {
     try {
       const r = await analyticsQuery(channelId, { ...dateRange(28), metrics: 'views', dimensions: 'insightTrafficSourceDetail', filters: 'insightTrafficSourceType==YT_SEARCH', sort: '-views', maxResults: 15, ttl: 12 * 3600 });
-      r.rows.slice(0, 10).forEach((t, i) => signals.push({ id: 'S' + (i + 1), type: 'search term bringing you viewers', text: `"${t.insightTrafficSourceDetail}" — ${t.views} views in 28 days` }));
+      r.rows.slice(0, 10).forEach((t, i) => signals.push({ id: 'S' + (i + 1), type: 'search term bringing you viewers', text: `"${t.insightTrafficSourceDetail}" — ${Number(t.views || 0).toLocaleString('en-US')} views in 28 days` }));
     } catch { /* analytics optional */ }
   }
   // 4. New autocomplete suggestions since the last check, seeded from your strongest topics.

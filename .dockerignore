@@ -1,0 +1,23 @@
+# Only what the hosted server runs is sent to the build: src/, mcp/, scripts/ and the package files.
+.git
+.gitignore
+node_modules
+data
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+dist
+test
+docs
+extension
+plugin
+public
+*.md
+*.command
+install-mac.sh
+LICENSE
+Dockerfile
+.dockerignore
+railway.json

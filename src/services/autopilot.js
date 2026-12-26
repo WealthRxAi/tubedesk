@@ -6,18 +6,19 @@
 // graded on real CTR (Reporting API) and reverted automatically if it made things worse.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, registerSchema, dataDir, scopeKey } from '../db.js';
 import { isAuthorized } from '../youtube/oauth.js';
 import { getChannel, syncVideos } from './channels.js';
 import { setThumbnail, assertThumbPath } from './packaging.js';
 import { ytGet, ytWrite } from '../youtube/client.js';
+import { changeScope, changedSummary, markUndone } from './changelog.js';
 import { scorePackages, buildCorpus, aiAvailable } from './radar.js';
 import * as reach from './reach.js';
 import * as render from './render.js';
 import { notify } from './notify.js';
 import * as ai from './ai.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS autopilot_actions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_id TEXT NOT NULL,
@@ -63,7 +64,7 @@ export function settings() {
   };
 }
 
-const THUMBS = () => path.join(DATA_DIR, 'thumbs');
+const THUMBS = () => path.join(dataDir(), 'thumbs');
 const fmtCtr = v => v === null || v === undefined ? 'n/a' : v.toFixed(1) + '%';
 const stamp = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
@@ -197,9 +198,10 @@ export function shouldRun(video, { ageHours, confidence, paceIndex }) {
 /** Run the autopilot for one owned video. force = manual "run now" (skips the lag check, never the guardrails). */
 const inFlight = new Map(); // videoId → promise: a manual run and the hourly watch never act on one video twice
 export function runForVideo(videoId, opts = {}) {
-  if (inFlight.has(videoId)) return inFlight.get(videoId);
-  const p = runForVideoInner(videoId, opts).finally(() => inFlight.delete(videoId));
-  inFlight.set(videoId, p);
+  const key = scopeKey(videoId);
+  if (inFlight.has(key)) return inFlight.get(key);
+  const p = runForVideoInner(videoId, opts).finally(() => inFlight.delete(key));
+  inFlight.set(key, p);
   return p;
 }
 async function runForVideoInner(videoId, { force = false, trigger = 'manual', paceIndex = null, diagnosis = null } = {}) {
@@ -275,16 +277,19 @@ async function runForVideoInner(videoId, { force = false, trigger = 'manual', pa
     return a;
   }
   const a = record({ ...common, after_title: newTitle, after_thumb_path: newThumb, after_score: afterScore, changed, status: 'applying', message: 'Applying…' });
-  claimedNow.add(a.id);
-  try { return await finishApply(a.id, { video, diag, curScore: cur.score, afterScore }); } finally { claimedNow.delete(a.id); }
+  claimedNow.add(scopeKey(a.id));
+  try { return await finishApply(a.id, { video, diag, curScore: cur.score, afterScore }); } finally { claimedNow.delete(scopeKey(a.id)); }
 }
 
 /** Push an action's title/thumbnail to YouTube and record exactly what went live (a partial success is still undoable). */
-async function finishApply(id, { video = null, diag = null, curScore = null, afterScore = null } = {}) {
+async function finishApply(id, { video = null, diag = null, curScore = null, afterScore = null, approved = false } = {}) {
   const a = getAction(id);
   const done = [], errors = [];
-  if (a.after_title) { try { await writeTitle(a.channel_id, a.video_id, a.after_title); done.push('title'); } catch (e) { errors.push('title: ' + e.message); } }
-  if (a.after_thumb_path) { try { await setThumbnail(a.channel_id, a.video_id, a.after_thumb_path); done.push('thumbnail'); } catch (e) { errors.push('thumbnail: ' + e.message); } }
+  // one change-log line for the swap; a suggestion the owner approved is theirs, an automatic swap is the autopilot's
+  await changeScope({ kind: 'autopilot', channelId: a.channel_id, videoId: a.video_id, undoRef: `autopilot:${id}`, actor: approved ? null : 'autopilot', summary: () => changedSummary(done, 1) }, async () => {
+    if (a.after_title) { try { await writeTitle(a.channel_id, a.video_id, a.after_title); done.push('title'); } catch (e) { errors.push('title: ' + e.message); } }
+    if (a.after_thumb_path) { try { await setThumbnail(a.channel_id, a.video_id, a.after_thumb_path); done.push('thumbnail'); } catch (e) { errors.push('thumbnail: ' + e.message); } }
+  });
   if (!done.length) {
     db.prepare("UPDATE autopilot_actions SET status = 'failed', message = ? WHERE id = ?").run('YouTube rejected the change: ' + errors.join('; '), id);
     return getAction(id);
@@ -301,7 +306,7 @@ async function finishApply(id, { video = null, diag = null, curScore = null, aft
 export async function approve(id) {
   const claimed = db.prepare("UPDATE autopilot_actions SET status = 'applying' WHERE id = ? AND status = 'suggested'").run(id).changes;
   if (!claimed) throw Object.assign(new Error('Only open suggestions can be approved'), { status: 409 });
-  claimedNow.add(id);
+  claimedNow.add(scopeKey(id));
   const back = (status, msg) => db.prepare('UPDATE autopilot_actions SET status = ?, message = COALESCE(?, message) WHERE id = ?').run(status, msg, id);
   try {
     const a = getAction(id);
@@ -321,8 +326,8 @@ export async function approve(id) {
       if (!snap) { back('suggested', null); throw Object.assign(new Error('Could not save the current thumbnail for undo, so nothing was applied. Try again.'), { status: 502 }); }
       db.prepare('UPDATE autopilot_actions SET before_thumb_path = ?, before_thumb_url = ? WHERE id = ?').run(snap, live.thumbnailUrl, id);
     }
-    return await finishApply(id);
-  } finally { claimedNow.delete(id); }
+    return await finishApply(id, { approved: true });
+  } finally { claimedNow.delete(scopeKey(id)); }
 }
 
 /**
@@ -332,26 +337,30 @@ export async function approve(id) {
 export async function revert(id, { reason = 'Reverted by you.' } = {}) {
   const claimed = db.prepare("UPDATE autopilot_actions SET status = 'reverting' WHERE id = ? AND status IN ('applied', 'kept')").run(id).changes;
   if (!claimed) throw Object.assign(new Error('Only applied changes can be reverted'), { status: 409 });
-  claimedNow.add(id);
+  claimedNow.add(scopeKey(id));
   const a = getAction(id);
   const done = [], skipped = [];
   try {
     if (a.after_thumb_path && (!a.before_thumb_path || !fs.existsSync(a.before_thumb_path))) throw new Error('the original thumbnail file is missing, so it cannot be restored');
-    if (a.after_title) {
-      let liveTitle = null;
-      try { liveTitle = (await liveSnippet({ id: a.video_id, channel_id: a.channel_id, thumbnail: null })).title; } catch { liveTitle = db.prepare('SELECT title FROM videos WHERE id = ?').get(a.video_id)?.title; }
-      if (liveTitle && liveTitle !== a.after_title) skipped.push(`title (you changed it to "${liveTitle}" since)`);
-      else { await writeTitle(a.channel_id, a.video_id, a.before_title); done.push('title'); }
-    }
-    if (a.after_thumb_path) {
-      await setThumbnail(a.channel_id, a.video_id, a.before_thumb_path); done.push('thumbnail');
-    }
+    await changeScope({ kind: 'autopilot_undo', channelId: a.channel_id, videoId: a.video_id, actor: reason === 'Reverted by you.' ? null : 'autopilot', summary: () => changedSummary(done, 1, { undo: true }) }, async () => {
+      if (a.after_title) {
+        let liveTitle = null;
+        try { liveTitle = (await liveSnippet({ id: a.video_id, channel_id: a.channel_id, thumbnail: null })).title; } catch { liveTitle = db.prepare('SELECT title FROM videos WHERE id = ?').get(a.video_id)?.title; }
+        if (liveTitle && liveTitle !== a.after_title) skipped.push(`title (you changed it to "${liveTitle}" since)`);
+        else { await writeTitle(a.channel_id, a.video_id, a.before_title); done.push('title'); }
+      }
+      if (a.after_thumb_path) {
+        await setThumbnail(a.channel_id, a.video_id, a.before_thumb_path); done.push('thumbnail');
+      }
+    });
+    if (done.length) markUndone(`autopilot:${id}`);
   } catch (e) {
+    if (done.length) markUndone(`autopilot:${id}`);
     // Whatever was already restored stays recorded, so the log matches YouTube.
     if (done.length) db.prepare("UPDATE autopilot_actions SET status = 'reverted', outcome = TRIM(COALESCE(outcome, '') || ' ' || ?) WHERE id = ?").run(`Partly undone: restored ${done.join(' and ')}; ${e.message}.`, id);
     else db.prepare("UPDATE autopilot_actions SET status = 'applied', message = ? WHERE id = ?").run(`Undo failed: ${e.message}`, id);
     throw Object.assign(new Error('Undo failed: ' + e.message), { status: 502 });
-  } finally { claimedNow.delete(id); }
+  } finally { claimedNow.delete(scopeKey(id)); }
   const note = `${reason}${done.length ? ` Restored ${done.join(' and ')}.` : ''}${skipped.length ? ` Left ${skipped.join('; ')}.` : ''}`;
   // Nothing restored (the owner already replaced it) → the change stays on record as kept, not reverted.
   db.prepare("UPDATE autopilot_actions SET status = ?, outcome = TRIM(COALESCE(outcome, '') || ' ' || ?) WHERE id = ?").run(done.length ? 'reverted' : 'kept', note, id);
@@ -369,15 +378,16 @@ function ctrSplit(videoId, appliedAt) {
 }
 
 /** Grade applied changes on real CTR once enough post-change impressions exist; revert losers when enabled. */
-let evaluating = null;
+const evaluating = new Map(); // one evaluation at a time per account
 export function evaluatePending() {
-  if (!evaluating) evaluating = evaluateInner().finally(() => { evaluating = null; });
-  return evaluating;
+  const key = scopeKey('evaluate');
+  if (!evaluating.has(key)) evaluating.set(key, evaluateInner().finally(() => evaluating.delete(key)));
+  return evaluating.get(key);
 }
 /** Settle actions a restart left half-written: compare with what YouTube shows now. */
 async function settleInterrupted() {
   for (const a of db.prepare("SELECT * FROM autopilot_actions WHERE status IN ('applying', 'reverting')").all()) {
-    if (claimedNow.has(a.id)) continue;
+    if (claimedNow.has(scopeKey(a.id))) continue;
     let liveTitle = null;
     try { liveTitle = (await liveSnippet({ id: a.video_id, channel_id: a.channel_id, thumbnail: null })).title; } catch { continue; }
     if (a.status === 'applying') {
