@@ -5,13 +5,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, DATA_DIR, registerSchema } from '../db.js';
 import { hg } from './voice.js';
 import { fetchRetry } from '../lib/http.js';
 
 const DIR = path.join(DATA_DIR, 'avatar');
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS avatar_videos (
   id TEXT PRIMARY KEY,                 -- HeyGen video_id
   avatar_id TEXT NOT NULL, voice_id TEXT, script TEXT, audio_file TEXT,

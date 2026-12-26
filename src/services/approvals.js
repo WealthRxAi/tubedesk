@@ -6,9 +6,9 @@
 // the Mac.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { db, getSetting } from '../db.js';
+import { db, getSetting, registerSchema } from '../db.js';
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS approvals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   kind TEXT NOT NULL,              -- sponsor_pitch | invoice_chase | publish | custom

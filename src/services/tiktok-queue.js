@@ -11,9 +11,9 @@
 // tt_browser_map ("brand=TikTokHandle@chromeDeviceId, ..."; brand = Instagram username or YouTube channel id/handle).
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { db, getSetting, setSetting } from '../db.js';
+import { db, getSetting, setSetting, registerSchema } from '../db.js';
 
-db.exec(`CREATE TABLE IF NOT EXISTS tiktok_queue (
+registerSchema(`CREATE TABLE IF NOT EXISTS tiktok_queue (
   id TEXT PRIMARY KEY,
   source_job TEXT UNIQUE,            -- publish_jobs.id it came from (null for manual items)
   source_platform TEXT,              -- youtube | instagram | manual

@@ -18,7 +18,7 @@
 // titles/captions only to learn topics and hook shapes.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, getSetting, DATA_DIR } from '../db.js';
+import { db, getSetting, DATA_DIR, registerSchema } from '../db.js';
 import * as ai from './ai.js';
 import * as accounts from './accounts.js';
 import * as slots from './slots.js';
@@ -28,7 +28,7 @@ const AGENT_DIR = () => path.join(DATA_DIR, 'igagent');
 const DAY = 86400e3;
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS igagent_accounts (
   username TEXT PRIMARY KEY,
   enabled INTEGER NOT NULL DEFAULT 1,
@@ -79,15 +79,15 @@ CREATE TABLE IF NOT EXISTS igagent_replies (
 );
 `);
 
-try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN fiction INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
-try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN voice_id TEXT'); } catch { /* already there */ }
-try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN format TEXT'); } catch { /* already there */ } // 'cards' (typographic scenes, default) | 'diagram' (animated workflow map)
-try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN brand_mark TEXT'); } catch { /* already there */ }
-try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN keyword_replies_json TEXT'); } catch { /* already there */ } // [{match, dm, reply, fallback}]: fixed replies for comments with a keyword (e.g. "STEPS")
-try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN replies_only INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ } // keyword replies run even when the daily reel is off // vertical brand text on diagram reels (default @username) // this account's narrator voice (HeyGen/ElevenLabs id); blank = Settings default
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN fiction INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ } });
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN voice_id TEXT'); } catch { /* already there */ } });
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN format TEXT'); } catch { /* already there */ } }); // 'cards' (typographic scenes, default) | 'diagram' (animated workflow map)
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN brand_mark TEXT'); } catch { /* already there */ } }); // vertical brand text on diagram reels (default @username)
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN keyword_replies_json TEXT'); } catch { /* already there */ } }); // [{match, dm, reply, fallback}]: fixed replies for comments with a keyword (e.g. "STEPS")
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN replies_only INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ } }); // keyword replies run even when the daily reel is off
 
 // A run still marked running when TubeDesk starts was cut off by a restart: close it so the account is not blocked.
-db.prepare("UPDATE igagent_runs SET status = 'failed', error = 'Interrupted: TubeDesk restarted while this reel was being made.', updated_at = datetime('now') WHERE status = 'running'").run();
+registerSchema(h => { h.prepare("UPDATE igagent_runs SET status = 'failed', error = 'Interrupted: TubeDesk restarted while this reel was being made.', updated_at = datetime('now') WHERE status = 'running'").run(); });
 
 // ---------- dependencies (swapped in tests) ----------
 const deps = {

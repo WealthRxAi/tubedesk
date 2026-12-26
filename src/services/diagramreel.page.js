@@ -4,6 +4,7 @@
 // the concrete thing being said (a list, a chat, numbers, a phone…), the node gets a check when its scene ends, and
 // the reel ends by zooming out to the whole map. A caption pill follows the voice word by word.
 (() => {
+  if (typeof window === 'undefined') return; // a browser script: importing it on the server (tests load every service) does nothing
   const W = 1080, H = 1920;
   const S = window.SPEC || {};
   const P = Object.assign({ bg: '#0d1117', accent: '#3ddc97', text: '#f0f4f8', muted: '#8b949e' }, S.palette || {});

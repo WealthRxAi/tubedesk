@@ -3,14 +3,14 @@
 // channel's own library (never stored, so it can't go stale). An entry with channel_id NULL applies to every brand;
 // a channel's own entry of the same kind wins over it. Auto-drafted entries (source 'auto') are replaced by the
 // next draft; anything the owner writes (source 'owner') is never overwritten by an agent.
-import { db } from '../db.js';
+import { db, registerSchema } from '../db.js';
 import { median } from './stats.js';
 
 export const KINDS = ['voice', 'audience', 'brand_look', 'sponsor_rules', 'notes'];
 const LABEL = { voice: 'VOICE', audience: 'AUDIENCE', brand_look: 'BRAND LOOK', sponsor_rules: 'SPONSOR RULES', notes: 'NOTES' };
 const MAX_BODY = 4000;
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS knowledge (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_id TEXT,                 -- NULL = every brand

@@ -7,13 +7,13 @@
 //  deal tracker   — every deal you agree: amount, deliverables, invoice, due date, paid.
 //  invoice chaser — when an invoice is past due, drafts a polite reminder and asks for your yes before sending it.
 import { spawn } from 'node:child_process';
-import { db, getSetting } from '../db.js';
+import { db, getSetting, registerSchema } from '../db.js';
 import * as approvals from './approvals.js';
 
 const err = (m, status = 400) => Object.assign(new Error(m), { status });
 const ts = s => new Date(String(s).replace(' ', 'T') + 'Z').getTime(); // SQLite datetime() is UTC
 
-db.exec(`
+registerSchema(`
 CREATE TABLE IF NOT EXISTS sponsor_brands (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   domain TEXT NOT NULL UNIQUE,
