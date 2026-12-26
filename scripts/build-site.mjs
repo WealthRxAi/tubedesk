@@ -395,7 +395,7 @@ ${sec('Compare plans.', specs([
   ['Shorts cut a month', '&mdash;', '20', '100'],
   ['Channel read, report, research', '&#10003;', '&#10003;', '&#10003;'],
   ['ChatGPT and Claude connector', '&#10003;', '&#10003;', '&#10003;'],
-], ['', 'Free', 'Creator', 'Agency']) + `<p class="ap-note left">Every plan has a daily YouTube data allowance. If it runs out, TubeDesk shows the last numbers it has and says which day they are from. Want us to run a channel for you? Managed is $199 a month per channel. <a href="mailto:salman@llcreativityllc.com?subject=TubeDesk%20Managed">Ask about Managed</a>.</p>`, 'cmp4')}
+], ['', 'Free', 'Creator', 'Agency']) + `<p class="ap-note left">Every plan has a daily YouTube data allowance. If it runs out, TubeDesk shows the last numbers it has and says which day they are from. Want us to run a channel for you? Managed is $199 a month per channel. <a href="mailto:salman@llcreativityllc.com?subject=TubeDesk%20Managed">Ask about Managed</a>.</p><p class="ap-note left">Did a title fix work? <a href="guides/did-my-title-change-work.html">How to check a title change in 7 days</a>.</p>`, 'cmp4')}
 ${sec('Questions.', `<div class="faq">
     <details><summary>What happens on January 12 if I don't pay?</summary><p>Your account moves to Free. Nothing is deleted.</p></details>
     <details><summary>Can I cancel any time?</summary><p>Yes, from Plan and billing. Your plan runs to the end of what you paid for.</p></details>
@@ -666,6 +666,52 @@ npm install &amp;&amp; npm start   # open http://localhost:4949</code></pre></li
   <p>Your channel data, API keys and competitor lists stay on your machine. It's free and MIT-licensed; the cost is your own YouTube API quota, which TubeDesk tracks with a quota meter and a response cache.</p>
   <p>Rather not install anything? The hosted app at <a href="${APP}">app.gettubedesk.com</a> reads your channel with a Google sign-in, and <a href="${APP}/check">the free channel check</a> needs no sign-up.</p>
   <p>Star the repo if it helps, and open an issue with what you'd want next: <a href="https://github.com/WealthRxAi/tubedesk">github.com/WealthRxAi/tubedesk</a>.</p>
+  </article>` });
+
+// Guide: Marketing's "did my title change work" article (Google Doc 1EsXNOyFJE7wgXhb91eT_SexTs7qQt4j0depwddo7X9M, Dec 24).
+// Prices and plan facts match pricing.html; the change log and the week-later comparison are real features (src/services/changelog.js).
+pages.push({ file: 'guides/did-my-title-change-work.html', og: 'shots/s-report.jpg', ogAlt: 'The TubeDesk channel report: a score, three graded parts and what to fix first.', title: 'Did My YouTube Title Change Work? How to Check in 7 Days', crumb: 'Did my title change work?', desc: 'You changed a title or thumbnail and views moved. Was it the change, or just a good week? A 5-step way to tell, using numbers YouTube Studio already shows.', body: `
+  <article class="legal guide">
+  <h1>Did my YouTube title change work? How to check in 7 days</h1>
+  <p class="byline"><i>By the TubeDesk team &middot; <time datetime="2026-12-24">December 24, 2026</time></i></p>
+  <p class="lead">You rewrote the title on an old video. Two days later views are up. It feels like it worked.</p>
+  <p>Maybe it did. Or maybe the whole channel had a good week, a Short took off and pulled people into your back catalog, or the video was already climbing. A title change and a good week look the same on a views chart.</p>
+  <p>Here is a simple way to tell them apart, using only numbers YouTube Studio already shows you.</p>
+
+  <h2>1. Write down what you changed, and when</h2>
+  <p>Before anything else, note the video, the exact old title (or thumbnail), the new one, and the date and time you changed it. YouTube does not keep a history of your edits for you, so if you change three videos on Monday and one on Wednesday, a week later you won't remember which was which.</p>
+  <p>One change per video at a time. If you change the title and the thumbnail together and views go up, you'll never know which one did it.</p>
+
+  <h2>2. Wait a full 7 days</h2>
+  <p>Daily views swing by weekday. A video that gets most of its views on weekends will look "better" on Saturday no matter what you did on Thursday. Compare the 7 days after the change with the 7 days before it, so each period has every weekday once.</p>
+
+  <h2>3. Look at impressions click-through rate first, then views</h2>
+  <p>In YouTube Studio, open the video, go to Analytics, then Reach. Two numbers matter:</p>
+  <ul>
+    <li><b>Impressions:</b> how often YouTube showed your thumbnail.</li>
+    <li><b>Impressions click-through rate (CTR):</b> how often people who saw it clicked.</li>
+  </ul>
+  <p>A title or thumbnail change mostly works through CTR. If CTR went up and impressions held steady, the change is doing its job. If CTR is flat but views went up, something else brought the traffic.</p>
+
+  <h2>4. Compare against the rest of your channel</h2>
+  <p>This is the step most people skip. Take your channel's total views for the same two weeks, minus the video you changed. If the rest of the channel grew 30% and your changed video grew 30%, the title probably did nothing: the whole channel moved. If the rest of the channel was flat and your video grew 30%, that's a real signal.</p>
+
+  <h2>5. Decide: keep, change back, or try again</h2>
+  <ul>
+    <li><b>CTR up, video beat the channel:</b> keep it, and use the same idea on similar videos.</li>
+    <li><b>No difference after 7 days:</b> it's a coin flip. Keep whichever title is clearer.</li>
+    <li><b>CTR down:</b> change it back. Old videos recover; you've lost a week, not the video.</li>
+  </ul>
+  <p>If your channel has YouTube Studio's built-in Test &amp; Compare, use it for thumbnails (and titles where it's offered): it splits traffic for you, which beats a before-and-after.</p>
+
+  <h2>The short version</h2>
+  <p>Log the change. Wait seven days. Check CTR, not just views. Compare with the rest of the channel. Then keep, revert or retry.</p>
+
+  <h2>Doing this for more than a few videos</h2>
+  <p>Doing it by hand works for one or two videos. It falls apart when you're changing ten titles a month, or reporting to a client.</p>
+  <p>TubeDesk logs every change it makes on YouTube: who made it, what changed and when, with undo. Once YouTube has a full week of numbers, the changed videos are compared with the rest of the channel in one sentence you can paste into a report. It's free to try until January 12, 2027, and the Free plan stays $0 for one channel after that.</p>
+  <p>We don't promise more views; nobody honest can. What a log does is stop you guessing.</p>
+  <p><a class="pill" href="pricing.html?ref=guide-title-change">See plans &rarr;</a></p>
   </article>` });
 
 for (const p of pages) { fs.mkdirSync(path.dirname(path.join(DOCS, p.file)), { recursive: true }); fs.writeFileSync(path.join(DOCS, p.file), page(p)); }
