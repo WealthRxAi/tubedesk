@@ -147,12 +147,14 @@ api.delete('/social-accounts/:platform/:account', (req, res) => { try { res.json
 api.get('/igagent', (req, res) => res.json(igagent.status()));
 api.get('/igagent/runs', (req, res) => res.json(igagent.runs({ account: req.query.account || null, limit: Math.min(200, Number(req.query.limit || 30)) })));
 api.get('/igagent/runs/:id', (req, res) => { const r = igagent.run(Number(req.params.id)); r ? res.json(r) : res.status(404).json({ error: 'run not found' }); });
+api.post('/igagent/runs/:id/caption', (req, res) => res.json(igagent.setCaption(req.params.id, (req.body || {}).caption)));
 api.post('/igagent/runs/:id/cancel', (req, res) => res.json(igagent.cancel(req.params.id)));
+api.post('/igagent/runs/:id/rerender', w(async (req, res) => res.json(await igagent.rerender(req.params.id, { edits: (req.body || {}).edits || [] }))));
 api.put('/igagent/accounts/:account', (req, res) => res.json(igagent.configure(req.params.account, req.body || {})));
 api.post('/igagent/accounts/:account/profile', w(async (req, res) => res.json(await igagent.refreshProfile(req.params.account))));
 api.post('/igagent/run', w(async (req, res) => {
-  const { account = null, wait = false, force = true } = req.body || {};
-  const p = account ? igagent.makeReel(account, { force }) : igagent.daily();
+  const { account = null, wait = false, force = true, brief = null } = req.body || {};
+  const p = account ? igagent.makeReel(account, { force, brief }) : igagent.daily();
   if (wait) return res.json(await p);
   p.catch(e => console.error('[igagent]', e.message));
   res.status(202).json({ started: true, account: account || 'all', next: 'GET /api/igagent/runs to follow it (each stage is logged)' });
@@ -769,6 +771,7 @@ INSTAGRAM AGENT (runs by itself every day for every connected Instagram account)
   GET  /api/igagent                               every account: brand profile, latest reels + verdicts, hook bank, lessons, replies
   PUT  /api/igagent/accounts/@user  {"enabled":true,"postTime":"19:00","niche":"…","voice":"…","style":"…","keywords":[…],"watch":[…],"replies":true}
   POST /api/igagent/run  {"account":"@user","wait":false}   make a reel now (research → … → queued for its post time)
+  POST /api/igagent/runs/:id/caption {caption}   change a queued or held reel's caption
   GET  /api/igagent/runs?account=@user           each run with its stage log, fact check, frame check, caption, post link, views vs usual
   POST /api/igagent/review · POST /api/igagent/replies
 

@@ -79,6 +79,9 @@ export const SCHEMA = [
   S('tt_client_secret', 'tiktok', 'secret', 'TikTok developer app client secret.'),
   S('tt_redirect_uri', 'tiktok', 'url', 'Redirect URI registered in the TikTok app.'),
   bool('tt_audited', 'tiktok', 'Set to 1 once TikTok has audited the app (posts can then be public).', '0'),
+  bool('tt_crosspost', 'tiktok', 'Queue every video published to YouTube or Instagram for TikTok too (posted by the API once audited, otherwise by the browser poster).', '1'),
+  S('tt_crosspost_since', 'tiktok', 'string', 'Only publishes finished after this time (ISO) are queued for TikTok. Set automatically the first time.'),
+  S('tt_browser_map', 'tiktok', 'string', 'Brand to TikTok account for the browser poster: brand=TikTokHandle@chromeDeviceId, comma-separated. Brand is the Instagram username or YouTube channel id.'),
   // voiceover
   S('voice_provider', 'voiceover', 'enum', 'Voiceover provider (blank = HeyGen when its key is set, else ElevenLabs).', { values: ['', 'heygen', 'elevenlabs'] }),
   S('heygen_api_key', 'voiceover', 'secret', 'HeyGen API key.'),

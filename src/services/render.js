@@ -30,6 +30,7 @@ function findBin(name) {
   for (const d of dirs) { const p = path.join(d, name); if (d && fs.existsSync(p)) return p; }
   return null;
 }
+export const ffmpegPath = () => findBin('ffmpeg');
 export function toolStatus() {
   const ffmpeg = findBin('ffmpeg'), ffprobe = findBin('ffprobe');
   return { ffmpeg, ffprobe, ready: !!(ffmpeg && ffprobe), fonts: fonts(), renderDir: RENDER_DIR, hint: ffmpeg ? null : 'Install ffmpeg (brew install ffmpeg — free) or set ffmpeg_path / ffprobe_path in Settings.' };

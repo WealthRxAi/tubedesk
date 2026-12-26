@@ -20,13 +20,13 @@ function logAI({ feature, provider, promptChars, outputChars, ms, ok, error }) {
     .run(feature, provider, promptChars, outputChars || 0, ms, ok ? 1 : 0, error || null);
 }
 
-function runClaudeCli(prompt, { imagePath, imagePaths = [], timeoutMs = 240_000 } = {}) {
+function runClaudeCli(prompt, { imagePath, imagePaths = [], timeoutMs = 240_000, web = false } = {}) {
   const bin = getSetting('claude_cli_path', 'claude');
   const model = getSetting('claude_cli_model', '');
   const args = ['-p', '--output-format', 'text'];
   if (model) args.push('--model', model);
-  // Permit Read so the CLI can open an image we pass by path; nothing else is granted.
-  args.push('--allowedTools', 'Read');
+  // Permit Read so the CLI can open an image we pass by path; web lookups only when the caller asks (fact checks).
+  args.push('--allowedTools', web ? 'Read,WebSearch,WebFetch' : 'Read');
   let fullPrompt = prompt;
   const images = imagePaths.length ? imagePaths : imagePath ? [imagePath] : [];
   if (images.length === 1) fullPrompt = `First read the image file at ${images[0]} (use the Read tool), then answer.\n\n` + prompt;
@@ -76,7 +76,7 @@ Rules: never invent metrics; only use numbers given in the prompt. When uncertai
 Never reproduce other creators' titles, thumbnails or scripts verbatim — describe structures and patterns instead.`;
 
 /** ask(feature, prompt, {imagePath | imagePaths[], json}) → string, or parsed JSON when json=true */
-export async function ask(feature, prompt, { imagePath = null, imagePaths = [], json = false } = {}) {
+export async function ask(feature, prompt, { imagePath = null, imagePaths = [], json = false, web = false } = {}) {
   const provider = aiProvider();
   if (provider === 'none') throw new AIError('AI is disabled in Settings. Choose Claude CLI or an Anthropic API key.');
   const full = (json ? prompt + '\n\nRespond with valid JSON only — no prose, no code fences.' : prompt);
@@ -84,7 +84,7 @@ export async function ask(feature, prompt, { imagePath = null, imagePaths = [], 
   try {
     const text = provider === 'anthropic-api'
       ? await runAnthropicApi(full, { imagePath, imagePaths, system: SYSTEM })
-      : await runClaudeCli(SYSTEM + '\n\n' + full, { imagePath, imagePaths });
+      : await runClaudeCli(SYSTEM + '\n\n' + full, { imagePath, imagePaths, web, ...(web ? { timeoutMs: 480_000 } : {}) });
     logAI({ feature, provider, promptChars: full.length, outputChars: text.length, ms: Date.now() - t0, ok: 1 });
     if (!json) return text;
     return parseJson(text);

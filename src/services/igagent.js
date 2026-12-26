@@ -22,6 +22,7 @@ import { db, getSetting, DATA_DIR } from '../db.js';
 import * as ai from './ai.js';
 import * as accounts from './accounts.js';
 import * as slots from './slots.js';
+import { cleanScene, sceneText, trimScene, ICONS as DIAGRAM_ICONS } from './diagramreel.js';
 
 const AGENT_DIR = () => path.join(DATA_DIR, 'igagent');
 const DAY = 86400e3;
@@ -79,7 +80,9 @@ CREATE TABLE IF NOT EXISTS igagent_replies (
 `);
 
 try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN fiction INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
-try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN voice_id TEXT'); } catch { /* already there */ } // this account's narrator voice (HeyGen/ElevenLabs id); blank = Settings default
+try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN voice_id TEXT'); } catch { /* already there */ }
+try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN format TEXT'); } catch { /* already there */ } // 'cards' (typographic scenes, default) | 'diagram' (animated workflow map)
+try { db.exec('ALTER TABLE igagent_accounts ADD COLUMN brand_mark TEXT'); } catch { /* already there */ } // vertical brand text on diagram reels (default @username) // this account's narrator voice (HeyGen/ElevenLabs id); blank = Settings default
 
 // A run still marked running when TubeDesk starts was cut off by a restart: close it so the account is not blocked.
 db.prepare("UPDATE igagent_runs SET status = 'failed', error = 'Interrupted: TubeDesk restarted while this reel was being made.', updated_at = datetime('now') WHERE status = 'running'").run();
@@ -94,6 +97,7 @@ const deps = {
   imageAvailable: () => !!(getSetting('higgsfield_api_key', '') && getSetting('higgsfield_api_secret', '')),
   render: async spec => { const ren = await import('./render.js'); const job = ren.render(spec); const done = await ren.waitForJob(job.id, 20 * 60e3); if (done.status !== 'done') throw err(`render failed: ${done.error || done.status}`, 500); return spec.output; },
   frame: async o => (await import('./render.js')).frame(o),
+  diagram: async (spec, o) => { const ren = await import('./render.js'); return (await import('./diagramreel.js')).renderDiagram(spec, { ...o, ffmpeg: ren.ffmpegPath(), chrome: getSetting('chrome_path') || undefined }); },
   enqueue: async o => (await import('./clips.js')).enqueue(o),
   processQueue: async () => (await import('./clips.js')).processQueue(),
   syncOwn: async () => (await import('./igwatch.js')).syncMedia({ limit: 30 }),
@@ -152,7 +156,7 @@ const DEFAULT_PALETTE = { bg: '#101318', accent: '#c6ff3d', text: '#ffffff', mut
 const pubCfg = c => c && ({
   username: c.username, enabled: !!c.enabled, niche: c.niche, audience: c.audience, voice: c.voice, style: c.style,
   keywords: J(c.keywords_json, []), watch: J(c.watch_json, []), palette: { ...DEFAULT_PALETTE, ...J(c.palette_json, {}) },
-  postTime: c.post_time || null, voiceId: c.voice_id || null, replies: !!c.replies, fiction: !!c.fiction, repliesError: c.replies_error || null,
+  postTime: c.post_time || settings().postTime, postTimeIsDefault: !c.post_time, voiceId: c.voice_id || null, format: c.format === 'diagram' ? 'diagram' : 'cards', brandMark: c.brand_mark || null, replies: !!c.replies, fiction: !!c.fiction, repliesError: c.replies_error || null,
   instagramResearch: c.discovery_ok === null || c.discovery_ok === undefined ? 'not checked yet' : c.discovery_ok ? 'working' : 'not available on this login type (research uses your own winners + YouTube Shorts outliers)',
   bootstrappedAt: c.bootstrapped_at, updatedAt: c.updated_at,
 });
@@ -170,6 +174,8 @@ export function configure(sel, body = {}) {
   if (b.watch !== undefined) { set.watch_json = JSON.stringify((Array.isArray(b.watch) ? b.watch : String(b.watch).split(',')).map(s => String(s).trim().replace(/^@/, '').toLowerCase()).filter(Boolean).slice(0, 15)); set.discovery_checked_at = null; }
   if (b.palette !== undefined) { const p = {}; for (const [k, v] of Object.entries(b.palette || {})) if (k in DEFAULT_PALETTE && HEX.test(String(v))) p[k] = String(v); set.palette_json = JSON.stringify(p); }
   if (b.voiceId !== undefined) set.voice_id = String(b.voiceId || '').trim().slice(0, 80) || null;
+  if (b.format !== undefined) { if (b.format && !['cards', 'diagram'].includes(b.format)) throw err("format must be 'cards' or 'diagram'."); set.format = b.format || null; }
+  if (b.brandMark !== undefined) set.brand_mark = String(b.brandMark || '').trim().slice(0, 40) || null;
   if (b.postTime !== undefined) { if (b.postTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(b.postTime))) throw err('postTime must be HH:MM (24-hour, local time).'); set.post_time = b.postTime || null; }
   const keys = Object.keys(set);
   if (keys.length) db.prepare(`UPDATE igagent_accounts SET ${keys.map(k => `${k} = @${k}`).join(', ')}, updated_at = datetime('now') WHERE username = @u`).run({ ...set, u });
@@ -308,7 +314,7 @@ ${list('Hook bank — new hooks written for this account\'s past hits (id: topic
 ${list('Lessons from this account\'s flops (follow them):', lessons, l => `- ${l}`)}
 ${list('Topics already used (do not repeat):', recent, t => `- ${t}`)}
 
-Choose one topic inside the account's niche that this audience will stop scrolling for — ignore research items outside the niche, even if they did well. Learn from the patterns (topics, hook shapes), never copy anyone's wording.
+Choose one topic inside the account's niche that this audience will stop scrolling for — ignore research items outside the niche, even if they did well. Learn from the patterns (topics, hook shapes), never copy anyone's wording.${cfg.format === 'diagram' ? '\nThis account\'s reels are animated workflow diagrams (a chain of 5–7 connected steps the camera travels along): pick a topic that IS a system, workflow, pipeline or process with concrete steps someone could copy — not a news item or an opinion.' : ''}
 If a hook-bank hook fits, you may re-run its topic with that hook (set useHookId). Return JSON:
 {"topic": "the reel's subject in under 10 words", "angle": "the specific promise of the reel", "hookShape": "the hook pattern you use and which outlier it came from",
  "hook": "the first spoken sentence, under 14 words", "why": "one sentence", "useHookId": null}`, { json: true });
@@ -316,6 +322,7 @@ If a hook-bank hook fits, you may re-run its topic with that hook (set useHookId
 
 // ---------- 3. script ----------
 export async function script(row, cfg, plan) {
+  if (cfg.format === 'diagram') return scriptDiagram(row, cfg, plan);
   const out = await deps.ask('igagent_script', `You are the script agent for the Instagram account @${uname(row)}.
 ${profileText(cfg)}
 Reel topic: ${plan.topic}
@@ -328,24 +335,56 @@ Plain spoken English, short sentences, no stage directions, no emojis, no hashta
 Return JSON: {"scenes": [{"line": "exact narration for this scene", "onScreen": "2–5 words shown big on screen", "visual": "one-line description of the illustration for this scene, no text in it"}], "headline": "2–5 word cover text"}`, { json: true });
   return normalizeScript(out);
 }
+// Diagram reels: every scene is one step of a workflow map, with a panel that SHOWS what the line says.
+export async function scriptDiagram(row, cfg, plan) {
+  const out = await deps.ask('igagent_script', `You are the script agent for the Instagram account @${uname(row)}. This reel is an animated workflow DIAGRAM, not text on screen:
+the camera travels along a chain of connected steps (nodes); as each scene is spoken its node lights up and a panel pops up above it showing the concrete thing being said.
+${profileText(cfg)}
+Reel topic: ${plan.topic}
+Angle: ${plan.angle}
+Hook (first sentence, keep it or sharpen it): ${plan.hook}
+
+Structure, like a workflow canvas: the reel OPENS on the full map (every step and section visible at once) while scene 1 — the hook — is spoken; then the camera dives into each step in order, section by section, and ends zoomed out on the full map again.
+Write a 30–45 second reel, spoken by one narrator: 80–115 words in total. Scene 1 is the hook over the full map: it has NO node and NO panel, and it opens a question the rest answers (e.g. "Here's the whole system…"). Then 5–7 step scenes, one node each, in the order the system runs, grouped into 2–3 sections (consecutive steps share a section, at most 3 steps per section). Every scene earns the next; the last scene lands the payoff and asks viewers one question to answer in the comments.
+Plain spoken English, short sentences, no stage directions, no emojis, no hashtags. ${cfg.fiction ? 'This account tells invented stories: first-person story events are fine.' : 'Never present invented events as the account owner\'s real life — no made-up first-person anecdotes: speak to the viewer ("you"), or describe the system.'} Every factual claim (spoken or on screen) must be true and checkable; if unsure, leave it out — no made-up statistics, quotes or studies. Numbers in a panel must be real, or clearly an example (say "example" in the label).
+The screen never repeats the narration. Panels show the thing itself: the list, the chat, the numbers, the notification, the before/after. Keep every on-screen text very short.
+For each scene:
+- line: exact narration
+- node (step scenes only): {"title": "1–3 words, the step / tool / agent name", "sub": "2–5 words, what it does", "icon": one of ${DIAGRAM_ICONS.join(', ')}, "section": "1–3 words, the stage this step belongs to, e.g. Research, Make the video, Publish"}
+- panel (step scenes only): pick the type that SHOWS the line best, and use at least 4 different types across the reel:
+  {"type":"list","title":"≤4 words","icon":"…","items":[{"text":"≤6 words","tag":"≤2 words, optional"}]}  (2–5 items; set "hi": true on the one item that matters most)
+  {"type":"steps","title":"≤4 words","items":[{"text":"≤7 words"}]}  (2–4 items)
+  {"type":"stats","title":"≤4 words","items":[{"value":"e.g. 3x, 42, $2,000, 40%","label":"≤3 words"}]}  (1–4 items)
+  {"type":"chat","messages":[{"from":"you|ai","text":"≤14 words"}]}  (1–3 messages)
+  {"type":"phone","app":"≤2 words","title":"≤6 words","body":"≤14 words","button":"≤2 words"}
+  {"type":"compare","left":{"title":"≤3 words, the wrong way","items":["≤4 words"]},"right":{"title":"≤3 words, the right way","items":["≤4 words"]}}  (2–3 items each)
+  {"type":"quote","text":"≤14 words","by":"≤3 words, optional"}  (only for a real, checkable quote or the exact prompt to copy)
+  {"type":"children","items":[{"label":"≤2 words","icon":"…"}]}  (2–4 sub-parts branching below the node)
+  {"type":"none"}
+Also write "title": the fixed headline at the top for the whole reel, two lines [accent line ≤4 words, white line ≤4 words], e.g. ["My free", "fact-check agent"].
+Return JSON: {"title": ["…", "…"], "scenes": [{"line": "hook over the full map"}, {"line": "…", "node": {…}, "panel": {…}}, …], "headline": "2–5 word cover text"}`, { json: true });
+  return normalizeScript(out);
+}
 export function normalizeScript(out) {
-  const scenes = (Array.isArray(out?.scenes) ? out.scenes : []).map(s => ({ line: clip(s.line, 400), onScreen: clip(s.onScreen || s.on_screen, 40), visual: clip(s.visual, 300) })).filter(s => s.line);
+  const scenes = (Array.isArray(out?.scenes) ? out.scenes : []).map(s => ({ line: clip(s.line, 400), onScreen: clip(s.onScreen || s.on_screen || s.node?.title, 40), visual: clip(s.visual, 300), ...(s.node || s.panel ? cleanScene(s) : {}) })).filter(s => s.line);
   if (scenes.length < 3) throw err('The script agent returned fewer than 3 scenes.', 500);
   for (const s of scenes) if (!s.onScreen) s.onScreen = s.line.split(/\s+/).slice(0, 4).join(' ');
-  return { scenes: scenes.slice(0, 10), headline: clip(out.headline || scenes[0].onScreen, 40), text: scenes.map(s => s.line).join(' ') };
+  const t = Array.isArray(out?.title) ? out.title.map(x => clip(x, 40)).filter(Boolean).slice(0, 2) : out?.title ? [clip(out.title, 40)] : null;
+  return { scenes: scenes.slice(0, 10), headline: clip(out.headline || scenes[0].onScreen, 40), text: scenes.map(s => s.line).join(' '), ...(t?.length ? { title: t } : {}) };
 }
 
 // ---------- 4. fact check ----------
-export async function factCheck(sc, { fiction = false } = {}) {
+export async function factCheck(sc, { fiction = false, known = [] } = {}) {
   const out = await deps.ask('igagent_factcheck', `You are a strict fact checker for a short video script. Check every real-world factual claim (numbers, names, dates, how things work, cause and effect, what a product or law does).
-Scenes (JSON): ${JSON.stringify(sc.scenes.map(s => ({ line: s.line, onScreen: s.onScreen })))}
-Give each claim a kind: "fact" (a statement about the real world), "story" (an event inside a clearly fictional or comedic skit) or "opinion" (advice, taste, a take). Only facts get "true", "false" or "unsure"; stories and opinions are always "true".
+Scenes (JSON): ${JSON.stringify(sc.scenes.map(s => ({ line: s.line, onScreen: s.onScreen, ...(s.node ? { screen: sceneText(s), node: s.node, panel: s.panel } : {}) })))}
+${known.length ? `The account owner confirmed these facts about their own setup from their own logs — treat them as true, "fact" kind, verdict "true", and do not rewrite lines that rest on them:\n${known.map(k => `- ${k}`).join('\n')}\n` : ''}Give each claim a kind: "fact" (a statement about the real world), "story" (an event inside a clearly fictional or comedic skit) or "opinion" (advice, taste, a take). Only facts get "true", "false" or "unsure"; stories and opinions are always "true".
 ${fiction ? '' : 'The narrator is the account owner: any first-person event ("I did…", "my friend…", "our group chat…") is a "fact" about the owner\'s real life and is "unsure" unless it is plainly hypothetical — rewrite those lines to speak to the viewer instead.'}
+Your own memory is out of date for anything that changes: for every claim about how a current app, AI tool, feature, command, setting, price, limit, law or rule works, verify it NOW with web search against the official docs or another current source (fetch the page) before calling it "true". A claim you could not confirm on a current source is "unsure". Put the source URL in the note.
 If any fact is false or unsure, rewrite ONLY those lines so every fact is true (or drop the claim), and return the full scenes array (same number of scenes, same keys); otherwise scenes is null.
-Return JSON: {"claims": [{"claim": "...", "kind": "fact|story|opinion", "verdict": "true|false|unsure", "note": "..."}], "ok": true|false, "scenes": null}`, { json: true });
+Return JSON: {"claims": [{"claim": "...", "kind": "fact|story|opinion", "verdict": "true|false|unsure", "note": "..."}], "ok": true|false, "scenes": null}`, { json: true, web: true });
   const claims = Array.isArray(out?.claims) ? out.claims : [];
   const bad = claims.filter(c => (c.kind || 'fact') === 'fact' && c.verdict && c.verdict !== 'true');
-  return { ok: !bad.length, claims, bad, fixed: Array.isArray(out?.scenes) && out.scenes.length ? normalizeScript({ scenes: out.scenes.map((s, i) => ({ ...sc.scenes[i], ...s })), headline: sc.headline }) : null };
+  return { ok: !bad.length, claims, bad, fixed: Array.isArray(out?.scenes) && out.scenes.length === sc.scenes.length ? normalizeScript({ scenes: out.scenes.map((s, i) => ({ ...sc.scenes[i], ...s })), headline: sc.headline, title: sc.title }) : null };
 }
 
 async function rewriteClaims(row, cfg, sc, bad) {
@@ -354,7 +393,7 @@ ${bad.map(c => `- ${c.claim} (${c.verdict}: ${c.note || ''})`).join('\n')}
 Scenes (JSON): ${JSON.stringify(sc.scenes)}
 Rewrite only the lines that carry those claims so every real-world claim is true, or drop the claim. Keep the hook, the number of scenes and the keys.
 Return JSON: {"scenes": [...], "headline": "${sc.headline}"}`, { json: true });
-  return normalizeScript(out);
+  return normalizeScript({ ...out, title: out?.title || sc.title });
 }
 
 // ---------- 5. timing, visuals, timeline ----------
@@ -422,6 +461,30 @@ export function buildTimeline({ scenes, times, images = [], palette = DEFAULT_PA
   return { width: W, height: H, fps: 30, duration: total, loudness: -14, background: P.bg, tracks, output };
 }
 
+/** Final mix for a diagram reel: the silent diagram video + voice + soft hits on each step. */
+export function diagramTimeline({ silent, voice, spec, palette = DEFAULT_PALETTE, output, VO = 0.3 }) {
+  const tracks = [{ type: 'video', src: silent, start: 0, audio: false }, { type: 'audio', src: voice, start: VO, volume: 1 }];
+  spec.times.forEach((x, i) => {
+    if (i) tracks.push({ type: 'tone', start: +x.start.toFixed(2), kind: 'thump', volume: 0.25 });
+    tracks.push({ type: 'tone', start: +(i ? x.start + 0.35 : 0.05).toFixed(2), kind: 'click', volume: 0.2 });
+  });
+  tracks.push({ type: 'tone', start: +Math.max(0, spec.voiceEnd - 0.5).toFixed(2), kind: 'riser', volume: 0.25 });
+  return { width: 1080, height: 1920, fps: 30, duration: spec.total, loudness: -14, background: palette.bg || DEFAULT_PALETTE.bg, tracks, output };
+}
+/** Everything the diagram page needs, with the voice offset applied. */
+export function diagramSpec({ sc, times, words = [], groups = [], duration, palette, brand, VO = 0.3, tail = 2.6 }) {
+  const sh = x => +(x + VO).toFixed(3);
+  const intro = !sc.scenes[0]?.node && sc.scenes.slice(1).some(s => s.node); // scene 1 = the hook over the full map
+  return {
+    title: sc.title?.length ? sc.title : [sc.headline || '', ''], brand, palette, intro,
+    scenes: sc.scenes.map((s, i) => (intro && i === 0 ? { node: null, panel: { type: 'none' } } : { node: s.node || { title: s.onScreen, sub: '', icon: 'spark' }, panel: s.panel || { type: 'none' } })),
+    times: times.map((x, i) => ({ start: i === 0 ? 0 : sh(x.start), end: sh(x.end) })),
+    words: words.map(w => ({ word: w.word, start: sh(w.start), end: sh(w.end) })),
+    groups: groups.map(g => ({ text: g.text, start: sh(g.start), end: sh(g.end) })),
+    voiceEnd: sh(duration), total: +(duration + VO + tail).toFixed(2),
+  };
+}
+
 async function makeImages(sc, cfg, dir, log, only = null) {
   if (!deps.imageAvailable()) return [];
   const out = [];
@@ -436,14 +499,14 @@ async function makeImages(sc, cfg, dir, log, only = null) {
 }
 
 // ---------- 6. frame check ----------
-export async function frameCheck(file, times, dir, tag = 'a') {
+export async function frameCheck(file, times, dir, tag = 'a', note = '') {
   const frames = [];
   for (let i = 0; i < times.length; i++) {
     const at = +((times[i].start + times[i].end) / 2 + 0.3).toFixed(2);
     frames.push((await deps.frame({ file, at, width: 540, output: path.join(dir, `check-${tag}-${i + 1}.jpg`) })).file);
   }
   const out = await deps.ask('igagent_framecheck', `These are ${frames.length} frames from a vertical Instagram reel, one per scene (image 1 = scene 1 …).
-Check each frame for: text cut off at an edge, text overlapping other text, text hard to read against the background, misspelled words, an empty or broken frame, garbled letters or deformed hands/faces inside illustrations.
+${note ? note + '\n' : ''}Check each frame for: text cut off at an edge, text overlapping other text, text hard to read against the background, misspelled words, an empty or broken frame, garbled letters or deformed hands/faces inside illustrations.
 Return JSON: {"ok": true|false, "problems": [{"scene": 1, "severity": "major|minor", "issue": "...", "newOnScreen": "shorter on-screen text if the text is the problem, else null", "regenerateImage": true|false}]}`, { imagePaths: frames, json: true });
   const problems = (Array.isArray(out?.problems) ? out.problems : []).filter(p => p && Number.isInteger(Number(p.scene)));
   return { ok: !problems.some(p => p.severity === 'major'), problems, frames };
@@ -476,7 +539,7 @@ export function nextPublishAt(postTime, nowMs = deps.now()) {
 }
 
 // ---------- the daily reel ----------
-export async function makeReel(sel, { force = false } = {}) {
+export async function makeReel(sel, { force = false, brief = null } = {}) {
   const row = rowFor(sel); const u = uname(row);
   let cfg = ensureCfg(u);
   if (!force && !cfg.enabled) return { account: '@' + u, skipped: 'agent is off for this account' };
@@ -494,24 +557,31 @@ export async function makeReel(sel, { force = false } = {}) {
       stage('profile');
       await bootstrap(row, { log });
       cfg = cfgRow(u);
-      stage('research');
-      const rs = await research(row, cfg, { log });
-      upd(id, { research_json: JSON.stringify(rs) });
-      stage('strategy');
-      const plan = await strategy(row, cfg, rs);
+      // a brief = a hand-written script ({topic, hook, angle, script, facts}); it skips research, strategy and the script agent
+      let plan;
+      if (brief?.script) { plan = { topic: clip(brief.topic || brief.script.headline || 'hand-written reel', 120), angle: clip(brief.angle || '', 300), hook: clip(brief.hook || brief.script.scenes?.[0]?.line || '', 200), hookShape: 'hand-written brief', why: 'written by hand', useHookId: null }; log('brief: hand-written script'); }
+      else {
+        stage('research');
+        const rs = await research(row, cfg, { log });
+        upd(id, { research_json: JSON.stringify(rs) });
+        stage('strategy');
+        plan = await strategy(row, cfg, rs);
+      }
       if (!plan?.topic) throw err('The strategy agent returned no topic.', 500);
       const hook = plan.useHookId ? db.prepare("SELECT * FROM igagent_hooks WHERE id = ? AND username = ? AND status = 'new'").get(Number(plan.useHookId), u) : null;
       if (hook) { plan.hook = hook.hook; db.prepare("UPDATE igagent_hooks SET status = 'used', used_run_id = ? WHERE id = ?").run(id, hook.id); }
       upd(id, { strategy_json: JSON.stringify(plan), topic: clip(plan.topic, 120), hook: clip(plan.hook, 200), hook_id: hook?.id || null });
       log(`topic: ${plan.topic}`);
       stage('script');
-      let sc = await script(row, cfg, plan);
+      let sc = brief?.script ? normalizeScript(brief.script) : await script(row, cfg, plan);
+      const known = Array.isArray(brief?.facts) ? brief.facts.map(f => clip(f, 300)).filter(Boolean) : [];
       stage('fact check');
-      let fc = await factCheck(sc, { fiction: !!cfg.fiction });
+      let fc = await factCheck(sc, { fiction: !!cfg.fiction, known });
+      if (!fc.ok && brief?.script) throw Object.assign(err(`Held: the fact check flagged a hand-written line (${fc.bad.map(c => `${c.claim} — ${c.note || c.verdict}`).join(' | ').slice(0, 300)}).`), { hold: true, fc });
       if (!fc.ok) {
         log(`fact check flagged ${fc.bad.length} claim(s): ${fc.bad.map(c => c.claim).join(' | ').slice(0, 300)}`);
         sc = fc.fixed || await rewriteClaims(row, cfg, sc, fc.bad);
-        const fc2 = await factCheck(sc, { fiction: !!cfg.fiction });
+        const fc2 = await factCheck(sc, { fiction: !!cfg.fiction, known });
         if (!fc2.ok) throw Object.assign(err(`Held: claims still unverified after a rewrite (${fc2.bad.map(c => c.claim).join(' | ').slice(0, 200)}).`), { hold: true, fc: fc2 });
         fc = { ...fc2, rewritten: true };
       }
@@ -523,19 +593,30 @@ export async function makeReel(sel, { force = false } = {}) {
       if (vo.words?.length === toks.length) vo.words = vo.words.map((w, i) => ({ ...w, word: toks[i] }));
       const times = sceneTimes(sc.scenes, vo.words || [], duration);
       stage('visuals');
-      sc.images = await makeImages(sc, cfg, dir, log);
+      const diagram = cfg.format === 'diagram' && sc.scenes.some(s => s.node);
+      sc.images = diagram ? [] : await makeImages(sc, cfg, dir, log);
       const P = pubCfg(cfgRow(u)).palette;
       const output = path.join(dir, `reel-${id}.mp4`);
-      const build = () => buildTimeline({ scenes: sc.scenes, times, images: sc.images, palette: P, handle: u, voice: vo.file, groups: vo.words?.length ? captionGroups(vo.words) : (vo.groups || []), duration, output });
+      const groups = vo.words?.length ? captionGroups(vo.words) : (vo.groups || []);
+      const build = () => buildTimeline({ scenes: sc.scenes, times, images: sc.images, palette: P, handle: u, voice: vo.file, groups, duration, output });
+      const renderReel = async () => {
+        if (!diagram) return deps.render(build());
+        const spec = diagramSpec({ sc, times, words: vo.words || [], groups, duration, palette: P, brand: cfg.brand_mark || '@' + u });
+        const silent = path.join(dir, `diagram-${id}.mp4`);
+        await deps.diagram(spec, { output: silent, log });
+        return deps.render(diagramTimeline({ silent, voice: vo.file, spec, palette: P, output }));
+      };
       stage('render');
-      await deps.render(build());
+      await renderReel();
       stage('frame check');
-      let fr = await frameCheck(output, times, dir, 'a');
+      const fcNote = diagram && !sc.scenes[0]?.node ? 'Frame 1 is a deliberate zoomed-out overview of the whole workflow map: its small text is intended — only flag it if something is broken or overlapping.' : '';
+      let fr = await frameCheck(output, times, dir, 'a', fcNote);
       if (fr.problems.length) {
         log(`frame check: ${fr.problems.map(p => `scene ${p.scene} ${p.severity}: ${p.issue}`).join(' | ').slice(0, 400)}`);
         const regen = []; let changed = false;
         for (const p of fr.problems) {
           const i = Number(p.scene) - 1, s = sc.scenes[i]; if (!s) continue;
+          if (diagram) { if (p.severity === 'major' && s.node) { sc.scenes[i] = { ...s, ...trimScene(s) }; changed = true; } continue; }
           if (p.newOnScreen && clip(p.newOnScreen, 40) !== s.onScreen) { s.onScreen = clip(p.newOnScreen, 40); changed = true; }
           if (p.regenerateImage && sc.images[i]) regen.push(i);
         }
@@ -545,8 +626,8 @@ export async function makeReel(sel, { force = false } = {}) {
         }
         if (changed) {
           stage('re-render');
-          await deps.render(build());
-          const fr2 = await frameCheck(output, times, dir, 'b');
+          await renderReel();
+          const fr2 = await frameCheck(output, times, dir, 'b', fcNote);
           if (!fr2.ok) throw Object.assign(err(`Held: the frame check still found problems after a fix (${fr2.problems.filter(p => p.severity === 'major').map(p => `scene ${p.scene}: ${p.issue}`).join(' | ').slice(0, 300)}).`), { hold: true, fr: fr2 });
           fr = { ...fr2, fixed: true };
         }
@@ -572,7 +653,62 @@ export async function makeReel(sel, { force = false } = {}) {
   }
 }
 
+/** Render a queued or held reel again from its saved script and voice (e.g. after a renderer fix); it keeps its caption and posting slot. */
+export async function rerender(id, { edits = [] } = {}) {
+  const r = getRun(Number(id)); if (!r) throw err('run not found', 404);
+  if (!['queued', 'held'].includes(r.status)) throw err(`run ${r.id} is ${r.status}; only a queued or held reel can be re-rendered.`);
+  let sc = J(r.script_json, null); if (!sc?.scenes?.length) throw err('this run has no saved script.');
+  const u = r.username, cfg = cfgRow(u), log = logTo(r.id);
+  // optional corrections: [{ scene: 1-based number, line?, node?, panel? }] — a changed line gets a fresh voiceover
+  for (const e of Array.isArray(edits) ? edits : []) {
+    const k = Number(e.scene) - 1; if (!sc.scenes[k]) throw err(`scene ${e.scene} does not exist.`);
+    sc.scenes[k] = { ...sc.scenes[k], ...(e.line ? { line: String(e.line) } : {}), ...(e.node ? { node: { ...sc.scenes[k].node, ...e.node } } : {}), ...(e.panel ? { panel: e.panel } : {}) };
+  }
+  if (edits.length) { sc = { ...normalizeScript(sc), images: sc.images || [] }; upd(r.id, { script_json: JSON.stringify(sc) }); log(`edited scene(s) ${edits.map(e => e.scene).join(', ')}`); }
+  let v = db.prepare('SELECT file, duration, words_json FROM voiceovers WHERE text = ? ORDER BY created_at DESC LIMIT 1').get(sc.text);
+  if (!v || !fs.existsSync(v.file)) { const vo = await deps.speak({ text: sc.text, ...(cfg.voice_id ? { voiceId: cfg.voice_id } : {}) }); v = { file: vo.file, duration: vo.duration, words_json: JSON.stringify(vo.words || []) }; log('new voiceover'); }
+  let words = J(v.words_json, []); const toks = sc.text.split(/\s+/).filter(Boolean);
+  if (words.length === toks.length) words = words.map((w, i) => ({ ...w, word: toks[i] }));
+  const duration = v.duration || (words.length ? words.at(-1).end : 30);
+  const times = sceneTimes(sc.scenes, words, duration);
+  const P = pubCfg(cfg).palette, dir = path.join(AGENT_DIR(), u, `run-${r.id}`), output = r.file || path.join(dir, `reel-${r.id}.mp4`);
+  const groups = words.length ? captionGroups(words) : [];
+  const diagram = cfg.format === 'diagram' && sc.scenes.some(s => s.node);
+  log('re-render');
+  if (diagram) {
+    const spec = diagramSpec({ sc, times, words, groups, duration, palette: P, brand: cfg.brand_mark || '@' + u });
+    const silent = path.join(dir, `diagram-${r.id}.mp4`);
+    await deps.diagram(spec, { output: silent, log });
+    await deps.render(diagramTimeline({ silent, voice: v.file, spec, palette: P, output }));
+  } else await deps.render(buildTimeline({ scenes: sc.scenes, times, images: sc.images || [], palette: P, handle: u, voice: v.file, groups, duration, output }));
+  const note = diagram && !sc.scenes[0]?.node ? 'Frame 1 is a deliberate zoomed-out overview of the whole workflow map: its small text is intended — only flag it if something is broken or overlapping.' : '';
+  const fr = await frameCheck(output, times, dir, 'r', note);
+  if (fr.problems.length) log(`frame check: ${fr.problems.map(p => `scene ${p.scene} ${p.severity}: ${p.issue}`).join(' | ').slice(0, 400)}`);
+  const row = rowFor(u);
+  const cc = await coverAndCaption(row, cfg, sc, fr.frames);
+  const ct = times[cc.coverIndex] || times[0];
+  const cover = (await deps.frame({ file: output, at: +((ct.start + ct.end) / 2 + 0.3).toFixed(2), output: r.cover || path.join(dir, `cover-${r.id}.jpg`) })).file;
+  upd(r.id, { framecheck_json: JSON.stringify({ ok: fr.ok, fixed: false, problems: fr.problems }), file: output, cover });
+  log('re-rendered');
+  return pubRun(getRun(r.id));
+}
+
 /** Take a queued reel back before it goes out (its publishing-queue entry is cancelled). */
+/** Change the caption of a queued or held reel (and of its waiting publish job). */
+export function setCaption(id, caption) {
+  const r = getRun(Number(id)); if (!r) throw err('run not found', 404);
+  const text = String(caption || '').trim();
+  if (!text) throw err('caption is empty');
+  if (text.length > 2200) throw err('Instagram captions are limited to 2,200 characters.');
+  if (!['queued', 'held'].includes(r.status)) throw err(`run ${r.id} is ${r.status}; only a queued or held reel's caption can be changed.`);
+  if (r.queue_id) {
+    const q = db.prepare('SELECT status, params_json FROM publish_queue WHERE id = ?').get(r.queue_id);
+    if (q && q.status !== 'waiting') throw err(`too late: the post is already ${q.status}.`);
+    if (q) db.prepare('UPDATE publish_queue SET params_json = ? WHERE id = ?').run(JSON.stringify({ ...JSON.parse(q.params_json || '{}'), caption: text }), r.queue_id);
+  }
+  upd(r.id, { caption: text });
+  return pubRun(getRun(r.id));
+}
 export function cancel(id) {
   const r = getRun(Number(id)); if (!r) throw err('run not found', 404);
   if (r.status !== 'queued') throw err(`run ${r.id} is ${r.status}; only a queued reel can be cancelled.`);
@@ -762,5 +898,5 @@ export function status() {
       replies7d: { replied: counts.replied || 0, skipped: counts.skipped || 0, failed: counts.failed || 0 },
     };
   });
-  return { settings: s, visuals: deps.imageAvailable() ? 'AI illustrations (Higgsfield) + typography' : 'typographic scenes (add a Higgsfield API key for illustrated scenes)', busy: isBusy(), accounts: list };
+  return { settings: s, visuals: `${deps.imageAvailable() ? 'AI illustrations (Higgsfield) + typography' : 'typographic scenes (add a Higgsfield API key for illustrated scenes)'}; accounts with format 'diagram' get animated workflow maps`, busy: isBusy(), accounts: list };
 }
