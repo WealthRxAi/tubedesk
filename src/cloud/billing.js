@@ -64,6 +64,30 @@ export function lockInOffer(account, now = Date.now()) {
   if (account.plan !== 'free' || account.stripe_subscription_id) return null; // already subscribed
   return { startsAt: p, intervals: ['month', 'year'].filter(i => priceFor('creator', i)) };
 }
+/**
+ * Whether the founding-price lock-in is switched on for this server, and if not, which setting is missing. Only names
+ * and dates, never a key or price id, so it can be read without signing in: anyone (an agent, a check before the
+ * founding-price email goes out) can see the Plan and billing card will show for a free founding member. Per-account
+ * conditions (owner, still on Free, not subscribed) are left out: they are the same as in lockInOffer.
+ */
+export function lockInReadiness(now = Date.now()) {
+  const p = paidFrom(), missing = [];
+  if (!launchFree(now)) missing.push(p !== null && now >= p ? 'paid_plans_already_open' : 'free_launch_off');
+  if (p === null) missing.push('paid_date');
+  else if (now < p && p - now < LOCK_IN_CLOSES_MS) missing.push('too_close_to_paid_date');
+  if (!billingReady()) missing.push('stripe_keys');
+  if (!priceFor('creator', 'month')) missing.push('creator_month_price');
+  if (!env('TUBEDESK_STRIPE_FOUNDING_COUPON')) missing.push('founding_coupon');
+  return {
+    lockInOpen: missing.length === 0,
+    missing,
+    freeLaunch: launchFree(now),
+    paidFrom: p === null ? null : new Date(p).toISOString(),
+    intervals: ['month', 'year'].filter(i => priceFor('creator', i)),
+    foundingPrice: { creatorMonth: FOUNDING.creatorMonth, creatorYear: FOUNDING.creatorYear },
+  };
+}
+
 /** What a founding member's Creator plan costs each period, as shown before and after checkout. */
 const creatorPrice = (account, interval) => (foundingMember(account) && env('TUBEDESK_STRIPE_FOUNDING_COUPON')
   ? (interval === 'year' ? FOUNDING.creatorYear : FOUNDING.creatorMonth) : (interval === 'year' ? PRICES.creator.year : PRICES.creator.month));

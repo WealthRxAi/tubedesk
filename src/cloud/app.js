@@ -14,7 +14,7 @@ import { listChannels, getChannel } from '../services/channels.js';
 import * as control from './control.js';
 import { hostedRules } from './guard.js';
 import { limitsOf, launchFree, launchNote, planAdds } from './plans.js';
-import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady, lockInOffer, cancelBeforeFirstCharge } from './billing.js';
+import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady, lockInOffer, lockInReadiness, cancelBeforeFirstCharge } from './billing.js';
 import { purgeChannel } from './retention.js';
 import { weeklySummary } from '../services/weekly.js';
 import { zoneOf } from '../services/results.js';
@@ -143,6 +143,13 @@ export function createCloudApp() {
     if (app.locals.shuttingDown) return res.status(503).json({ ok: false, failing: ['shutting_down'] });
     const h = ops.health();
     res.status(h.ok ? 200 : 503).json(h.ok ? { ok: true } : { ok: false, failing: h.failing });
+  });
+  // Is the founding-price lock-in switched on? Public, like /healthz: the names of any missing settings and the paid
+  // date, never a key, price id or anything about an account. Lets a check confirm the Plan and billing card will show
+  // without signing in.
+  app.get('/api/launch', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(lockInReadiness());
   });
   app.use(webhookRoute()); // before the JSON parser: Stripe signs the exact bytes it sent
 
