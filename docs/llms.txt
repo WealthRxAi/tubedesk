@@ -5,7 +5,7 @@
 Key facts:
 
 - Website: https://gettubedesk.com. The app: https://app.gettubedesk.com (sign in with Google).
-- Price: everything is free until January 12, 2027. After that, Free stays $0 (1 channel), Creator is $9 a month or $79 a year (5 channels, fixes with undo, A/B title tests, Shorts), and Agency is $49 a month (25 channels, 10 seats). People who join before January 12, 2027 keep Creator at $6 a month.
+- Price: new accounts get everything free until January 2, 2027 (accounts made before December 27, 2026: until January 12, 2027). Agency ($49 a month) and Managed ($199 a month per channel) can be bought now. After that, Free stays $0 (1 channel), Creator is $9 a month or $79 a year (5 channels, fixes with undo, A/B title tests, Shorts), and Agency is $49 a month (25 channels, 10 seats). People who join before January 12, 2027 keep Creator at $6 a month.
 - No change reaches YouTube without the user's approval, and one click undoes it. TubeDesk does not pass YouTube data to AI apps such as ChatGPT or Claude.
 - Changes to a channel happen only after the user approves them, and titles, tags and descriptions can be undone in one click.
 - Free tools with no sign-up: a channel check (https://app.gettubedesk.com/check) and a title checker (https://app.gettubedesk.com/title-checker).
@@ -25,10 +25,10 @@ Key facts:
 
 ## Pricing and comparisons
 
-- [TubeDesk pricing: Free, Creator $9 a month, Agency $49](https://gettubedesk.com/pricing.html): TubeDesk is free until January 12, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.
+- [TubeDesk pricing: Free, Creator $9 a month, Agency $49](https://gettubedesk.com/pricing.html): New TubeDesk accounts are free until January 2, 2027. Then Free stays free, Creator is $9 a month, and founding members keep $6 a month.
 - [TubeDesk vs vidIQ vs TubeBuddy: prices and features compared](https://gettubedesk.com/compare.html): Prices, channels and AI limits for TubeDesk, vidIQ and TubeBuddy, with the date each price was checked.
-- [A vidIQ alternative that makes the fix](https://gettubedesk.com/vidiq-alternative.html): TubeDesk names the one thing to fix on your YouTube channel and applies it with undo. $9 a month from January 12, 2027; vidIQ Boost was $19.
-- [A TubeBuddy alternative with no extension](https://gettubedesk.com/tubebuddy-alternative.html): TubeDesk reads your YouTube channel in plain sentences and applies fixes with undo, with no browser extension. Creator is $9 a month from January 12, 2027.
+- [A vidIQ alternative that makes the fix](https://gettubedesk.com/vidiq-alternative.html): TubeDesk names the one thing to fix on your YouTube channel and applies it with undo. $9 a month after the free launch; vidIQ Boost was $19.
+- [A TubeBuddy alternative with no extension](https://gettubedesk.com/tubebuddy-alternative.html): TubeDesk reads your YouTube channel in plain sentences and applies fixes with undo, with no browser extension. Creator is $9 a month after the free launch.
 
 ## Free tools and guides
 

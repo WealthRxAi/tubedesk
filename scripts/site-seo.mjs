@@ -28,7 +28,7 @@ const ORG = {
   sameAs: ['https://github.com/WealthRxAi/tubedesk'],
 };
 const WEBSITE = { '@type': 'WebSite', '@id': SITE + '#website', name: 'TubeDesk', url: SITE, inLanguage: 'en', publisher: { '@id': SITE + '#org' } };
-// The three plans on pricing.html. Paid plans start January 12, 2027; everything is free until then.
+// The three plans on pricing.html. Paid plans start January 2, 2027 for accounts made from December 27, 2026 (January 12 for earlier accounts); Agency and Managed are sold now.
 export const APPLICATION = {
   '@type': 'SoftwareApplication', '@id': SITE + '#app', name: 'TubeDesk', url: SITE,
   applicationCategory: 'BusinessApplication', applicationSubCategory: 'YouTube analytics', operatingSystem: 'Web, macOS',
@@ -38,8 +38,8 @@ export const APPLICATION = {
   offers: [
     { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', url: SITE + 'pricing.html' },
     // Google's app results read price and priceCurrency only; the billing period goes in the description.
-    { '@type': 'Offer', name: 'Creator', price: '9', priceCurrency: 'USD', url: SITE + 'pricing.html', validFrom: '2027-01-12', description: '$9 a month or $79 a year, from January 12, 2027. 5 channels.' },
-    { '@type': 'Offer', name: 'Agency', price: '49', priceCurrency: 'USD', url: SITE + 'pricing.html', validFrom: '2027-01-12', description: '$49 a month, from January 12, 2027. 25 channels, 10 team seats.' },
+    { '@type': 'Offer', name: 'Creator', price: '9', priceCurrency: 'USD', url: SITE + 'pricing.html', validFrom: '2027-01-02', description: '$9 a month or $79 a year, after the free launch. 5 channels.' },
+    { '@type': 'Offer', name: 'Agency', price: '49', priceCurrency: 'USD', url: SITE + 'pricing.html', description: '$49 a month, available now. 25 channels, 10 team seats.' },
   ],
 };
 // Pages about the product itself carry the full SoftwareApplication; the rest point to it.
@@ -141,7 +141,7 @@ export function llmsTxt(pages) {
 Key facts:
 
 - Website: https://gettubedesk.com. The app: https://app.gettubedesk.com (sign in with Google).
-- Price: everything is free until January 12, 2027. After that, Free stays $0 (1 channel), Creator is $9 a month or $79 a year (5 channels, fixes with undo, A/B title tests, Shorts), and Agency is $49 a month (25 channels, 10 seats). People who join before January 12, 2027 keep Creator at $6 a month.
+- Price: new accounts get everything free until January 2, 2027 (accounts made before December 27, 2026: until January 12, 2027). Agency ($49 a month) and Managed ($199 a month per channel) can be bought now. After that, Free stays $0 (1 channel), Creator is $9 a month or $79 a year (5 channels, fixes with undo, A/B title tests, Shorts), and Agency is $49 a month (25 channels, 10 seats). People who join before January 12, 2027 keep Creator at $6 a month.
 - No change reaches YouTube without the user's approval, and one click undoes it. TubeDesk does not pass YouTube data to AI apps such as ChatGPT or Claude.
 - Changes to a channel happen only after the user approves them, and titles, tags and descriptions can be undone in one click.
 - Free tools with no sign-up: a channel check (${APP}/check) and a title checker (${APP}/title-checker).

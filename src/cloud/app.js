@@ -13,8 +13,8 @@ import { connectGoogleChannels } from '../youtube/connect.js';
 import { listChannels, getChannel } from '../services/channels.js';
 import * as control from './control.js';
 import { hostedRules } from './guard.js';
-import { limitsOf, launchFree, launchNote, planAdds } from './plans.js';
-import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady, lockInOffer, lockInReadiness, cancelBeforeFirstCharge } from './billing.js';
+import { limitsOf, launchFree, planAdds } from './plans.js';
+import { webhookRoute, createCheckout, createPortal, billingSummary, billingReady, lockInReadiness, checkoutBlock, cancelBeforeFirstCharge } from './billing.js';
 import { purgeChannel } from './retention.js';
 import { weeklySummary } from '../services/weekly.js';
 import { zoneOf } from '../services/results.js';
@@ -403,7 +403,7 @@ export function createCloudApp() {
       usage: { shorts: control.usageGet(req.account.id, 'shorts') },
       features: { postToYouTube: hostedPublishOn(), off: featuresOff() },
       timeZone: runAs(req.account.id, () => zoneOf()), // days and times in the app are the creator's own
-      launchFree: launchFree(), support: SUPPORT_EMAIL(), emails: { product: !optedOut(req.user.id), to: mailTo(req.account), needsAddress: !mailTo(req.account) }, ...(ops.isAdmin(req.user) ? { admin: true } : {}),
+      launchFree: launchFree(Date.now(), req.account), support: SUPPORT_EMAIL(), emails: { product: !optedOut(req.user.id), to: mailTo(req.account), needsAddress: !mailTo(req.account) }, ...(ops.isAdmin(req.user) ? { admin: true } : {}),
       channels: channels.map(c => ({ id: c.id, title: c.title, handle: c.handle, thumbnail: c.thumbnail, authorized: c.authorized, subscribers: c.subscriber_count })),
     });
   });
@@ -474,7 +474,7 @@ export function createCloudApp() {
   const needBilling = (req, res, next) => (billingReady() ? next() : res.status(503).json({ error: 'Paid plans are not open yet.' }));
   // Free launch mode: nothing is for sale, so checkout says so plainly instead of opening a payment page.
   // The one exception: a founding member may lock in Creator now, with no charge until paid plans open.
-  const notInLaunch = (req, res, next) => (launchFree() && !(req.body?.plan === 'creator' && lockInOffer(req.account)) ? res.status(409).json({ error: `TubeDesk is free while we launch, so there is nothing to pay for yet. ${launchNote()}`, launchFree: true }) : next());
+  const notInLaunch = (req, res, next) => { const why = checkoutBlock(req.account, { plan: req.body?.plan, startNow: req.body?.startNow === true }); return why ? res.status(409).json({ error: why, launchFree: true }) : next(); };
   app.post('/api/billing/checkout', requireAccount, requireOwner, notInLaunch, needBilling, apiLimit, w(async (req, res) => res.json(await createCheckout(req.account, req.body || {}))));
   app.post('/api/billing/cancel-before-start', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await cancelBeforeFirstCharge(req.account))));
   app.post('/api/billing/portal', requireAccount, requireOwner, needBilling, apiLimit, w(async (req, res) => res.json(await createPortal(req.account))));

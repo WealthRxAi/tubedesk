@@ -9,7 +9,7 @@ import { getSetting, runAs } from '../db.js';
 import { sign, verify } from '../lib/secretbox.js';
 import * as control from './control.js';
 import { hasEvent } from './events.js';
-import { paidFrom, FOUNDING, PRICES } from './plans.js';
+import { paidFromFor, FOUNDING, PRICES } from './plans.js';
 
 const cdb = control.control;
 cdb.exec(`
@@ -237,7 +237,7 @@ async function sendServiceEmail(account, kind, { subject, lines, button }, { now
 }
 /** The paid-plans notice for one account, if one is due now. Accounts made before the paid date are founding members. */
 export async function paidNoticeFor(account, { now = Date.now() } = {}) {
-  const p = paidFrom();
+  const p = paidFromFor(account); // late joiners' own, earlier date (they were told before signing up)
   if (p === null || now >= p || !(Date.parse(account.created_at) < p)) return null;
   if (account.stripe_subscription_id && account.plan !== 'free') return null; // already subscribed: nothing changes for them
   const day = longDate(p), plan = `${publicUrl()}/#/plan`;

@@ -60,19 +60,20 @@ function production(days, { coupon = 'tubedesk_founding' } = {}) {
 const reset = () => { for (const k of ['TUBEDESK_LAUNCH_PLAN', 'TUBEDESK_PAID_FROM', 'TUBEDESK_STRIPE_FOUNDING_COUPON']) delete process.env[k]; };
 const lastForm = () => stripeCalls.at(-1).form;
 
-test('before the paid date the plan screen lists no plans and Agency/Managed checkout is refused without calling Stripe', async () => {
+test('before the paid date only Agency and Managed are on sale, charged at once; Creator is not listed', async () => {
   production(23);
   try {
     const a = account(3);
     assert.equal(plans.launchFree(), true);
     const s = billing.billingSummary(a);
-    assert.deepEqual(s.available, [], 'no Creator/Agency/Managed buttons during launch');
+    assert.deepEqual(s.available.map(o => o.plan).sort(), ['agency', 'managed'], 'Agency and Managed can be bought during launch');
     assert.equal(s.launchFree, true);
-    const before = stripeCalls.length;
     for (const body of [{ plan: 'agency' }, { plan: 'managed', quantity: 2 }]) {
-      await assert.rejects(billing.createCheckout(a, body), e => e.status === 409 && e.launchFree === true, JSON.stringify(body));
+      await billing.createCheckout(a, body);
+      assert.equal(lastForm()['subscription_data[trial_end]'], undefined, `${body.plan} is charged from today`);
+      assert.equal(lastForm()['discounts[0][coupon]'], undefined, 'the founding coupon is for Creator only');
     }
-    assert.equal(stripeCalls.length, before, 'nothing reached Stripe');
+    assert.equal(lastForm()['line_items[0][quantity]'], '2', 'Managed is per channel');
   } finally { reset(); }
 });
 
