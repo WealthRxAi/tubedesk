@@ -72,6 +72,24 @@ test('robots.txt lets search and AI crawlers in and names the sitemap; llms.txt 
   assert.match(read('tiktok-callback.html'), /<meta name="robots" content="noindex">/);
 });
 
+test('the "did my title change work" guide is published, listed and linked from pricing', () => {
+  const f = 'guides/did-my-title-change-work.html';
+  const html = read(f);
+  assert.match(html, /<title>Did My YouTube Title Change Work\? How to Check in 7 Days<\/title>/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/gettubedesk\.com\/guides\/did-my-title-change-work\.html">/);
+  assert.match(html, /<base href="\/">/);
+  assert.match(html, /We don't promise more views; nobody honest can\./);
+  assert.match(html, /href="pricing\.html\?ref=guide-title-change"/);
+  assert.ok(urls.includes('https://gettubedesk.com/' + f), 'in sitemap.xml');
+  assert.ok(read('llms.txt').includes('https://gettubedesk.com/' + f), 'in llms.txt');
+  assert.ok(read('llms-full.txt').includes('URL: https://gettubedesk.com/' + f), 'in llms-full.txt');
+  const pricing = read('pricing.html');
+  const row = pricing.indexOf('Fixes on YouTube, with undo');
+  const link = pricing.indexOf('href="guides/did-my-title-change-work.html"');
+  assert.ok(row > 0 && link > row, 'pricing links the guide after the "Fixes on YouTube, with undo" row');
+  assert.ok(link - row < 2000, 'the link sits next to the compare table');
+});
+
 let s;
 before(async () => { s = await boot(5300 + Math.floor(Math.random() * 40)); });
 after(() => s?.stop());

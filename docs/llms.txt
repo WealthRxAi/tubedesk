@@ -39,6 +39,7 @@ Key facts:
 - [YouTube analytics in plain English](https://gettubedesk.com/youtube-analytics-plain-english.html): YouTube analytics explained in plain English: what your views, watch time and traffic sources mean, in sentences, and the one thing to fix first.
 - [YouTube analytics in ChatGPT and Claude](https://gettubedesk.com/youtube-analytics-chatgpt-claude.html): Connect your YouTube channel to ChatGPT or Claude and ask about views, watch time, traffic and what to make next. Nothing changes until you approve.
 - [How to find outlier videos in your YouTube niche](https://gettubedesk.com/guides/find-outlier-videos.html): An outlier is a video doing several times its channel's usual views. How to find them in your niche for free with TubeDesk, and what to do next.
+- [Did My YouTube Title Change Work? How to Check in 7 Days](https://gettubedesk.com/guides/did-my-title-change-work.html): You changed a title or thumbnail and views moved. Was it the change, or just a good week? A 5-step way to tell, using numbers YouTube Studio already shows.
 
 ## Optional
 
