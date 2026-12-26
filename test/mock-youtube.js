@@ -84,7 +84,7 @@ export function startMock(port = 0) {
     if (u.pathname.startsWith('/hg/')) {
       const p = u.pathname.slice(4);
       if (req.headers['x-api-key'] !== 'HGKEY') return json({ error: { message: 'Unauthorized' } }, 401);
-      if (p === 'v2/voices') return json({ data: { voices: [{ voice_id: 'stock1', name: 'Abigail', language: 'English', gender: 'female' }, { voice_id: 'clone9', name: 'Salman clone', language: 'English', gender: 'male', is_clone: true, preview_audio: 'https://x/c.mp3' }] } });
+      if (p === 'v3/voices') return json({ data: [{ voice_id: 'stock1', name: 'Abigail', language: 'English', gender: 'female' }, { voice_id: 'clone9', name: 'Salman clone', language: 'English', gender: 'male', is_clone: true, preview_audio_url: 'https://x/c.mp3' }], has_more: false }); // /v2/voices was retired
       if (p === 'v2/user/remaining_quota') return json({ data: { remaining_quota: 5400, details: { api: 5400 } } });
       if (p === 'v3/models/audio/tts') {
         let b = ''; req.on('data', d => b += d);

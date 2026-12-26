@@ -4,12 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { db, getSetting, setSetting, today, registerSchema } from '../db.js';
+import { db, getSetting, setSetting, today, DATA_DIR, registerSchema } from '../db.js';
 import { getAccessToken, isAuthorized } from '../youtube/oauth.js';
 import { logApi, quotaToday, ytWrite, YouTubeError } from '../youtube/client.js';
 import * as ch from './channels.js';
 import * as accounts from './accounts.js';
 import { fetchRetry } from '../lib/http.js';
+import { ffmpegPath } from './render.js';
 
 const YT_UPLOAD = process.env.YT_UPLOAD_BASE || 'https://www.googleapis.com/upload/youtube/v3';
 const IG_GRAPH = process.env.IG_GRAPH_BASE || 'https://graph.instagram.com/v21.0';
@@ -88,6 +89,13 @@ export async function waitForJob(id, timeoutMs = 10 * 60 * 1000) {
 // ---------- validation ----------
 export function resolveFile(file, kinds) {
   if (!file || typeof file !== 'string') throw new Error('file is required: an absolute path on this machine.');
+  // Public https URLs (e.g. a CDN) are passed through as-is: Instagram fetches them directly, no tunnel needed.
+  if (/^https:\/\//i.test(file)) {
+    let ext = '';
+    try { ext = path.extname(new URL(file).pathname).toLowerCase(); } catch { throw new Error(`invalid URL: ${file}`); }
+    if (!kinds.has(ext)) throw new Error(`unsupported file type ${ext || '(none)'}; expected one of ${[...kinds].join(', ')}`);
+    return file;
+  }
   const abs = path.resolve(file);
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw new Error(`file not found: ${abs}`);
   const ext = path.extname(abs).toLowerCase();
@@ -170,7 +178,7 @@ async function uploadResumable(v, log) {
     const headers = { Authorization: `Bearer ${await getAccessToken(v.channelId)}`, 'Content-Type': mime, 'Content-Length': String(size - offset) };
     if (offset) headers['Content-Range'] = `bytes ${offset}-${size - 1}/${size}`;
     // Generous per-attempt limit (≥ 50 KB/s) so a dead connection can't hang the job forever; the loop resumes.
-    const res = await fetch(session, { method: 'PUT', headers, body: fs.createReadStream(v.file, { start: offset }), duplex: 'half', signal: AbortSignal.timeout(Math.max(15 * 60_000, (size - offset) / 50)) }).catch(e => ({ ok: false, status: 0, netError: e }));
+    const res = await fetch(session, { method: 'PUT', headers, body: fs.createReadStream(v.file, { start: offset }), duplex: 'half', signal: AbortSignal.timeout(Math.ceil(Math.max(15 * 60_000, (size - offset) / 50))) }).catch(e => ({ ok: false, status: 0, netError: e }));
     if (res.ok) {
       const j = await res.json();
       logApi({ api: 'data', endpoint: 'videos.insert', units: YT_UPLOAD_UNITS, cached: 0, ms: Date.now() - t0 });
@@ -242,6 +250,22 @@ export async function ig(pathname, { method = 'GET', params = {}, token: explici
   }
   return j;
 }
+/** Delete a post/reel/story from the connected Instagram account that owns it (DELETE /{ig-media-id}). Irreversible. */
+export async function deleteInstagramMedia(mediaId, { account = null } = {}) {
+  if (!/^\d{5,}$/.test(String(mediaId || ''))) throw Object.assign(new Error('mediaId must be the numeric Instagram media id'), { status: 400 });
+  const rows = account ? [accounts.resolve('instagram', account)].filter(Boolean) : accounts.rows('instagram');
+  if (!rows.length) throw Object.assign(new Error('No Instagram account connected.'), { status: 400 });
+  const errors = [];
+  for (const r of rows) {
+    if (!r.token) continue;
+    try {
+      const j = await ig(String(mediaId), { method: 'DELETE', token: r.token });
+      try { db.prepare("UPDATE igagent_runs SET status = 'deleted', updated_at = datetime('now') WHERE media_id = ?").run(String(mediaId)); } catch { /* no Instagram agent runs yet */ }
+      return { deleted: j.success !== false, mediaId: String(mediaId), account: r.username ? '@' + r.username : r.account_id };
+    } catch (e) { errors.push(`${r.username || r.account_id}: ${e.message}`); }
+  }
+  throw Object.assign(new Error(`Instagram did not delete ${mediaId}: ${errors.join(' | ')}`), { status: 502 });
+}
 /**
  * An Instagram token pasted into Settings the old way (no account id yet): ask Instagram who it is and make it an
  * account, so upgrading from a single-account setup needs nothing. Returns the account row or null.
@@ -309,6 +333,37 @@ export function validateInstagram(p = {}) {
   return { kind, file, files, videoFlags: files.map(isVideo), caption: kind === 'story' ? '' : caption, cover, shareToFeed: p.shareToFeed !== false, thumbOffsetMs: p.thumbOffsetMs ? Number(p.thumbOffsetMs) : undefined, locationId: p.locationId || undefined, collaborators: Array.isArray(p.collaborators) ? p.collaborators : undefined, account: acct.account_id, accountName: acct.username || acct.account_id };
 }
 
+/**
+ * Re-encode a video into the format Instagram reliably accepts (H.264 High 4.1, yuv420p, 30 fps,
+ * even dimensions ≤1080 wide, AAC 48 kHz stereo, faststart). Files from HeyGen, phones or other
+ * editors often fail with "Instagram could not process the media: ERROR" without this.
+ * Cached by path + mtime + size so a retry doesn't re-encode. Skipped when ffmpeg is missing
+ * or when the Graph API is mocked (tests).
+ */
+const IG_READY_DIR = path.join(DATA_DIR, 'ig-ready');
+async function igReady(file, log) {
+  const ffmpeg = ffmpegPath();
+  if (!ffmpeg || process.env.IG_GRAPH_BASE) return file;
+  const st = fs.statSync(file);
+  const key = crypto.createHash('sha1').update(`${file}|${st.mtimeMs}|${st.size}`).digest('hex').slice(0, 16);
+  fs.mkdirSync(IG_READY_DIR, { recursive: true });
+  const out = path.join(IG_READY_DIR, `${key}.mp4`);
+  if (fs.existsSync(out) && fs.statSync(out).size > 0) { log?.(`using Instagram-ready copy of ${path.basename(file)}`); return out; }
+  const args = ['-y', '-loglevel', 'error', '-i', file,
+    '-vf', "scale='min(1080,trunc(iw/2)*2)':-2,fps=30,format=yuv420p",
+    '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.1', '-preset', 'medium', '-crf', '20', '-maxrate', '20M', '-bufsize', '40M',
+    '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', out + '.part.mp4'];
+  await new Promise((resolve, reject) => {
+    const pr = spawn(ffmpeg, args); let err = '';
+    pr.stderr.on('data', d => { err += d; });
+    pr.on('error', reject);
+    pr.on('close', code => code === 0 ? resolve() : reject(new Error(`could not prepare video for Instagram: ${err.trim().slice(-300) || 'ffmpeg exit ' + code}`)));
+  });
+  fs.renameSync(out + '.part.mp4', out);
+  log?.(`converted ${path.basename(file)} to Instagram's format`);
+  return out;
+}
+
 export function publishInstagram(params) {
   const v = validateInstagram(params);
   const row = accounts.resolve('instagram', v.account);
@@ -317,7 +372,8 @@ export function publishInstagram(params) {
   accounts.withAccount('instagram', row, () => runJob(id, async log => {
     log(`account @${v.accountName}`);
     await refreshInstagramToken().then(r => { if (r.refreshed) log('access token refreshed'); }).catch(() => {});
-    const files = v.files || [v.file];
+    const files = [];
+    for (const [i, f] of (v.files || [v.file]).entries()) files.push(v.videoFlags[i] ? await igReady(f, log) : f);
     const lease = await publicLease([...files, v.cover].filter(Boolean), log);
     const wait = async (cid, video) => {
       const deadline = Date.now() + 15 * 60 * 1000; let status = 'IN_PROGRESS', detail = '';
@@ -407,13 +463,43 @@ function releaseTunnel() {
   }
 }
 export async function publicLease(files, log) {
+  const isUrl = f => /^https:\/\//i.test(f);
+  if (files.some(isUrl)) { // remote files keep their own URL; only local ones need a lease
+    const locals = files.filter(f => !isUrl(f));
+    const inner = locals.length ? await publicLease(locals, log) : { urls: [], release: () => {} };
+    let k = 0;
+    return { urls: files.map(f => isUrl(f) ? f : inner.urls[k++]), release: inner.release };
+  }
   const mode = publicUrlMode();
   const base = mode.mode === 'public_base_url' ? mode.base.replace(/\/$/, '') : await openTunnel(log);
   const tokens = files.map(f => { const t = crypto.randomBytes(18).toString('hex'); leases.set(t, { path: f, expires: Date.now() + 60 * 60 * 1000 }); return t; });
-  return {
-    urls: tokens.map((t, i) => `${base}/public/media/${t}${path.extname(files[i]).toLowerCase()}`),
-    release: () => { tokens.forEach(t => leases.delete(t)); if (mode.mode !== 'public_base_url') releaseTunnel(); },
-  };
+  const urls = tokens.map((t, i) => `${base}/public/media/${t}${path.extname(files[i]).toLowerCase()}`);
+  const release = () => { tokens.forEach(t => leases.delete(t)); if (mode.mode !== 'public_base_url') releaseTunnel(); };
+  // A fresh trycloudflare tunnel can take several seconds before its hostname resolves from the
+  // public internet. If Instagram fetches before then, the container fails with
+  // "Instagram could not process the media: ERROR". Wait until every URL answers from outside.
+  if (mode.mode !== 'public_base_url' && !process.env.IG_GRAPH_BASE) {
+    try { await waitReachable(urls, log); } catch (e) { release(); throw e; }
+  }
+  return { urls, release };
+}
+
+async function waitReachable(urls, log, timeoutMs = 180_000) {
+  // Ask public resolvers (not the Mac's own, which caches the early "not found" answer) until the
+  // tunnel hostname resolves, then give the edge a few seconds more before Instagram fetches.
+  const { Resolver } = await import('node:dns/promises');
+  const resolver = new Resolver(); resolver.setServers(['1.1.1.1', '8.8.8.8']);
+  const deadline = Date.now() + timeoutMs;
+  for (const host of [...new Set(urls.map(u => new URL(u).hostname))]) {
+    let ok = false, last = '';
+    while (!ok && Date.now() < deadline) {
+      try { ok = (await resolver.resolve4(host)).length > 0; } catch (e) { last = e.code || e.message; }
+      if (!ok) await new Promise(r => setTimeout(r, 2000));
+    }
+    if (!ok) throw new Error(`public link for Instagram never became reachable (${last}); try again in a minute`);
+  }
+  await new Promise(r => setTimeout(r, 5000));
+  log?.('public link reachable');
 }
 export function tunnelActive() { return !!tunnel?.url; }
 

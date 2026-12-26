@@ -2,6 +2,7 @@
 // bring viewers to you, new autocomplete suggestions) into video ideas, score every title on the virality radar,
 // and send the top three to your phone. Ideas always cite the signals they came from.
 import { db, getSetting, registerSchema } from '../db.js';
+import { text as knowledgeText } from './knowledge.js';
 import { getChannel, listChannels } from './channels.js';
 import { analyticsQuery, dateRange } from '../youtube/analytics.js';
 import { isAuthorized } from '../youtube/oauth.js';
@@ -112,7 +113,7 @@ export async function runDaily(channelId, { count = Number(getSetting('ideas_cou
 Propose ${count} video ideas for this channel, grounded ONLY in these signals:
 ${signals.map(s => `[${s.id}] ${s.type}: ${s.text}`).join('\n')}
 
-Recently covered by this channel (do not repeat these):
+${knowledgeText(channelId) ? knowledgeText(channelId) + '\n\n' : ''}Recently covered by this channel (do not repeat these):
 ${covered.map(t => '- ' + t).join('\n') || '- nothing yet'}
 
 Rules: every idea cites at least one signal id in "sources"; a viewer question answered well is often the strongest idea; never copy a competitor's title — find the angle they missed or make a stronger, honest promise; three different title options per idea, each under 60 characters; "hook" is the first two sentences of the video; "thumbText" is 2-4 words that complement the best title; "format" is "long" or "short".

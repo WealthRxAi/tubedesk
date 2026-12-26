@@ -4,8 +4,8 @@ import { mediaArgs, mediaLimits, UPLOAD_FORMATS } from '../lib/safe-media.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
-import { db, getSetting, registerSchema, dataDir } from '../db.js';
+import { spawn, execFileSync } from 'node:child_process';
+import { db, getSetting, DATA_DIR, registerSchema, dataDir } from '../db.js';
 
 const RENDER_DIR = () => { const dir = path.join(dataDir(), 'renders'); fs.mkdirSync(dir, { recursive: true }); return dir; };
 
@@ -30,6 +30,7 @@ function findBin(name) {
   for (const d of dirs) { const p = path.join(d, name); if (d && fs.existsSync(p)) return p; }
   return null;
 }
+export const ffmpegPath = () => findBin('ffmpeg');
 export function toolStatus() {
   const ffmpeg = findBin('ffmpeg'), ffprobe = findBin('ffprobe');
   return { ffmpeg, ffprobe, ready: !!(ffmpeg && ffprobe), fonts: fonts(), renderDir: RENDER_DIR(), hint: ffmpeg ? null : 'Install ffmpeg (brew install ffmpeg — free) or set ffmpeg_path / ffprobe_path in Settings.' };
@@ -296,6 +297,17 @@ async function resolveCaptionTiming(spec, log) {
   }
 }
 
+// ffmpeg 7 added "-/option file"; ffmpeg 8 removed -filter_complex_script. Pick by the installed major version.
+const graphFlag = new Map();
+function graphArgs(ffmpeg, file) {
+  if (!graphFlag.has(ffmpeg)) {
+    let major = 0;
+    try { major = Number(/ffmpeg version n?(\d+)/.exec(execFileSync(ffmpeg, ['-version'], { encoding: 'utf8', timeout: 10_000 }))?.[1] || 0); } catch { /* unknown → new syntax */ }
+    graphFlag.set(ffmpeg, major && major < 7 ? '-filter_complex_script' : '-/filter_complex');
+  }
+  return [graphFlag.get(ffmpeg), file];
+}
+
 export function render(spec) {
   const ffmpeg = findBin('ffmpeg'); if (!ffmpeg) throw new Error(toolStatus().hint);
   if (!spec || typeof spec !== 'object') throw new Error('timeline JSON body is required (see GET /api/render/schema).');
@@ -317,7 +329,7 @@ export function render(spec) {
       const raw = path.join(RENDER_DIR(), `${id}.raw.mov`);
       log(`rendering ${c.W}x${c.H}@${c.FPS} · ${c.TOTAL.toFixed(2)}s · ${(s.tracks || []).length} tracks`);
       const t0 = Date.now();
-      await run(ffmpeg, ['-y', '-loglevel', 'error', ...c.inputs, '-filter_complex_script', graphFile, '-map', '[vout]', '-map', '[mix]', '-t', c.TOTAL.toFixed(3), '-r', String(c.FPS), '-c:v', 'libx264', '-preset', s.preset || 'medium', '-crf', String(num(s.crf, 18)), '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', raw], { log });
+      await run(ffmpeg, ['-y', '-loglevel', 'error', ...c.inputs, ...graphArgs(ffmpeg, graphFile), '-map', '[vout]', '-map', '[mix]', '-t', c.TOTAL.toFixed(3), '-r', String(c.FPS), '-c:v', 'libx264', '-preset', s.preset || 'medium', '-crf', String(num(s.crf, 18)), '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', raw], { log });
       let gain = 0;
       if (s.loudness !== null) {
         const target = num(s.loudness, -14);

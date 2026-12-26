@@ -9,6 +9,7 @@ import { channelHealth } from './packaging.js';
 import { titlePatterns, formatLabel } from './discovery.js';
 import { median } from './stats.js';
 import * as ai from './ai.js';
+import { text as knowledgeText } from './knowledge.js';
 import { fetchRetry } from '../lib/http.js';
 
 export function channelContext(channelId, { videos = 40 } = {}) {
@@ -36,6 +37,8 @@ export function channelContext(channelId, { videos = 40 } = {}) {
   if (competitors.length) lines.push(`COMPETITORS TRACKED: ${competitors.map(c => `${c.title} (${c.subscriber_count} subs, ${c.video_count} videos)`).join('; ')}.`);
   const cadence = recent.length > 2 ? median(recent.slice(0, -1).map((v, i) => (new Date(v.published_at) - new Date(recent[i + 1].published_at)) / 86400000)) : null;
   if (cadence) lines.push(`UPLOAD CADENCE: median ${cadence.toFixed(1)} days between uploads.`);
+  const kb = knowledgeText(channelId);
+  if (kb) lines.push(kb);
   return lines.join('\n');
 }
 
