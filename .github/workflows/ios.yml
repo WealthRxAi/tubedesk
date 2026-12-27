@@ -65,7 +65,26 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         run: |
           umask 077
-          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/AuthKey.p8"
+          # Rebuild a clean PEM file: copying the .p8 out of an editor can turn its line
+          # breaks into spaces or CRLF, which Xcode rejects. Only safe facts are printed.
+          python3 - <<'PY'
+          import base64, os, re
+          raw = os.environ["ASC_KEY"].replace("\r", "")
+          body = re.sub(r"-----[^-]*-----", "", raw)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          try:
+              der = base64.b64decode(body, validate=True)
+              decodes = True
+          except Exception:
+              der, decodes = b"", False
+          print(f"key header present: {'BEGIN PRIVATE KEY' in raw} | base64 length: {len(body)} | decodes: {decodes} | DER bytes: {len(der)}")
+          lines = "\n".join(body[i:i + 64] for i in range(0, len(body), 64))
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "AuthKey.p8"), "w") as f:
+              f.write("-----BEGIN PRIVATE KEY-----\n" + lines + "\n-----END PRIVATE KEY-----\n")
+          if not decodes or len(der) < 100:
+              print("::error title=App Store Connect key unreadable::The APP_STORE_CONNECT_KEY secret is not a complete .p8 key. Paste the whole file again, including the BEGIN and END lines.")
+              raise SystemExit(1)
+          PY
           sed "s/__TEAM_ID__/$TEAM_ID/" mobile/ios/ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
       - name: Archive (build number = run number)
         if: steps.ready.outputs.ok == 'true'
