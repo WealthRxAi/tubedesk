@@ -25,7 +25,7 @@ concurrency:
 jobs:
   build:
     name: Build (and upload to TestFlight from main)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       UPLOAD: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
@@ -35,8 +35,14 @@ jobs:
       TEAM_ID: ${{ vars.APPLE_TEAM_ID || '95466H36L5' }}
     steps:
       - uses: actions/checkout@v5
-      - name: Xcode version
-        run: xcodebuild -version
+      - name: Use the newest Xcode on the machine
+        # App Store Connect only accepts builds from the current Xcode (26 now, 27 from April 2027).
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sed -E 's|.*/Xcode_([0-9.]+)[^/]*\.app|\1 &|' | grep -vi beta | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 | cut -d' ' -f2)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+          xcodebuild -version
+          major=$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')
+          if [ "$major" -lt 26 ]; then echo "::error title=Xcode too old::Xcode $major cannot make builds App Store Connect accepts (needs 26+)."; exit 1; fi
       - name: Build for the simulator (unsigned)
         run: |
           set -o pipefail
