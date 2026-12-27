@@ -9,7 +9,8 @@ import { getSetting, runAs } from '../db.js';
 import { sign, verify } from '../lib/secretbox.js';
 import * as control from './control.js';
 import { hasEvent } from './events.js';
-import { paidFromFor, FOUNDING, PRICES } from './plans.js';
+import { paidFromFor, FOUNDING, PRICES, PLANS } from './plans.js';
+import { adminEmails } from './config.js';
 
 const cdb = control.control;
 cdb.exec(`
@@ -217,6 +218,35 @@ export function sendTeamInvite(owner, toEmail) {
     button: { label: 'Sign in to TubeDesk', url }, footer: [POSTAL_ADDRESS],
   });
   return sendEmail({ to: toEmail, subject: `${who} invited you to their TubeDesk account`, text: body.text, html: body.html, kind: 'team_invite' });
+}
+
+/** The TubeDesk address a Managed customer invites to their team, so we can work on their channel. */
+export const managedTeamEmail = () => (env('TUBEDESK_MANAGED_EMAIL') || 'salman@llcreativityllc.com').trim().toLowerCase();
+/**
+ * A new paid plan started: tell TubeDesk's admins at once (so a sale is never missed), and send a Managed customer the
+ * first step of the service. Both best effort; the welcome is sent once per account.
+ */
+export async function onNewPaidPlan(account, { plan, interval = 'month', quantity = 1 } = {}, opts = {}) {
+  const name = PLANS[plan]?.name || plan;
+  const who = account.email || account.name || account.id;
+  const alert = [`${who} started ${name} (${interval}${quantity > 1 ? `, ${quantity} channels` : ''}).`,
+    plan === 'managed' ? `They have been sent the Managed welcome and asked to invite ${managedTeamEmail()} to their team. Send their channel plan within 2 business days.` : 'No action needed.'].join('\n\n');
+  const results = [];
+  for (const to of adminEmails()) results.push(await sendEmail({ to, subject: `New TubeDesk sale: ${name} (${who})`, text: alert, kind: 'sale_alert' }));
+  if (plan === 'managed') {
+    results.push(await sendServiceEmail(account, 'managed_welcome', {
+      subject: 'Welcome to TubeDesk Managed: one step to start',
+      lines: [
+        'Thank you for choosing TubeDesk Managed. Here is how it works.',
+        `1. Invite us: open TubeDesk, go to More, then Team, and invite ${managedTeamEmail()}. That lets us work on your channel inside your account. You can remove us at any time.`,
+        '2. Within 2 business days you get your channel plan: what is holding the channel back and the fixes we will make first.',
+        '3. Every week we prepare the changes. Nothing goes to YouTube until you approve it, and every change can be undone. Once YouTube has a full week of numbers, you get a one-sentence verdict on whether it worked.',
+        'Questions? Reply to this email.',
+      ],
+      button: { label: 'Invite us', url: `${publicUrl()}/#/team` },
+    }, opts));
+  }
+  return results;
 }
 
 const DAY = 86400_000;

@@ -1,3 +1,5 @@
+> **WITHDRAWN 26 December 2026. Do not submit.** Google's OAuth policy forbids passing YouTube data to an AI connector or MCP server, so the hosted connector no longer reads or changes YouTube data. Kept only as a record.
+
 # Claude Connectors Directory submission packet (draft for Salman's approval)
 
 > **Final text is in [`../APPROVAL_PACK.md`](../APPROVAL_PACK.md).** This draft has been brought in line with it; if the two ever differ, the pack wins.

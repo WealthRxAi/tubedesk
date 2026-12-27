@@ -501,3 +501,30 @@ test('every email greeting, the paid notice and the owner test email included, u
   }
   assert.equal(email.greeting({ name: 'Maya Lopez', email: 'x-1@pages.plusgoogle.com' }), 'Hi there,', 'a Brand Account relay address is never greeted by name');
 });
+
+test('a new paid plan alerts the admins; Managed also gets its welcome with the invite step, once', async () => {
+  process.env.TUBEDESK_RESEND_API_KEY = 're_test_key';
+  process.env.TUBEDESK_ADMIN_EMAILS = 'boss@example.com';
+  try {
+    const a = account();
+    const start = mail.length;
+    await email.onNewPaidPlan(a, { plan: 'agency' });
+    let sent = mail.slice(start);
+    assert.equal(sent.length, 1, 'Agency: only the admin alert');
+    assert.deepEqual(sent[0].body.to, ['boss@example.com']);
+    assert.match(sent[0].body.subject, /New TubeDesk sale: Agency/);
+    const b = account();
+    const s2 = mail.length;
+    await email.onNewPaidPlan(b, { plan: 'managed', quantity: 2 });
+    sent = mail.slice(s2);
+    assert.equal(sent.length, 2, 'Managed: alert and welcome');
+    const welcome = sent.find(m => m.body.to[0] === b.email);
+    assert.match(welcome.body.subject, /Welcome to TubeDesk Managed/);
+    assert.match(welcome.body.text, /invite salman@llcreativityllc\.com/);
+    assert.match(welcome.body.text, /#\/team/);
+    assert.match(sent.find(m => m.body.to[0] === 'boss@example.com').body.text, /2 channels/);
+    const s3 = mail.length;
+    await email.onNewPaidPlan(b, { plan: 'managed' });
+    assert.equal(mail.slice(s3).filter(m => m.body.to[0] === b.email).length, 0, 'the welcome is sent once');
+  } finally { delete process.env.TUBEDESK_ADMIN_EMAILS; }
+});

@@ -1,3 +1,5 @@
+> **26 December 2026:** the 6:05 ChatGPT/Claude segment and title option 1 are cut: the hosted connector no longer reads YouTube data (Google OAuth policy). Replace that segment with the verdict screen ("Did it work?") from the Results page.
+
 # SalStack Labs video script: TubeDesk, shown honestly (8 to 10 minutes)
 
 Salman on camera, with screen recording. Record on a real channel Salman owns. If a number on screen is real, say so;
@@ -114,4 +116,4 @@ And if you try it, tell me in the comments what's confusing. I read every one.
 
 **Pinned comment:** "Free channel check (no sign-up): app.gettubedesk.com/check?ref=yt · What would make you switch from the tool you use now?"
 
-**Chapters:** 0:00 Why I built it · 0:45 Sign in · 1:35 Your channel in sentences · 3:05 The one fix · 4:20 Fix it live, with undo · 6:05 ChatGPT and Claude · 7:35 What it doesn't do · 8:20 Pricing
+**Chapters:** 0:00 Why I built it · 0:45 Sign in · 1:35 Your channel in sentences · 3:05 The one fix · 4:20 Fix it live, with undo · 6:05 Did it work? The verdict · 7:35 What it doesn't do · 8:20 Pricing

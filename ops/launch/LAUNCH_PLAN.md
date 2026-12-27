@@ -1,3 +1,5 @@
+> **26 December 2026:** the AI-app/MCP directory channel (item 1 below and the 19 to 20 Dec row) is dropped: Google's OAuth policy forbids passing YouTube data to AI connectors, so the hosted connector no longer offers it. New accounts are free until 2 January; Agency and Managed are on sale now. See `MANAGED.md` and `SALES.md`.
+
 # TubeDesk launch plan: first paying creators, then $10k a month
 
 Written 18 December 2026. Owner: Salman. Nothing in this folder has been posted, sent or submitted.

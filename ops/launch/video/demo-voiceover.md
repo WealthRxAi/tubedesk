@@ -17,7 +17,7 @@ The three beats are: the one thing, the fix, the result a week later.
 | *(new scene, 6 s: Recent changes, "Did it work?")* A week later, it tells you if it worked. | **Here's the result.** A week later, it compares those videos with the rest of your channel, and tells you straight whether it worked. |
 | It shows what to make next, from what already worked for you. | Then it shows what to make next, from what already worked for you. |
 | Including the questions your viewers keep asking. | Including the questions your viewers keep asking. |
-| It works inside ChatGPT and Claude. | And it works inside ChatGPT and Claude, with no AI credits to buy. |
+| A week later, a verdict. | A week later, it tells you whether the fix worked. |
 
 ## Status (2026-12-22)
 

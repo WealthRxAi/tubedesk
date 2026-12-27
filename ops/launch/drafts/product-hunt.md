@@ -12,7 +12,7 @@ TubeDesk
 ## Tagline (60 characters max)
 Your YouTube channel, read for you, and fixed with undo
 
-(55 characters. Other options: "The vidIQ alternative that makes the fix, with undo" (51) · "YouTube analytics in plain words, plus ChatGPT and Claude" (57))
+(55 characters. Other options: "The vidIQ alternative that makes the fix, with undo" (51) · "Change your YouTube titles, then see if it worked" (49))
 
 ## Links
 - Website: https://gettubedesk.com/?ref=ph
@@ -22,7 +22,7 @@ Your YouTube channel, read for you, and fixed with undo
 YouTube · Analytics · Artificial Intelligence · Marketing
 
 ## Description (260 characters max)
-Sign in with Google and TubeDesk tells you, in plain sentences, what is happening on your YouTube channel and the one thing to fix first. Preview the fix, apply it, undo it any time. Works inside ChatGPT and Claude. Free until Jan 12.
+Sign in with Google and TubeDesk tells you, in plain sentences, what is happening on your YouTube channel and the one thing to fix first. Preview the fix, apply it, undo it any time. A week later it tells you whether the fix worked. Free for new accounts until Jan 2.
 
 (234 characters)
 
@@ -39,7 +39,7 @@ What it does:
 - Picks the one thing to fix first, such as "24 videos have fewer than five tags".
 - Shows each fix before and after, applies it on YouTube when you say yes, and undoes it in one click.
 - Once YouTube has a full week of numbers, compares the changed videos with the rest of your channel, so you can see whether it worked.
-- Works inside ChatGPT and Claude: add one connector and ask "why isn't my channel growing?" You use the AI plan you already have, so there are no credits to buy.
+- A verdict on every fix: once YouTube has a full week of numbers, TubeDesk compares the changed videos with the rest of the channel and says whether it worked.
 
 What it doesn't do yet: no App Store app, no browser extension for the hosted app, and no monthly search volumes (YouTube doesn't publish them).
 
@@ -53,7 +53,7 @@ I'd love to hear what's confusing, what's missing, and what you'd pay for.
 1. `docs/shots/app-home.jpg`: "Your channel in plain sentences, and the one thing to do first. (Sample channel)"
 2. `docs/shots/s-report.jpg`: "The channel report: biggest problem first, with a Fix it button. (Sample channel)"
 3. `docs/shots/s-videos.jpg`: "Every video against your own usual result. (Sample channel)"
-4. `docs/shots/s-apps.jpg`: "Add TubeDesk to ChatGPT or Claude and ask in your own words."
+4. `docs/shots/s-report.jpg`: "Every change waits for your yes, and one click undoes it."
 5. `docs/shots/s-check.jpg`: "Free channel check for any channel, no sign-up. (Sample channel)"
 6. `docs/shots/app-phone.jpg`: "The same channel on your phone, in the browser. (Sample channel)"
 
