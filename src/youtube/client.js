@@ -198,7 +198,14 @@ export async function ytWrite(endpoint, { method = 'POST', params = {}, json = n
 }
 
 /** Google's public suggest endpoint (YouTube autocomplete). Free, no quota, no key. */
+/**
+ * Autocomplete suggestions come from an undocumented Google endpoint, not from YouTube API Services. YouTube's
+ * Developer Policies (III.D.7, III.I.14) rule out undocumented APIs for an audited API client, so the hosted service
+ * never calls it (TUBEDESK_SUGGEST=1 overrides, for a private deployment). The self-hosted install keeps it.
+ */
+export const suggestAllowed = () => process.env.TUBEDESK_CLOUD !== '1' || process.env.TUBEDESK_SUGGEST === '1';
 export async function suggest(query, { country = 'US', lang = 'en' } = {}) {
+  if (!suggestAllowed()) return Object.assign([], { failed: true, off: true });
   const key = cacheKey('suggest', { query, country, lang });
   const hit = cacheGet(key);
   if (hit) return hit;

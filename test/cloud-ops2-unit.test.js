@@ -528,3 +528,19 @@ test('a new paid plan alerts the admins; Managed also gets its welcome with the 
     assert.equal(mail.slice(s3).filter(m => m.body.to[0] === b.email).length, 0, 'the welcome is sent once');
   } finally { delete process.env.TUBEDESK_ADMIN_EMAILS; }
 });
+
+test('hosted: YouTube autocomplete (an undocumented endpoint) is never called; keyword explore says so plainly', async () => {
+  const { suggest, suggestAllowed } = await import('../src/youtube/client.js');
+  const { keywordExplore } = await import('../src/services/discovery.js');
+  assert.equal(process.env.TUBEDESK_CLOUD, '1');
+  assert.equal(suggestAllowed(), false);
+  const prev = process.env.YT_SUGGEST_URL;
+  process.env.YT_SUGGEST_URL = 'http://127.0.0.1:9/never';
+  try {
+    const r = await suggest('sourdough');
+    assert.equal(r.off, true); assert.equal(r.length, 0);
+    const k = await keywordExplore('sourdough');
+    assert.match(k.unavailable, /not available in TubeDesk Cloud/);
+    assert.equal(k.total, 0);
+  } finally { if (prev === undefined) delete process.env.YT_SUGGEST_URL; else process.env.YT_SUGGEST_URL = prev; }
+});

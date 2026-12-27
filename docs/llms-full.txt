@@ -262,7 +262,7 @@ Screens show a sample channel.
 ## Get the highlights.
 
 Your winners first. The videos that beat your usual result, and a button to research each one.
-What people search for. The searches and questions around any topic, with an interest level.
+What found you. The words people typed before they watched your videos, from YouTube Analytics.
 Any channel, looked up. Public numbers, upload rhythm and recent videos. Free, unlimited.
 What competitors changed. Titles and thumbnails they rewrote, and how the video did after.
 
@@ -271,7 +271,6 @@ What competitors changed. Titles and thumbnails they rewrote, and how the video 
 Tool What you get Where it comes from
 Your winners Videos that beat the uploads around them. Your own channel
 Searches that found you The words people typed before watching you. YouTube Analytics
-Topic research Related searches, questions and an interest level of high, medium or low. YouTube search suggestions. YouTube does not publish search numbers, so the level is an estimate.
 Channel lookup Subscribers, views, upload rhythm, typical views. YouTube public counts
 Competitor changes Title, description and thumbnail changes on tracked channels. TubeDesk checks daily
 Rank tracking Where your videos sit in search for keywords you choose. YouTube search results
@@ -956,7 +955,7 @@ It cannot:
 post or schedule videos to YouTube, Instagram or TikTok. You download a Short and upload it yourself;
 delete videos, comments or your channel;
 change anything on its own. There is no autopilot in the hosted app;
-write finished video ideas on the Free plan. It gives you the material: competitors' breakout videos, rising searches and what viewers ask.
+write finished video ideas on the Free plan. It gives you the material: competitors' breakout videos, the searches that found you and what viewers ask.
 
 ## How undo works
 
