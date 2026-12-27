@@ -6,3 +6,4 @@ test/screenshots/
 .DS_Store
 dist/
 *.whl
+__pycache__/
