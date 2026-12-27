@@ -23,12 +23,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  compile:
-    name: Compile check
+  build:
+    name: Build (and upload to TestFlight from main)
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      UPLOAD: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+      ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      TEAM_ID: ${{ vars.APPLE_TEAM_ID || '95466H36L5' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Xcode version
         run: xcodebuild -version
       - name: Build for the simulator (unsigned)
@@ -43,30 +49,18 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.log"
-
-  testflight:
-    name: Upload to TestFlight
-    needs: compile
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: macos-15
-    timeout-minutes: 45
-    env:
-      ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
-      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-      TEAM_ID: ${{ vars.APPLE_TEAM_ID || '95466H36L5' }}
-    steps:
       - name: Check the App Store Connect key is set up
         id: ready
         run: |
-          if [ -z "$ASC_KEY" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$TEAM_ID" ]; then
+          if [ "$UPLOAD" != "true" ]; then
+            echo "Pull request: compile check only."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$ASC_KEY" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$TEAM_ID" ]; then
             echo "::notice title=TestFlight upload skipped::Add the APP_STORE_CONNECT_KEY, APP_STORE_CONNECT_KEY_ID and APP_STORE_CONNECT_ISSUER_ID secrets (see mobile/ios/APP_STORE.md)."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
-        if: steps.ready.outputs.ok == 'true'
       - name: Write the API key
         if: steps.ready.outputs.ok == 'true'
         run: |
