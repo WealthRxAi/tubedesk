@@ -202,8 +202,20 @@ export function createCloudApp() {
 
   // Requests that change something must come from TubeDesk's own pages. Browsers attach Origin to every such request;
   // callers without one (scripts) must send a header that a cross-site page cannot add without permission.
+  // The TubeDesk browser extension (extension/) calls only the /api/ext/ routes, from its own chrome-extension://
+  // origin, with the creator's session cookie. A web page cannot send that Origin, so it cannot use this door. Those
+  // routes only read, or save to the account's own boards and competitor list: none of them changes YouTube.
+  const EXT_ORIGIN = /^chrome-extension:\/\/[a-p]{32}$/;
+  const extIds = () => String(process.env.TUBEDESK_EXTENSION_IDS || '').split(',').map(x => x.trim()).filter(Boolean);
+  const fromExtension = req => {
+    const m = EXT_ORIGIN.exec(req.headers.origin || '');
+    if (!m || !/^\/api\/ext\//i.test(req.path)) return false;
+    const ids = extIds();
+    return !ids.length || ids.includes(req.headers.origin.slice('chrome-extension://'.length));
+  };
   app.use((req, res, next) => {
     const site = req.headers['sec-fetch-site'];
+    if (fromExtension(req)) return next();
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       // another site may not make the browser call the API for a signed-in creator, even to read (it would spend their YouTube allowance)
       if (site === 'cross-site' && req.path.startsWith('/api/')) return res.status(403).json({ error: 'Cross-site request refused.' });

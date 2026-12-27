@@ -663,7 +663,8 @@ api.get('/ext/videos', w(async (req, res) => {
 api.get('/ext/keyword', w(async (req, res) => {
   const q = String(req.query.q || '').trim(); if (!q) return res.json(null);
   const country = req.query.country || getSetting('default_country', 'US');
-  const demand = await scores.demandIndex(q, { country });
+  // in TubeDesk Cloud search demand is off (it would need YouTube's undocumented suggest endpoint): say so, not fail
+  const demand = await scores.demandIndex(q, { country }).catch(e => { if (e.status === 409) return null; throw e; });
   const hist = disc.keywordHistory(q, country);
   res.json({ demand, competition: hist.length ? hist[hist.length - 1] : null, openUrl: `/#/keywords?q=${encodeURIComponent(q)}&mode=compete` });
 }));
