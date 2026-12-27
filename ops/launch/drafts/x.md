@@ -26,13 +26,13 @@ Once YouTube has a full week of numbers, it tells you whether it worked: the cha
 
 gettubedesk.com/?ref=x
 
-## Post 3: ChatGPT and Claude
+## Post 3: did the fix work?
 
-You can now ask ChatGPT or Claude "why isn't my YouTube channel growing?" and get an answer from your real numbers.
+Every YouTube tool tells you to change your titles. None of them tells you whether it worked.
 
-Add one connector: https://app.gettubedesk.com/mcp
+TubeDesk does. Once YouTube has a full week of numbers, it compares the videos you changed with the rest of your channel and says it in one sentence: worked, no clear difference, or worse (and one click puts the old title back).
 
-No API keys and no AI credits; it uses the ChatGPT or Claude plan you already have. Every change is previewed first, and you can undo it.
+Free check, no sign-up: https://app.gettubedesk.com/check?ref=x3
 
 ## Thread: building a vidIQ alternative in public
 
@@ -46,7 +46,7 @@ No API keys and no AI credits; it uses the ChatGPT or Claude plan you already ha
 
 5/ Once YouTube has a full week of numbers after a fix, TubeDesk compares the changed videos with the rest of your channel. Sometimes the answer is "too early" or "no difference yet", and it says that too.
 
-6/ No AI credits. TubeDesk plugs into ChatGPT and Claude as a connector, so you ask in your own words using the plan you already pay for.
+6/ Nothing changes without you. TubeDesk never touches your channel until you press Apply, and it keeps the old version so one click puts it back.
 
 7/ Pricing: free until Jan 12. Then the Free plan keeps your channel report and research. Creator is $9 a month. Anyone who joins before Jan 12 keeps Creator at $6 a month for as long as they stay subscribed.
 

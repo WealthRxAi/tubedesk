@@ -8,6 +8,7 @@ import { fetchRetry } from '../lib/http.js';
 import * as control from './control.js';
 import { PLANS, PRICES, GRACE_DAYS, limitsOf, effectivePlan, launchFree, launchNote, foundingMember, paidFrom, paidFromFor, latePaidFrom, FOUNDING } from './plans.js';
 import { track } from './events.js';
+import { onNewPaidPlan } from './email.js';
 
 const env = n => (process.env[n] || '').trim();
 const API = () => (env('STRIPE_API_BASE') || 'https://api.stripe.com').replace(/\/$/, '');
@@ -205,7 +206,11 @@ export function applyEvent(event) {
     }
     const grace = s.status === 'past_due' ? (account.grace_until && account.plan_status === 'past_due' ? account.grace_until : at + GRACE_DAYS * 86400_000) : null;
     const applied = control.applyBilling(account.id, at, { plan: s.mapped.plan, plan_status: s.status, plan_interval: s.mapped.interval, plan_quantity: s.quantity, plan_renews_at: s.renews, cancel_at_period_end: s.cancelAtEnd, grace_until: grace, stripe_subscription_id: o.id });
-    if (applied && account.plan !== s.mapped.plan && (PLANS[s.mapped.plan]?.rank || 0) > (PLANS[account.plan]?.rank || 0)) track(account.id, 'upgraded', { plan: s.mapped.plan, interval: s.mapped.interval });
+    if (applied && account.plan !== s.mapped.plan && (PLANS[s.mapped.plan]?.rank || 0) > (PLANS[account.plan]?.rank || 0)) {
+      track(account.id, 'upgraded', { plan: s.mapped.plan, interval: s.mapped.interval });
+      // a paid start (not a lock-in trial): alert the admins, and start the Managed service. Never blocks the webhook.
+      if (s.status !== 'trialing') onNewPaidPlan(control.getAccount(account.id) || account, { plan: s.mapped.plan, interval: s.mapped.interval, quantity: s.quantity }).catch(e => console.error('[sale alert]', e?.message));
+    }
     if (applied && s.cancelAtEnd && !account.cancel_at_period_end) track(account.id, 'cancelled', { plan: s.mapped.plan });
     return applied ? `plan ${s.mapped.plan} ${s.status}` : 'stale event ignored';
   }

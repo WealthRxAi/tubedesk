@@ -1,6 +1,9 @@
 # TubeDesk launch: approval pack
 
 One pass, top to bottom. Tick a box to approve that item exactly as written. Nothing here has been posted, sent or
+
+> **26 December 2026: connector change.** Google's OAuth policy forbids passing YouTube data to an AI agent connector or MCP server, so TubeDesk's ChatGPT/Claude connector no longer reads or changes YouTube data (it only checks pasted titles and descriptions). Every claim that TubeDesk "works inside ChatGPT and Claude" has been removed below. Do not submit TubeDesk to AI-connector or MCP directories. The lead message is now: **TubeDesk proves whether your changes worked, and undoes the ones that didn't.** New accounts are free until January 2; Agency and Managed are on sale now.
+
 submitted. Items are in order of expected impact. Where a line says **[Salman: ...]**, only you can fill it in or
 confirm it; delete the bracket before posting.
 Where this pack and `drafts/` differ, this pack wins: its texts are the checked, final versions.
@@ -18,22 +21,14 @@ week of YouTube numbers after the change, and YouTube runs about three days behi
 labelled "Sample channel data"):
 - Demo video, 1920x1080, 65 s, no sound: `docs/media/tubedesk-demo.mp4` (poster `docs/media/tubedesk-demo.jpg`)
 - Vertical cut, 1080x1920, 67 s, no sound: `ops/launch/assets/tubedesk-demo-1080x1920.mp4`
-- X images, 1200x675: `ops/launch/assets/x-1-free-check.jpg`, `x-2-before-after.jpg`, `x-3-chatgpt-claude.jpg`, `x-4-thread.jpg`
+- X images, 1200x675: `ops/launch/assets/x-1-free-check.jpg`, `x-2-before-after.jpg`, `x-4-thread.jpg`
 - LinkedIn images, 1200x627: `ops/launch/assets/linkedin-1-plain-words.jpg`, `linkedin-2-agencies.jpg`
 
 ---
 
-## 1. Claude Connectors Directory listing
+## 1. Claude Connectors Directory listing (withdrawn)
 
-- [ ] Approve
-- **Channel:** claude.ai/directory/manage → Submit new → MCP connector (needs a paid Claude plan)
-- **Audience:** Claude users who run a YouTube channel
-- **When:** 19 to 20 December, after you have tested every tool once as a custom connector and made the reviewer test account
-- **Attach:** icon `docs/tubedesk-icon.png`
-- **Text:** every field is in `drafts/claude-directory.md`, checked: the server URL, OAuth with dynamic registration,
-  and all 44 tools having a title and a read-only or destructive hint are true in the code. One-liner:
-
-> Read your YouTube channel's analytics in plain sentences, find the one thing to fix first, and apply title, description and tag fixes with preview and undo.
+- [x] Not submitted, and not to be submitted: the connector no longer offers YouTube data (Google OAuth policy, 26 Dec 2026).
 
 ## 2. Demo video on the home page
 
@@ -223,7 +218,7 @@ labelled "Sample channel data"):
 >
 > In TubeDesk, every change on YouTube is logged: who made it, what changed, and when. Once YouTube has a full week of numbers, the changed videos are compared with the rest of the channel, in one sentence you can paste into a client report.
 >
-> The Agency plan covers up to 25 channels and 10 team seats for $49 a month from January 12. It's free until then.
+> The Agency plan covers up to 25 channels and 10 team seats for $49 a month, on sale now.
 >
 > If you'd rather we ran the routine for you, Managed is $199 a month per channel, and you approve everything before it goes out [Salman: confirm this is how you will run Managed].
 >
@@ -231,22 +226,20 @@ labelled "Sample channel data"):
 >
 > **First comment:** https://gettubedesk.com/pricing.html?ref=li
 
-## 11. X post 3: ChatGPT and Claude
+## 11. X post 3: did the fix work?
 
 - [ ] Approve
 - **Channel:** X
-- **Audience:** creators who already pay for ChatGPT or Claude
+- **Audience:** creators who change titles and never find out if it helped
 - **When:** 30 December
-- **Attach:** `ops/launch/assets/x-3-chatgpt-claude.jpg`
+- **Attach:** `ops/launch/assets/x-2-before-after.jpg`
 - **Text:**
 
-> You can now ask ChatGPT or Claude "why isn't my YouTube channel growing?" and get an answer from your real numbers.
+> Every YouTube tool tells you to change your titles. None of them tells you whether it worked.
 >
-> Add one connector: https://app.gettubedesk.com/mcp
+> TubeDesk does. Once YouTube has a full week of numbers, it compares the videos you changed with the rest of your channel and says it in one sentence: worked, no clear difference, or worse (and one click puts the old title back).
 >
-> No API keys and no AI credits; it uses the ChatGPT or Claude plan you already have. Every change is previewed first, and you can undo it.
->
-> [Salman: check the day you post whether adding a custom connector needs a paid ChatGPT or Claude plan; if so, say "your paid ChatGPT or Claude plan".]
+> Free check, no sign-up: https://app.gettubedesk.com/check?ref=x3
 
 ## 12. X thread: building a vidIQ alternative in public
 
@@ -267,9 +260,9 @@ labelled "Sample channel data"):
 >
 > 5/ Once YouTube has a full week of numbers after a fix, TubeDesk compares the changed videos with the rest of your channel. Sometimes the answer is "too early" or "no difference yet", and it says that too.
 >
-> 6/ No AI credits. TubeDesk plugs into ChatGPT and Claude as a connector, so you ask in your own words using the plan you already pay for.
+> 6/ Nothing changes without you. TubeDesk never touches your channel until you press Apply, and it keeps the old version so one click puts it back.
 >
-> 7/ Pricing: free until Jan 12. Then the Free plan keeps your channel report and research. Creator is $9 a month. Anyone who joins before Jan 12 keeps Creator at $6 a month for as long as they stay subscribed.
+> 7/ Pricing: new accounts are free until Jan 2. Then the Free plan keeps your channel report and research. Creator is $9 a month. Anyone who joins before Jan 12 keeps Creator at $6 a month for as long as they stay subscribed.
 >
 > 8/ What it doesn't do yet: no App Store app, no browser extension for the hosted app, and no search volumes (YouTube doesn't publish them). I'd rather say that up front.
 >
@@ -313,9 +306,9 @@ labelled "Sample channel data"):
 - **Attach:** `ops/launch/assets/x-4-thread.jpg`
 - **Text:**
 
-> **Pricing a vidIQ alternative at $9 with no AI credits: my launch plan and the numbers I need**
+> **Pricing a vidIQ alternative at $9: my launch plan and the numbers I need**
 >
-> I'm a solo founder building TubeDesk (gettubedesk.com), a YouTube tool that reads your channel in plain sentences, picks the one thing to fix first, and applies the fix with undo. It also works as a connector inside ChatGPT and Claude.
+> I'm a solo founder building TubeDesk (gettubedesk.com), a YouTube tool that reads your channel in plain sentences, picks the one thing to fix first, and applies the fix with undo.
 >
 > **Where it stands**
 > - Live and free for everyone until January 12, 2027.
@@ -328,7 +321,7 @@ labelled "Sample channel data"):
 > - Founding members (anyone who joins before January 12) keep Creator at $6 a month for as long as they stay subscribed. They can add a card now with no charge until January 12.
 > - Agency: $49 a month for 25 channels and 10 seats. Managed: $199 a month per channel, where I run the routine and the client approves.
 >
-> No AI credits is deliberate. Every AI call I make costs money, so charging for credits would make me ration my users. Plugging into the ChatGPT or Claude plan they already pay for keeps my costs flat and the price low.
+> The one thing I think no competitor does: a verdict on every fix. Once YouTube has a full week of numbers, TubeDesk compares the changed videos with the rest of the channel and says whether it worked, and the old title is one click away.
 >
 > **The math to $10k a month**
 > About 700 Creator customers at a blended $7.50, 50 Agency and 12 Managed channels. At a 3% to 5% free-to-paid rate, that's roughly 14,000 to 23,000 signups over time. My biggest constraint isn't marketing. It's YouTube's API quota, which is shared across all users, so I've applied for an extension. [Salman: only say "applied" once it's true]
@@ -336,7 +329,7 @@ labelled "Sample channel data"):
 > **What I'm unsure about**
 > 1. Is $9 too cheap to be taken seriously next to $19?
 > 2. Will creators trust a tool that writes to their channel, even with preview and undo?
-> 3. Which matters more for the first 100 paying users: the YouTube video I'm recording, or the AI app directories?
+> 3. Which matters more for the first 100 paying users: the YouTube video I'm recording, or the launch directories?
 >
 > I'd love blunt feedback, especially from anyone who has sold to YouTube creators.
 
@@ -353,7 +346,7 @@ labelled "Sample channel data"):
 - **Topics:** YouTube · Analytics · Artificial Intelligence · Marketing
 - **Description:**
 
-> Sign in with Google and TubeDesk tells you, in plain sentences, what is happening on your YouTube channel and the one thing to fix first. Preview the fix, apply it, undo it any time. Works inside ChatGPT and Claude. Free until Jan 12.
+> Sign in with Google and TubeDesk tells you, in plain sentences, what is happening on your YouTube channel and the one thing to fix first. Preview the fix, apply it, undo it any time. A week later it tells you whether the fix worked. Free for new accounts until Jan 2.
 
 - **Maker's first comment:**
 
@@ -366,7 +359,7 @@ labelled "Sample channel data"):
 > - Picks the one thing to fix first, such as "24 videos have fewer than five tags".
 > - Shows each fix before and after, applies it on YouTube when you say yes, and undoes it in one click.
 > - Once YouTube has a full week of numbers, compares the changed videos with the rest of your channel, so you can see whether it worked.
-> - Works inside ChatGPT and Claude: add one connector and ask "why isn't my channel growing?" You use the AI plan you already have, so there are no credits to buy.
+> - A verdict on every fix: once YouTube has a full week of numbers, TubeDesk compares the changed videos with the rest of the channel and says whether it worked.
 >
 > What it doesn't do yet: no App Store app, no browser extension for the hosted app, and no monthly search volumes (YouTube doesn't publish them).
 >
