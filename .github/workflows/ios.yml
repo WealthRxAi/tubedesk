@@ -19,8 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: false
+  group: ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -98,12 +98,15 @@ jobs:
             -archivePath "$RUNNER_TEMP/TubeDesk.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            PROVISIONING_PROFILE_SPECIFIER="" \
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
+          # The archive is signed locally only (no development profile, which would need a
+          # registered iPhone). The export below signs it for the App Store. Show what it carries:
+          codesign -d --entitlements - "$RUNNER_TEMP/TubeDesk.xcarchive/Products/Applications/TubeDesk.app" 2>&1 | tail -n 20 || true
       - name: Sign and upload to App Store Connect
         if: steps.ready.outputs.ok == 'true'
         run: |
