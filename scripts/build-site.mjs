@@ -309,14 +309,13 @@ ${hero('Know what to make next.', 'Start from what already worked on your channe
   <section class="ap-sec first">${frame('s-next', 'What should I make next: the videos that beat the channel\'s usual result, each with a button to research that subject.')}${SAMPLE}</section>
 ${sec('Get the highlights.', pts([
   ['Your winners first.', 'The videos that beat your usual result, and a button to research each one.'],
-  ['What people search for.', 'The searches and questions around any topic, with an interest level.'],
+  ['What found you.', 'The words people typed before they watched your videos, from YouTube Analytics.'],
   ['Any channel, looked up.', 'Public numbers, upload rhythm and recent videos. Free, unlimited.'],
   ['What competitors changed.', 'Titles and thumbnails they rewrote, and how the video did after.'],
 ]))}
 ${sec('The details.', specs([
   ['Your winners', 'Videos that beat the uploads around them.', 'Your own channel'],
   ['Searches that found you', 'The words people typed before watching you.', 'YouTube Analytics'],
-  ['Topic research', 'Related searches, questions and an interest level of high, medium or low.', 'YouTube search suggestions. YouTube does not publish search numbers, so the level is an estimate.'],
   ['Channel lookup', 'Subscribers, views, upload rhythm, typical views.', 'YouTube public counts'],
   ['Competitor changes', 'Title, description and thumbnail changes on tracked channels.', 'TubeDesk checks daily'],
   ['Rank tracking', 'Where your videos sit in search for keywords you choose.', 'YouTube search results'],

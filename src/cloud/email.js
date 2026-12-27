@@ -232,7 +232,8 @@ export async function onNewPaidPlan(account, { plan, interval = 'month', quantit
   const alert = [`${who} started ${name} (${interval}${quantity > 1 ? `, ${quantity} channels` : ''}).`,
     plan === 'managed' ? `They have been sent the Managed welcome and asked to invite ${managedTeamEmail()} to their team. Send their channel plan within 2 business days.` : 'No action needed.'].join('\n\n');
   const results = [];
-  for (const to of adminEmails()) results.push(await sendEmail({ to, subject: `New TubeDesk sale: ${name} (${who})`, text: alert, kind: 'sale_alert' }));
+  const admins = adminEmails().length ? adminEmails() : [managedTeamEmail()]; // a sale is never missed, even before admins are set
+  for (const to of admins) results.push(await sendEmail({ to, subject: `New TubeDesk sale: ${name} (${who})`, text: alert, kind: 'sale_alert' }));
   if (plan === 'managed') {
     results.push(await sendServiceEmail(account, 'managed_welcome', {
       subject: 'Welcome to TubeDesk Managed: one step to start',
