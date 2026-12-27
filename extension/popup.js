@@ -2,7 +2,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmt = n => { if (n === null || n === undefined) return '—'; n = Number(n); const a = Math.abs(n); if (a >= 1e6) return (n / 1e6).toFixed(1) + 'M'; if (a >= 1e3) return (n / 1e3).toFixed(1) + 'K'; return String(Math.round(n)); };
 chrome.runtime.sendMessage({ path: '/ext/summary' }, r => {
   const out = document.getElementById('out');
-  document.getElementById('open').href = (r?.base || 'http://localhost:4949') + '/';
+  document.getElementById('open').href = (r?.base || 'https://app.gettubedesk.com') + '/';
   if (!r || !r.ok) { out.innerHTML = `<div class="err">${esc(r?.json?.error || 'TubeDesk unreachable')}</div>`; return; }
   const { channels, quota } = r.json;
   if (!channels.length) { out.innerHTML = '<div class="mini">No owned channels yet. Open the desk and add one.</div>'; return; }

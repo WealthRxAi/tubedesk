@@ -5,7 +5,12 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const call = (path, opts = {}) => new Promise(res => chrome.runtime.sendMessage({ path, ...opts }, res));
   const PANEL = 'td-studio';
-  let lastSig = '', inflight = false, timer = null;
+  let lastSig = '', inflight = false, timer = null, base = 'https://app.gettubedesk.com';
+  const isLocal = b => /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(b);
+  // TubeDesk Cloud has no radar page: its titles help is on "What to make next"
+  const links = b => isLocal(b)
+    ? `<a class="td-btn" href="${esc(b)}/radar" target="_blank">Open radar</a><a class="td-btn" href="${esc(b)}/packaging" target="_blank">Generate titles</a>`
+    : `<a class="td-btn" href="${esc(b)}/#/next" target="_blank">Open TubeDesk</a>`;
 
   function videoId() { const m = location.pathname.match(/\/video\/([\w-]{11})\/edit/); return m ? m[1] : null; }
   function field(sel) { const el = document.querySelector(sel); return el ? (el.textContent || el.value || '').trim() : ''; }
@@ -32,6 +37,7 @@
   function render(el, d, form) {
     if (!d) return;
     if (d.error) { el.innerHTML = `<div class="td-head"><span class="td-brand"><span class="td-logo"></span>TubeDesk</span></div><div class="td-err">${esc(d.error)}</div>`; return; }
+    if (d.demand?.error) d.demand = null; // TubeDesk Cloud has no search-demand reading
     const r = d.radar && !d.radar.error ? d.radar : null;
     const pred = r?.prediction;
     const missingTags = (d.suggestedTags || []).filter(t => !form.tags.map(x => x.toLowerCase()).includes(t.toLowerCase())).slice(0, 10);
@@ -52,7 +58,7 @@
       </div>
       ${r?.advice?.length ? `<div class="td-label">Radar advice</div><ul class="td-advice">${r.advice.slice(0, 4).map(a => `<li>${esc(typeof a === 'string' ? a : a.text || a.fix || JSON.stringify(a))}</li>`).join('')}</ul>` : ''}
       ${r?.notes?.length ? `<div class="td-note">${esc(r.notes[0])}</div>` : ''}
-      <div class="td-row"><a class="td-btn" href="http://localhost:4949/radar" target="_blank">Open radar</a><a class="td-btn" href="http://localhost:4949/packaging" target="_blank">Generate titles</a><span class="td-note">Scores update as you type. Nothing is changed until you press Save in Studio.</span></div>`;
+      <div class="td-row">${links(base)}<span class="td-note">Scores update as you type. Nothing is changed until you press Save in Studio.</span></div>`;
     el.querySelectorAll('.td-copy').forEach(b => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.t); b.textContent = 'copied ✓'; setTimeout(() => { b.textContent = b.dataset.t; }, 1200); } catch { /* clipboard blocked */ } }));
   }
 
@@ -67,7 +73,7 @@
     inflight = true;
     try {
       const r = await call('/ext/studio', { method: 'POST', body: { videoId: vid, ...form } });
-      lastSig = sig;
+      lastSig = sig; if (r?.base) base = r.base;
       render(el, r?.ok ? r.json : { error: r?.json?.error || 'TubeDesk not reachable' }, form);
     } finally { inflight = false; }
   }

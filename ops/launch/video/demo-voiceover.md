@@ -1,4 +1,4 @@
-# Demo video voiceover (site home page, `docs/media/tubedesk-demo.mp4`, 65 seconds)
+# Demo video voiceover (site home page, `docs/media/tubedesk-demo.mp4`, 60 seconds)
 
 Voice: Salman's HeyGen voice, ID `b70f997099544a83be8d52fae5d375db`. One line per on-screen caption, so the
 film in `render/film-demo.mjs` needs no re-timing. Read at an easy pace; each line fits its caption's hold.
@@ -28,3 +28,11 @@ the table: "Connect it once. Then just ask, in your own words." and "It's free u
 To rebuild after re-filming: `node ops/launch/video/render/film-demo.mjs`, copy its marks.json to
 `ops/launch/video/demo-marks.json`, then `node ops/launch/video/render/add-voice.mjs <vo-7203f51fa3b0.mp3> <film>`
 and copy the result over `docs/media/tubedesk-demo.mp4`. The recording is in `data/voiceovers/` on the Mac Mini.
+
+## Re-cut (2026-12-26)
+
+The film is now 60 seconds. The two scenes that showed TubeDesk inside ChatGPT and Claude (0:56 to 1:05, captions
+"It works inside ChatGPT and Claude." and "Connect it once. Then just ask, in your own words.") are cut, because the
+hosted connector no longer passes YouTube data to AI apps (YouTube API policy III.I.14/15). The end card now reads
+"Free until January 2" and "Then Creator is $9 a month, or $6 if you join before January 12." It is silent: the old
+closing line said "January twelfth". Cut from the previous file with ffmpeg (0 to 55.5 s, a 0.4 s fade into the new card).

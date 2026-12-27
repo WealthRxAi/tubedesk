@@ -3,7 +3,7 @@
 //  2. Channel page: channel panel (stats, est. monthly/yearly revenue, uploads/week, median views, recent uploads with outlier ×).
 //  3. Every thumbnail (home, search, related, channel grids, Shorts shelves): chips with views/day, age, est. revenue.
 //  4. Search page: keyword demand panel.
-// YouTube is a SPA, so we watch for navigation and re-render. All data comes from the local TubeDesk server via the service worker.
+// YouTube is a SPA, so we watch for navigation and re-render. All data comes from TubeDesk (Cloud or this computer) via the service worker.
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => { if (n === null || n === undefined || Number.isNaN(n)) return '—'; n = Number(n); const a = Math.abs(n); if (a >= 1e9) return (n / 1e9).toFixed(1) + 'B'; if (a >= 1e6) return (n / 1e6).toFixed(1) + 'M'; if (a >= 1e3) return (n / 1e3).toFixed(1) + 'K'; return String(Math.round(n)); };
@@ -13,7 +13,11 @@
   const dur = s => { s = Math.round(s || 0); const m = Math.floor(s / 60), h = Math.floor(m / 60); return h ? `${h}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
   const call = (path, opts = {}) => new Promise(res => chrome.runtime.sendMessage({ path, ...opts }, res));
   let lastKey = '';
-  let BASE = 'http://localhost:4949';
+  let BASE = 'https://app.gettubedesk.com';
+  const hosted = () => !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(BASE);
+  // TubeDesk Cloud's screens have their own addresses; a TubeDesk on this computer keeps the classic ones
+  const page = (local, cloud) => esc(BASE) + (hosted() ? cloud : local);
+  const failed = r => `<div class="td-err">${esc(r?.json?.error || 'TubeDesk unreachable')}${r?.json?.signIn ? ` <a class="td-btn" target="_blank" href="${esc(r.json.signIn)}">Sign in</a>` : ''}</div>`;
 
   function videoId() { try { const u = new URL(location.href); if (u.pathname === '/watch') return u.searchParams.get('v'); const m = u.pathname.match(/^\/shorts\/([\w-]{11})/); return m ? m[1] : null; } catch { return null; } }
   function searchQuery() { try { const u = new URL(location.href); return u.pathname === '/results' ? u.searchParams.get('search_query') : null; } catch { return null; } }
@@ -87,8 +91,8 @@
         ${!d.isOwned && !d.isTracked ? `<button class="td-btn primary" id="td-track">Track channel as competitor</button>` : ''}
         <button class="td-btn" id="td-save">Save to board</button>
         <button class="td-btn" id="td-copytags">Copy tags</button>
-        <a class="td-btn" target="_blank" href="${esc(BASE)}/#/library?v=${esc(v.id)}">Open in TubeDesk</a>
-        <a class="td-btn" target="_blank" href="${esc(BASE)}/#/keywords?q=${encodeURIComponent(v.title.split(/[|:\-–(]/)[0].trim())}">Research this topic</a>
+        ${hosted() ? '' : `<a class="td-btn" target="_blank" href="${esc(BASE)}/#/library?v=${esc(v.id)}">Open in TubeDesk</a>`}
+        <a class="td-btn" target="_blank" href="${page('/#/keywords?q=', '/#/research?q=')}${encodeURIComponent(v.title.split(/[|:\-–(]/)[0].trim())}">Research this topic</a>
       </div>
       ${channelCard(c, d.channelSummary)}
       <div class="td-note">Median is from this channel's last ${d.baseline?.sample || 0} same-format uploads. Public data via YouTube Data API; quota is spent once per video and cached.</div>`;
@@ -101,15 +105,15 @@
     const el = mountChannel(); if (!el) return;
     el.innerHTML = header('<span class="td-mini">loading channel…</span>');
     const r = await call(`/ext/channel?ref=${encodeURIComponent(ref)}`);
-    if (!r || !r.ok) { el.innerHTML = header() + `<div class="td-err">${esc(r?.json?.error || 'TubeDesk unreachable')}</div>`; return; }
+    if (!r || !r.ok) { el.innerHTML = header() + `${failed(r)}`; return; }
     BASE = r.base || BASE;
     const d = r.json, c = d.channel;
     el.innerHTML = header(d.isOwned ? '<span class="td-badge ok">your channel</span>' : d.isTracked ? '<span class="td-badge">tracked</span>' : '') +
       channelCard(c, d.summary, { showRecent: true }) +
       `<div class="td-row">
         ${!d.isOwned && !d.isTracked ? `<button class="td-btn primary" id="td-track">Track as competitor</button>` : ''}
-        <a class="td-btn" target="_blank" href="${esc(BASE)}/#/outliers?channel=${esc(c.id)}">Outliers in TubeDesk</a>
-        <a class="td-btn" target="_blank" href="${esc(BASE)}/#/competitors">Compare with my channel</a>
+        <a class="td-btn" target="_blank" href="${page('/#/outliers?channel=', '/#/lookup?ref=')}${esc(c.id)}">${hosted() ? 'Look it up in TubeDesk' : 'Outliers in TubeDesk'}</a>
+        ${hosted() ? '' : `<a class="td-btn" target="_blank" href="${esc(BASE)}/#/competitors">Compare with my channel</a>`}
       </div>`;
     const tr = el.querySelector('#td-track'); if (tr) tr.onclick = async () => { tr.disabled = true; tr.textContent = 'Tracking…'; const x = await call('/ext/track', { method: 'POST', body: { channelId: c.id } }); tr.textContent = x.ok ? `Tracking ${x.json.title}` : (x.json?.error || 'Failed'); };
   }
@@ -118,9 +122,14 @@
     const el = mountSearch(); if (!el) return;
     el.innerHTML = header('<span class="td-mini">checking demand…</span>');
     const r = await call(`/ext/keyword?q=${encodeURIComponent(q)}`);
-    if (!r || !r.ok) { el.innerHTML = header() + `<div class="td-err">${esc(r?.json?.error || 'TubeDesk unreachable')}</div>`; return; }
+    if (!r || !r.ok) { el.innerHTML = header() + `${failed(r)}`; return; }
     BASE = r.base || BASE;
     const d = r.json.demand, comp = r.json.competition;
+    if (!d) { // TubeDesk Cloud has no search-demand reading: point to its research instead
+      el.innerHTML = header() + `<div class="td-note">Search demand is not part of TubeDesk Cloud. See which videos on this topic beat their channel's usual views:</div>
+        <div class="td-row"><a class="td-btn primary" target="_blank" href="${esc(BASE)}/#/research?q=${encodeURIComponent(q)}">Research "${esc(q)}" in TubeDesk</a></div>`;
+      return;
+    }
     const bandCls = d.band === 'high' ? 'ok' : d.band === 'moderate' ? 'warn' : 'bad';
     el.innerHTML = header(`<span class="td-badge ${bandCls}">demand ${esc(d.band)}</span>`) +
       `<div class="td-grid">

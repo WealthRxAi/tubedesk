@@ -68,6 +68,18 @@ test('SEC-21/22: another site cannot make the browser read the API, and a damage
   assert.equal(r.status, 200); assert.match(await r.text(), /What should I make next/);
 });
 
+test('the TubeDesk extension can call only the /api/ext routes from its own origin', async () => {
+  const ext = { origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop', 'sec-fetch-site': 'none' };
+  assert.equal((await raw('/api/ext/summary', { headers: ext })).status, 200);
+  assert.equal((await raw('/api/ext/summary', { headers: { ...ext, 'sec-fetch-site': 'cross-site' } })).status, 200);
+  assert.equal((await raw('/api/ext/save', { method: 'POST', headers: ext, body: JSON.stringify({ ref: 'dQw4w9WgXcQ' }) })).status, 200);
+  const kw = await raw('/api/ext/keyword?q=sourdough', { headers: ext });
+  assert.equal(kw.status, 200); assert.equal((await kw.json()).demand, null, 'no search demand in the hosted service, and no error');
+  assert.equal((await raw('/api/cache/clear', { method: 'POST', headers: ext, body: '{}' })).status, 403, 'other routes stay closed to it');
+  assert.equal((await raw('/api/ext/save', { method: 'POST', headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' }, body: '{}' })).status, 403);
+  assert.equal((await raw('/api/ext/summary', { headers: { origin: 'chrome-extension://not-an-id', 'sec-fetch-site': 'cross-site' } })).status, 403);
+});
+
 test('SEC-19: exported spreadsheets cannot start a formula', async () => {
   const { toCsv } = await import('../src/services/misc.js');
   assert.equal(toCsv([{ t: '=HYPERLINK("http://x")', n: 5 }, { t: '+1', n: -3 }]), 't,n\n"\'=HYPERLINK(""http://x"")",5\n\'+1,\'-3');

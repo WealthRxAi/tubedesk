@@ -70,5 +70,8 @@ export default async function () {
     h('form', { class: 'search', onsubmit: ev => { ev.preventDefault(); search(input.value); } }, input, go),
     results,
   ));
-  await search('');
+  // #/research?q=… (the browser extension's "Research this topic" link) opens with that topic searched
+  const asked = String(new URLSearchParams(location.hash.split('?')[1] || '').get('q') || '').slice(0, 80);
+  input.value = asked;
+  await search(asked);
 }
