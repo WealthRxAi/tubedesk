@@ -85,7 +85,16 @@ jobs:
               print("::error title=App Store Connect key unreadable::The APP_STORE_CONNECT_KEY secret is not a complete .p8 key. Paste the whole file again, including the BEGIN and END lines.")
               raise SystemExit(1)
           PY
-          sed "s/__TEAM_ID__/$TEAM_ID/" mobile/ios/ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+      - name: Set up App Store signing (certificate and profile via the API)
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          BUNDLE_ID: com.llcreativity.tubedesk
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "pyjwt[crypto]"
+          "$RUNNER_TEMP/venv/bin/python" mobile/ios/ci/signing.py setup
+          # App Store builds use the production push environment.
+          plutil -replace aps-environment -string production mobile/ios/TubeDesk/TubeDesk.entitlements
       - name: Archive (build number = run number)
         if: steps.ready.outputs.ok == 'true'
         run: |
@@ -99,13 +108,12 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="-" \
-            CODE_SIGNING_REQUIRED=NO \
-            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/tubedesk-signing.keychain-db" \
             | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
-          # The archive is signed locally only (no development profile, which would need a
-          # registered iPhone). The export below signs it for the App Store. Show what it carries:
+          echo "Entitlements in the signed app:"
           codesign -d --entitlements - "$RUNNER_TEMP/TubeDesk.xcarchive/Products/Applications/TubeDesk.app" 2>&1 | tail -n 20 || true
       - name: Sign and upload to App Store Connect
         if: steps.ready.outputs.ok == 'true'
@@ -114,11 +122,12 @@ jobs:
             -archivePath "$RUNNER_TEMP/TubeDesk.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "::notice title=Uploaded::Build ${{ github.run_number }} is on App Store Connect. Apple processes it for 10 to 30 minutes before it shows in TestFlight."
-      - name: Remove the key
+      - name: Remove the key and signing keychain
         if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: |
+          [ -x "$RUNNER_TEMP/venv/bin/python" ] && "$RUNNER_TEMP/venv/bin/python" mobile/ios/ci/signing.py cleanup || true
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP"/dist.*
