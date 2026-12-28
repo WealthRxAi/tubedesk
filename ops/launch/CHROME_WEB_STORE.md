@@ -1,6 +1,11 @@
 # TubeDesk for YouTube: Chrome Web Store listing
 
-Status (2026-12-28): **submitted, pending review.** Item "TubeDesk for YouTube", ID `ojfhckbieeblidohphhmfdpmjcldgfbe`,
+Status (2026-12-28, later): first submission **rejected** for Red Nickel (impersonation): the icon was a red
+square with a white play triangle, which reads as YouTube's logo. Version 1.4.1 uses TubeDesk's own mark (three
+rising yellow bars on deep navy) in the icon, the panel logo and the popup, and yellow instead of red buttons.
+Never use a play triangle or YouTube red for the extension.
+
+First submission (2026-12-28): submitted, pending review. Item "TubeDesk for YouTube", ID `ojfhckbieeblidohphhmfdpmjcldgfbe`,
 publisher LLCreativity LLC (developer account registered by Salman; a second account on salman@wealthrx.ai is unused).
 Store link once live: https://chromewebstore.google.com/detail/ojfhckbieeblidohphhmfdpmjcldgfbe
 The Dockerfile already sets `TUBEDESK_EXTENSION_IDS` to this ID.

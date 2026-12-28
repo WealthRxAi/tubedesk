@@ -2,8 +2,7 @@
 .td-root * { box-sizing: border-box; }
 .td-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .td-brand { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; }
-.td-logo { width: 16px; height: 16px; border-radius: 4px; background: #e8503a; position: relative; display: inline-block; }
-.td-logo:after { content: ""; position: absolute; left: 6px; top: 4px; border-left: 6px solid #fff; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.td-logo { width: 16px; height: 16px; border-radius: 4px; display: inline-block; background-color: #16132b; background-image: linear-gradient(#ffc93c,#ffa814), linear-gradient(#ffc93c,#ffa814), linear-gradient(#ffc93c,#ffa814); background-repeat: no-repeat; background-size: 3px 4px, 3px 7px, 3px 10px; background-position: 3.5px 9px, 6.5px 6px, 9.5px 3px; }
 .td-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .td-stat { background: #0f1115; border: 1px solid #262c37; border-radius: 8px; padding: 8px 10px; }
 .td-stat .v { font-size: 18px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
@@ -12,7 +11,7 @@
 .td-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .td-btn { background: #1d222b; color: #e7eaf0; border: 1px solid #323a48; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; text-decoration: none; }
 .td-btn:hover { border-color: #7a8494; }
-.td-btn.primary { background: #e8503a; border-color: #e8503a; color: #fff; font-weight: 600; }
+.td-btn.primary { background: #ffc93c; border-color: #ffc93c; color: #16132b; font-weight: 600; }
 .td-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .td-tag { background: #1d222b; border: 1px solid #323a48; border-radius: 999px; padding: 2px 8px; font-size: 11.5px; color: #aab2c0; }
 .td-note { color: #7a8494; font-size: 11.5px; margin-top: 8px; }

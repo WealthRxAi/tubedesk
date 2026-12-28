@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-28 · ext-icon · Chrome Web Store rejected the extension (Red Nickel: icon looked like YouTube's). Extension 1.4.1: new three-bar icon, panel/popup logo and yellow buttons, no play triangle or YouTube red.
 - 2026-12-28: YouTube quota now follows Google's current rules: uploads and searches each have their own allowance of 100 a day (1 unit each) instead of 1,600 and 100 units from the shared 10,000. TubeDesk no longer stops uploads after six a day.
 - 2026-12-28 · ext-store-id · TubeDesk for YouTube submitted to the Chrome Web Store (LLCreativity LLC, ID ojfhckbieeblidohphhmfdpmjcldgfbe, pending review); Dockerfile sets TUBEDESK_EXTENSION_IDS to it.
 - 2026-12-26 · film-recut + extension-cloud · Home page film re-cut to 60 s without the ChatGPT/Claude scenes, end card "Free until January 2"; Chrome extension 1.4.0 works with TubeDesk Cloud (server accepts chrome-extension origins only on /api/ext/, optional TUBEDESK_EXTENSION_IDS), /ext/keyword answers demand null in hosted mode, #/research?q= prefill, privacy line for the extension; store listing in ops/launch/CHROME_WEB_STORE.md (needs Salman's developer account).
