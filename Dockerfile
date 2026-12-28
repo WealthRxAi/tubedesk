@@ -78,7 +78,9 @@ ENV NODE_ENV=production \
     TUBEDESK_WHISPER_MODEL=/opt/whisper/models/ggml-${WHISPER_MODEL}.bin \
     TUBEDESK_LATE_JOINERS_FROM=2026-12-27T05:00:00Z \
     TUBEDESK_LATE_PAID_FROM=2027-01-02T05:00:00Z \
+    TUBEDESK_EXTENSION_IDS=ojfhckbieeblidohphhmfdpmjcldgfbe \
     PORT=8080
+# TUBEDESK_EXTENSION_IDS: only the published TubeDesk extension (Chrome Web Store, LLCreativity LLC) may use /api/ext/ from Cloud
 EXPOSE 8080
 
 # The entrypoint makes /data writable for the unprivileged "node" user (a freshly attached volume belongs to root),
