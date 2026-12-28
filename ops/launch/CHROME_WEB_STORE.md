@@ -1,6 +1,11 @@
 # TubeDesk for YouTube: Chrome Web Store listing
 
-Status (2026-12-26): the extension (`extension/`, version 1.4.0) works with TubeDesk Cloud. It uses the creator's
+Status (2026-12-28): **submitted, pending review.** Item "TubeDesk for YouTube", ID `ojfhckbieeblidohphhmfdpmjcldgfbe`,
+publisher LLCreativity LLC (developer account registered by Salman; a second account on salman@wealthrx.ai is unused).
+Store link once live: https://chromewebstore.google.com/detail/ojfhckbieeblidohphhmfdpmjcldgfbe
+The Dockerfile already sets `TUBEDESK_EXTENSION_IDS` to this ID.
+
+Earlier status (2026-12-26): the extension (`extension/`, version 1.4.0) works with TubeDesk Cloud. It uses the creator's
 TubeDesk sign-in in the same browser, and the server accepts it only on the `/api/ext/` routes (src/cloud/app.js).
 It is not on the Chrome Web Store yet. Publishing needs Salman's Chrome Web Store developer account (a one-time
 $5 registration fee, not a subscription), on salman@llcreativityllc.com or salman@wealthrx.ai.
