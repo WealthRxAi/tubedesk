@@ -61,7 +61,7 @@ async function runAnthropicApi(prompt, { imagePath, imagePaths = [], system } = 
     content.push({ type: 'image', source: { type: 'base64', media_type: mt, data } });
   });
   content.push({ type: 'text', text: prompt });
-  const res = await fetchRetry('https://api.anthropic.com/v1/messages', {
+  const res = await fetchRetry(process.env.ANTHROPIC_API_URL || 'https://api.anthropic.com/v1/messages', { // the override is for tests
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model, max_tokens: 4096, system: system || undefined, messages: [{ role: 'user', content }] }),

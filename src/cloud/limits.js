@@ -1,7 +1,7 @@
 // Abuse and cost guards that are counted per account: how many uploads an hour, Shorts jobs a day and AI-app tool
 // calls a minute one account may start. Counts live in the control database, so a restart does not reset them.
 // Also the per-feature kill switch: TUBEDESK_OFF=shorts,uploads,connector,signup,thumbnails,tests turns a feature
-// off for everyone without a deploy.
+// off for everyone without a deploy. `ask` switches off the Ask TubeDesk chat.
 import { control as cdb } from './control.js';
 
 cdb.exec(`
@@ -20,6 +20,7 @@ const HOUR = 3600_000;
 export const ACCOUNT_LIMITS = {
   uploads: () => [HOUR, num('TUBEDESK_UPLOADS_PER_HOUR', 12), n => `You have started ${n} uploads in the last hour, which is the most TubeDesk takes from one account. Try again later.`],
   shorts_jobs: () => [24 * HOUR, num('TUBEDESK_SHORTS_JOBS_PER_DAY', 20), n => `You have started ${n} Shorts jobs in the last day, which is the most TubeDesk runs for one account. Try again tomorrow.`],
+  ask: () => [HOUR, num('TUBEDESK_ASK_PER_HOUR', 40), n => `You have asked TubeDesk ${n} questions in the last hour, which is the most it answers for one account. Try again later.`],
   tool_calls: () => [60_000, num('TUBEDESK_TOOL_CALLS_PER_MINUTE', num('TUBEDESK_MCP_PER_MINUTE', 120)), () => 'Your AI app is calling TubeDesk too fast. Wait a minute and try again.'],
 };
 
@@ -42,7 +43,7 @@ export function forgetLimits(accountId) { cdb.prepare('DELETE FROM rate_counters
 export function pruneLimits(now = Date.now()) { return cdb.prepare('DELETE FROM rate_counters WHERE window_start < ?').run(now - 2 * 24 * HOUR).changes; }
 
 // ---------- kill switch ----------
-export const FEATURES = ['shorts', 'uploads', 'connector', 'signup', 'thumbnails', 'tests'];
+export const FEATURES = ['shorts', 'uploads', 'connector', 'signup', 'thumbnails', 'tests', 'ask'];
 export const OFF_MESSAGE = 'This feature is switched off for maintenance.';
 /** The features switched off right now (read from the environment each time, so a restart with a new value is all it takes). */
 export const featuresOff = () => [...new Set(String(process.env.TUBEDESK_OFF || '').toLowerCase().split(',').map(s => s.trim()).filter(f => FEATURES.includes(f)))];

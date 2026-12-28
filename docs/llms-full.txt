@@ -121,7 +121,7 @@ Yes. TubeDesk covers channel analytics, research, title, tag and description fix
 Q: Can TubeDesk change my channel without asking?
 No. TubeDesk changes a title, tag or description, or replies to a comment, only after you approve it, and you can undo any title, tag or description change in one click.
 Q: Does TubeDesk work with ChatGPT and Claude?
-Only for checking titles and descriptions you paste into the chat. TubeDesk does not pass your YouTube data to AI apps: Google does not allow apps that use its sign-in to do that, so your channel's numbers and changes stay in TubeDesk.
+Only for checking titles and descriptions you paste into the chat. TubeDesk does not pass your YouTube data to AI apps: Google does not allow apps that use its sign-in to do that, so your channel's numbers and changes stay in TubeDesk. To ask questions about your channel in a chat, use Ask TubeDesk inside the app: it answers from your own numbers and changes nothing until you approve it.
 Q: What does TubeDesk do with my Google data?
 It reads your channel and YouTube Analytics to explain your numbers. It does not sell your data, show ads, or use your YouTube data to train AI models, and you can remove its access at any time.
 
