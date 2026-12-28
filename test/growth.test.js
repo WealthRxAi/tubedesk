@@ -94,7 +94,7 @@ test('outlier index grows from spare quota and is searchable for free; niches an
   await ok('/api/index/queries', { method: 'POST', body: { query: 'medicaid planning' } });
   const r = await ok('/api/index/crawl?wait=1', { method: 'POST', body: {} });
   assert.ok(r.queries >= 1 && r.videos > 0, JSON.stringify(r));
-  assert.ok(r.units >= 102);
+  assert.ok(r.units >= 3 && r.units < 102, 'a search costs 1 unit now, not 100: ' + r.units);
   const before = calls.length;
   const all = await ok('/api/index?minX=0&limit=500');
   assert.ok(all.results.length >= r.added && all.results.every(v => v.x === null || v.x >= 0));

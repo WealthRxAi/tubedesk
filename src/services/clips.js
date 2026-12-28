@@ -399,13 +399,13 @@ async function processInner() {
       let job;
       if (q.platform === 'youtube') {
         // Not enough quota today → move this upload (and its public time) by a day, at most MAX_QUOTA_SHIFTS times.
-        if (quotaToday().remaining < pub.YT_UPLOAD_UNITS + 100) {
+        if (quotaToday().uploads.remaining < 1) {
           const shifts = (q.shifts || 0) + 1;
-          if (shifts > MAX_QUOTA_SHIFTS) throw new Error(`Not enough YouTube quota left on ${MAX_QUOTA_SHIFTS} days in a row — other features use it up before the upload. Lower radar/competitor refreshes or raise yt_quota_limit, then use Publish now.`);
+          if (shifts > MAX_QUOTA_SHIFTS) throw new Error(`YouTube's daily upload allowance was used up on ${MAX_QUOTA_SHIFTS} days in a row. Upload fewer videos a day, then use Publish now.`);
           const shift = t => t ? new Date(Date.parse(t) + 86400000).toISOString() : t;
-          db.prepare("UPDATE publish_queue SET status = 'waiting', run_at = ?, publish_at = ?, shifts = ?, note = ? WHERE id = ?").run(shift(q.run_at), shift(q.publish_at), shifts, `Moved one day (${shifts}/${MAX_QUOTA_SHIFTS}): not enough YouTube quota left today.`, q.id);
+          db.prepare("UPDATE publish_queue SET status = 'waiting', run_at = ?, publish_at = ?, shifts = ?, note = ? WHERE id = ?").run(shift(q.run_at), shift(q.publish_at), shifts, `Moved one day (${shifts}/${MAX_QUOTA_SHIFTS}): today's YouTube uploads are used up.`, q.id);
           if (q.clip_id) db.prepare('UPDATE clips SET publish_at = ? WHERE id = ?').run(shift(q.publish_at), q.clip_id);
-          notify({ kind: 'publish_failed', title: 'YouTube Short moved one day', body: `Only ${quotaToday().remaining} quota units left today; an upload needs ${pub.YT_UPLOAD_UNITS}. "${params.title}" now goes out ${shift(q.publish_at) ? new Date(shift(q.publish_at)).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'tomorrow'}.` }).catch(() => {});
+          notify({ kind: 'publish_failed', title: 'YouTube Short moved one day', body: `Today's YouTube uploads are used up (${quotaToday().uploads.limit} a day). "${params.title}" now goes out ${shift(q.publish_at) ? new Date(shift(q.publish_at)).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'tomorrow'}.` }).catch(() => {});
           done.push({ id: q.id, platform: q.platform, shifted: shifts });
           continue;
         }

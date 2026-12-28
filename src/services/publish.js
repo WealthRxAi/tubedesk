@@ -15,7 +15,7 @@ import { ffmpegPath } from './render.js';
 const YT_UPLOAD = process.env.YT_UPLOAD_BASE || 'https://www.googleapis.com/upload/youtube/v3';
 const IG_GRAPH = process.env.IG_GRAPH_BASE || 'https://graph.instagram.com/v21.0';
 const IG_REFRESH = process.env.IG_GRAPH_BASE ? `${process.env.IG_GRAPH_BASE}/refresh_access_token` : 'https://graph.instagram.com/refresh_access_token';
-export const YT_UPLOAD_UNITS = 1600; // published cost of videos.insert
+export const YT_UPLOAD_UNITS = 1; // videos.insert: 1 unit in its own bucket of 100 uploads a day (Google, June 2026)
 const PRIVACY = new Set(['private', 'unlisted', 'public']);
 const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi']);
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png']);
@@ -111,12 +111,12 @@ function mimeFor(abs) {
 export function youtubeStatus() {
   const owned = ch.listChannels('owned').map(c => ({ id: c.id, title: c.title, handle: c.handle, authorized: isAuthorized(c.id) }));
   const q = quotaToday();
-  return { channels: owned, ready: owned.some(c => c.authorized), quotaRemaining: q.remaining, uploadCostUnits: YT_UPLOAD_UNITS, uploadsLeftToday: Math.floor(q.remaining / YT_UPLOAD_UNITS) };
+  return { channels: owned, ready: owned.some(c => c.authorized), quotaRemaining: q.remaining, uploadCostUnits: YT_UPLOAD_UNITS, uploadsToday: q.uploads.used, uploadLimit: q.uploads.limit, uploadsLeftToday: q.uploads.remaining };
 }
 
 /**
  * publishYouTube({ file, title, description, tags, privacy, publishAt, categoryId, madeForKids, language, thumbnail, playlistId, notifySubscribers, channelId })
- * Resumable upload (videos.insert, 1,600 units) → optional thumbnails.set (50) → optional playlistItems.insert (50).
+ * Resumable upload (videos.insert, its own bucket of 100 a day) → optional thumbnails.set (50) → optional playlistItems.insert (50).
  */
 export function validateYouTube(p = {}) {
   const file = resolveFile(p.file, VIDEO_EXT);
@@ -156,7 +156,7 @@ async function uploadResumable(v, log) {
   const size = fs.statSync(v.file).size;
   const mime = mimeFor(v.file);
   const q = quotaToday();
-  if (q.remaining < YT_UPLOAD_UNITS) throw new YouTubeError(`YouTube quota: ${q.remaining} units left today, an upload costs ${YT_UPLOAD_UNITS}. Resets at midnight Pacific.`, { status: 429, reason: 'quotaGuard' });
+  if (q.uploads.remaining < 1) throw new YouTubeError(`YouTube allows ${q.uploads.limit} uploads a day through its API and today's are used (${q.uploads.used} of ${q.uploads.limit}). Resets at midnight Pacific.`, { status: 429, reason: 'quotaGuard' });
   const token = await getAccessToken(v.channelId);
   const body = {
     snippet: { title: v.title, description: v.description, tags: v.tags, categoryId: v.categoryId, defaultLanguage: v.language, defaultAudioLanguage: v.language },

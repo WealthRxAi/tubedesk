@@ -7,8 +7,8 @@
 //  - Competitor audience: questions and requests in your competitors' comment sections, as idea input.
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
-import { db, getSetting, setSetting, registerSchema } from '../db.js';
-import { ytGet, quotaToday } from '../youtube/client.js';
+import { db, getSetting, setSetting, registerSchema, CLOUD } from '../db.js';
+import { ytGet, quotaToday, COST } from '../youtube/client.js';
 import { fetchVideosByIds, fetchChannelsByIds, listChannels, getChannel } from './channels.js';
 import { titleSeed } from './packaging.js';
 import { fetchThreads, clusterQuestions } from './comments.js';
@@ -83,7 +83,7 @@ function upsertIndexed(rows, query) {
   return added;
 }
 
-/** Index one query: a search (100 units) + stats for the videos and their channels (2 units). */
+/** Index one query: a search + stats for the videos and their channels (2 units). */
 export async function indexQuery(query, { days = Number(getSetting('index_window_days', 180)), country = getSetting('default_country', 'US') } = {}) {
   const out = { query, videos: 0, added: 0 };
   for (const duration of ['any']) {
@@ -116,9 +116,9 @@ export async function crawl({ budget = Number(getSetting('index_daily_units', 15
   const queue = db.prepare("SELECT query FROM index_queries WHERE last_run IS NULL OR last_run < datetime('now', '-6 days') ORDER BY last_run IS NOT NULL, last_run LIMIT 100").all().map(r => r.query);
   const done = []; let spent = 0;
   for (const q of queue) {
-    const left = quotaToday().remaining;
-    if (spent + 102 > budget || left - 102 < reserve) break;
-    try { const r = await indexQuery(q); done.push(r); spent += 102; log(`[index] ${q}: ${r.videos} videos (${r.added} new)`); }
+    const qt = quotaToday(), cost = COST['search.list'] + 2;
+    if (spent + cost > budget || qt.remaining - cost < reserve || (!CLOUD && qt.search.remaining < 1)) break;
+    try { const r = await indexQuery(q); done.push(r); spent += cost; log(`[index] ${q}: ${r.videos} videos (${r.added} new)`); }
     catch (e) { if (/quota/i.test(e.message)) break; log(`[index] ${q}: ${e.message}`); }
   }
   const hashed = await hashPending({ limit: Number(getSetting('thumbs_daily', 600)) }).catch(e => ({ error: e.message }));
@@ -314,7 +314,7 @@ export async function checkRank(k) {
 export async function checkAllRanks() {
   const out = [];
   for (const k of db.prepare('SELECT * FROM rank_keywords').all()) {
-    if (quotaToday().remaining < 100 + Number(getSetting('yt_quota_reserve', 500))) { out.push({ keyword: k.keyword, skipped: 'quota' }); continue; }
+    if (CLOUD ? quotaToday().remaining < 100 + Number(getSetting('yt_quota_reserve', 500)) : quotaToday().search.remaining < 1) { out.push({ keyword: k.keyword, skipped: 'quota' }); continue; }
     try { out.push(await checkRank(k)); } catch (e) { out.push({ keyword: k.keyword, error: e.message }); if (/quota/i.test(e.message)) break; }
   }
   return out;

@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-28: YouTube quota now follows Google's current rules: uploads and searches each have their own allowance of 100 a day (1 unit each) instead of 1,600 and 100 units from the shared 10,000. TubeDesk no longer stops uploads after six a day.
 - 2026-12-28 · ext-store-id · TubeDesk for YouTube submitted to the Chrome Web Store (LLCreativity LLC, ID ojfhckbieeblidohphhmfdpmjcldgfbe, pending review); Dockerfile sets TUBEDESK_EXTENSION_IDS to it.
 - 2026-12-26 · film-recut + extension-cloud · Home page film re-cut to 60 s without the ChatGPT/Claude scenes, end card "Free until January 2"; Chrome extension 1.4.0 works with TubeDesk Cloud (server accepts chrome-extension origins only on /api/ext/, optional TUBEDESK_EXTENSION_IDS), /ext/keyword answers demand null in hosted mode, #/research?q= prefill, privacy line for the extension; store listing in ops/launch/CHROME_WEB_STORE.md (needs Salman's developer account).
 - 2026-12-26 · compliance/no-undocumented-suggest · Hosted mode never calls suggestqueries.google.com (undocumented; YouTube Developer Policies III.D.7/III.I.14): client.suggestAllowed(), keyword explore returns an empty result with a plain note, demand index answers 409; TUBEDESK_SUGGEST=1 overrides; self-hosted unchanged. Research page and help no longer promise search-suggestion research. Sale alerts fall back to TUBEDESK_MANAGED_EMAIL when no admin emails are set.

@@ -210,6 +210,7 @@ test('a YouTube Short uploaded early as scheduled-private is kept private when c
   assert.ok(cancelled.queue.every(q => q.status === 'cancelled'));
 });
 
+const quotaDayPT = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
 test('a missed slot moves to the next best slot instead of posting late; quota shortfalls move a day, then fail', { skip: !FFMPEG }, async () => {
   const c = (await ok(`/shorts/${OWNER}`)).find(x => x.video_id === vidId(0) && x.status === 'queued');
   const past = new Date(Date.now() - 3 * 3600e3).toISOString();
@@ -224,7 +225,7 @@ test('a missed slot moves to the next best slot instead of posting late; quota s
   assert.ok(moved.queue.every(q => q.publish_at === moved.publish_at), 'both platforms moved together');
   assert.ok(await waitFor(() => received.some(m => /missed its slot/.test(m.title))));
   // quota
-  await ok('/settings', { method: 'PUT', body: { yt_quota_limit: '1000' } });
+  db.prepare("INSERT INTO settings(key, value) VALUES('yt_quota_exhausted_uploads', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(quotaDayPT()); // today's uploads are used up
   const yt = moved.queue.find(q => q.platform === 'youtube');
   for (let i = 1; i <= 3; i++) {
     db.prepare('UPDATE publish_queue SET run_at = ?, publish_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), new Date(Date.now() + 3600e3).toISOString(), yt.id);
@@ -233,9 +234,9 @@ test('a missed slot moves to the next best slot instead of posting late; quota s
   }
   db.prepare('UPDATE publish_queue SET run_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), yt.id);
   const r4 = await ok('/publish-queue/run', { method: 'POST' });
-  assert.ok(/quota left on 3 days/.test(r4.find(x => x.id === yt.id).error));
+  assert.ok(/upload allowance was used up on 3 days/.test(r4.find(x => x.id === yt.id).error));
   assert.ok(await waitFor(() => received.some(m => /YouTube Short moved one day/.test(m.title))));
-  await ok('/settings', { method: 'PUT', body: { yt_quota_limit: '10000' } });
+  db.prepare("DELETE FROM settings WHERE key = 'yt_quota_exhausted_uploads'").run();
   const failed = (await ok(`/shorts/${OWNER}`)).find(x => x.id === c.id);
   assert.equal(failed.status, 'queued', 'Instagram row still waiting keeps it queued');
   await ok(`/shorts/clip/${c.id}/cancel`, { method: 'POST' });

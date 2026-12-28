@@ -27,7 +27,21 @@ const retryable403 = async res => res.status === 403 && RATE_REASONS.has(reasonO
 const BASE = process.env.YT_API_BASE || 'https://www.googleapis.com/youtube/v3';
 const SUGGEST_URL = process.env.YT_SUGGEST_URL || 'https://suggestqueries.google.com/complete/search';
 
+// Since June 2026 Google counts searches and uploads in buckets of their own: 100 search.list calls and 100
+// videos.insert calls a day, 1 unit each, apart from the 10,000 units every other method shares.
+// https://developers.google.com/youtube/data/determine_quota_cost
+export const BUCKET = { 'search.list': 'search', 'videos.insert': 'uploads' };
+const BUCKET_LIMIT = { search: () => Number(getSetting('yt_search_limit', 100)), uploads: () => Number(getSetting('yt_upload_limit', 100)) };
+const BUCKET_WORD = { search: 'searches', uploads: 'uploads' };
+const exhaustedKey = endpoint => 'yt_quota_exhausted' + (!CLOUD && BUCKET[endpoint] ? '_' + BUCKET[endpoint] : '');
+function markExhausted(endpoint) {
+  setSetting(exhaustedKey(endpoint), quotaDay());
+  if (CLOUD || !BUCKET[endpoint]) quotaHooks.exhausted?.(quotaDay());
+}
+
 // Published quota costs (units) for the endpoints this app uses.
+// The hosted service shares one Google project between every account, so there a search still weighs 100 of the
+// platform's units: that keeps all accounts together under Google's 100 searches a day.
 export const COST = {
   'channels.list': 1,
   'videos.list': 1,
@@ -35,7 +49,8 @@ export const COST = {
   'playlists.list': 1,
   'playlists.insert': 50,
   'playlistItems.insert': 50,
-  'search.list': 100,
+  'search.list': CLOUD ? 100 : 1,
+  'videos.insert': 1,
   'commentThreads.list': 1,
   'comments.list': 1,
   'comments.insert': 50,
@@ -102,10 +117,18 @@ export function logApi({ api, endpoint, units, cached, ms, ok = 1 }) {
 
 export function quotaToday() {
   const day = quotaDay();
-  const row = db.prepare("SELECT COALESCE(SUM(units),0) AS units, COUNT(*) AS calls, SUM(cached) AS cached FROM api_log WHERE day = ? AND api = 'data'").get(day);
+  // searches and uploads are counted by call in their own buckets (self-hosted); everything else by units
+  const own = CLOUD ? ['videos.insert'] : Object.keys(BUCKET);
+  const row = db.prepare(`SELECT COALESCE(SUM(CASE WHEN endpoint IN (${own.map(() => '?').join(',')}) THEN 0 ELSE units END),0) AS units, COUNT(*) AS calls, SUM(cached) AS cached FROM api_log WHERE day = ? AND api = 'data'`).get(...own, day);
+  const bucket = name => {
+    const endpoint = Object.keys(BUCKET).find(e => BUCKET[e] === name);
+    const used = db.prepare("SELECT COUNT(*) AS n FROM api_log WHERE day = ? AND api = 'data' AND endpoint = ? AND cached = 0").get(day, endpoint).n;
+    const limit = BUCKET_LIMIT[name](), out = getSetting('yt_quota_exhausted_' + name, '') === day;
+    return { used, limit, remaining: out ? 0 : Math.max(0, limit - used), exhausted: out };
+  };
   const limit = Number(getSetting('yt_quota_limit', 10000));
   const exhausted = getSetting('yt_quota_exhausted', '') === day; // Google said "no more today" (other apps on the same project count too)
-  return { day, units: row.units, calls: row.calls, cached: row.cached || 0, limit, remaining: exhausted ? 0 : Math.max(0, limit - row.units), exhausted, resetsInMinutes: Math.round(msUntilQuotaReset() / 60000) };
+  return { day, units: row.units, calls: row.calls, cached: row.cached || 0, limit, remaining: exhausted ? 0 : Math.max(0, limit - row.units), exhausted, search: bucket('search'), uploads: bucket('uploads'), resetsInMinutes: Math.round(msUntilQuotaReset() / 60000) };
 }
 
 export function quotaHistory(days = 14) {
@@ -113,9 +136,15 @@ export function quotaHistory(days = 14) {
     FROM api_log WHERE api = 'data' GROUP BY day ORDER BY day DESC LIMIT ?`).all(days);
 }
 
-function assertQuota(units, { essential = false } = {}) {
+function assertQuota(units, { essential = false, endpoint = '' } = {}) {
   quotaHooks.check?.(units, { essential });
   const q = quotaToday();
+  const name = CLOUD ? null : BUCKET[endpoint];
+  if (name) {
+    const b = q[name];
+    if (b.remaining < 1) throw new YouTubeError(`YouTube allows ${b.limit} ${BUCKET_WORD[name]} a day through its API and today's are used (${b.used} of ${b.limit}). It resets at midnight Pacific (in about ${Math.ceil(q.resetsInMinutes / 60)} h).`, { status: 429, reason: 'quotaGuard' });
+    return;
+  }
   if (q.exhausted) throw new YouTubeError(`YouTube says today's API quota is used up. It resets at midnight Pacific (in about ${Math.ceil(q.resetsInMinutes / 60)} h); scheduled work picks up again then.`, { status: 429, reason: 'quotaGuard' });
   // the reserve is kept for essential calls (scheduled uploads, autopilot reverts), so research can't starve them
   const reserve = essential ? 0 : Number(getSetting('yt_quota_reserve', 500));
@@ -142,7 +171,7 @@ export async function ytGet(endpoint, params = {}, { ttl = 3600, channelId = nul
     const hit = cacheGet(key);
     if (hit) { logApi({ api: 'data', endpoint, units: 0, cached: 1 }); return hit; }
   }
-  assertQuota(units, { essential });
+  assertQuota(units, { essential, endpoint });
   const url = new URL(`${BASE}/${resource}`);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
   const headers = { Accept: 'application/json' };
@@ -160,7 +189,7 @@ export async function ytGet(endpoint, params = {}, { ttl = 3600, channelId = nul
   if (!res.ok) {
     logApi({ api: 'data', endpoint, units, cached: 0, ms, ok: 0 });
     const reason = reasonOf(body);
-    if (QUOTA_REASONS.has(reason)) { setSetting('yt_quota_exhausted', quotaDay()); quotaHooks.exhausted?.(quotaDay()); }
+    if (QUOTA_REASONS.has(reason)) markExhausted(endpoint);
     throw new YouTubeError(body?.error?.message || `YouTube API error ${res.status}`, { status: res.status, reason, endpoint });
   }
   logApi({ api: 'data', endpoint, units, cached: 0, ms });
@@ -175,7 +204,7 @@ export async function ytWrite(endpoint, { method = 'POST', params = {}, json = n
   if (!channelId) throw new YouTubeError('Write operations need an owned, authorized channel.', { status: 401 });
   const [resource] = endpoint.split('.');
   const units = COST[endpoint] ?? 50;
-  assertQuota(units, { essential });
+  assertQuota(units, { essential, endpoint });
   const url = new URL(`${BASE}/${resource}`);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
   const headers = { Authorization: `Bearer ${await getAccessToken(channelId)}`, Accept: 'application/json' };
@@ -189,7 +218,7 @@ export async function ytWrite(endpoint, { method = 'POST', params = {}, json = n
   if (!res.ok) {
     logApi({ api: 'data', endpoint, units, cached: 0, ms, ok: 0 });
     const reason = reasonOf(out);
-    if (QUOTA_REASONS.has(reason)) { setSetting('yt_quota_exhausted', quotaDay()); quotaHooks.exhausted?.(quotaDay()); }
+    if (QUOTA_REASONS.has(reason)) markExhausted(endpoint);
     throw new YouTubeError(out?.error?.message || `YouTube API error ${res.status}`, { status: res.status, reason, endpoint });
   }
   logApi({ api: 'data', endpoint, units, cached: 0, ms });
