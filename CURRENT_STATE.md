@@ -1,6 +1,7 @@
 # CURRENT_STATE — TubeDesk
 
 ## Recent changes
+- 2026-12-28 · reel-agent-youtube-shorts · Each daily reel is also queued as a YouTube Short on its linked channel at the same time (youtubeShorts, default on); avatarDays opens chosen weekdays' reels with the HeyGen avatar speaking the hook. igagent tests 15/15.
 - 2026-12-28 · ext-icon · Chrome Web Store rejected the extension (Red Nickel: icon looked like YouTube's). Extension 1.4.1: new three-bar icon, panel/popup logo and yellow buttons, no play triangle or YouTube red.
 - 2026-12-28: YouTube quota now follows Google's current rules: uploads and searches each have their own allowance of 100 a day (1 unit each) instead of 1,600 and 100 units from the shared 10,000. TubeDesk no longer stops uploads after six a day.
 - 2026-12-28 · ext-store-id · TubeDesk for YouTube submitted to the Chrome Web Store (LLCreativity LLC, ID ojfhckbieeblidohphhmfdpmjcldgfbe, pending review); Dockerfile sets TUBEDESK_EXTENSION_IDS to it.

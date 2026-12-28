@@ -85,6 +85,10 @@ registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN form
 registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN brand_mark TEXT'); } catch { /* already there */ } }); // vertical brand text on diagram reels (default @username)
 registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN keyword_replies_json TEXT'); } catch { /* already there */ } }); // [{match, dm, reply, fallback}]: fixed replies for comments with a keyword (e.g. "STEPS")
 registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN replies_only INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ } }); // keyword replies run even when the daily reel is off
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN youtube_shorts INTEGER NOT NULL DEFAULT 1'); } catch { /* already there */ } }); // also post each reel as a YouTube Short on the linked channel
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_runs ADD COLUMN yt_queue_id INTEGER'); } catch { /* already there */ } });
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_accounts ADD COLUMN avatar_days TEXT'); } catch { /* already there */ } }); // weekdays (0=Sun…6=Sat, by publish day) whose reel opens with the HeyGen avatar speaking the hook
+registerSchema(h => { try { h.exec('ALTER TABLE igagent_runs ADD COLUMN yt_url TEXT'); } catch { /* already there */ } });
 
 // A run still marked running when TubeDesk starts was cut off by a restart: close it so the account is not blocked.
 registerSchema(h => { h.prepare("UPDATE igagent_runs SET status = 'failed', error = 'Interrupted: TubeDesk restarted while this reel was being made.', updated_at = datetime('now') WHERE status = 'running'").run(); });
@@ -101,6 +105,9 @@ const deps = {
   frame: async o => (await import('./render.js')).frame(o),
   diagram: async (spec, o) => { const ren = await import('./render.js'); return (await import('./diagramreel.js')).renderDiagram(spec, { ...o, ffmpeg: ren.ffmpegPath(), chrome: getSetting('chrome_path') || undefined }); },
   enqueue: async o => (await import('./clips.js')).enqueue(o),
+  ytAuthorized: async ch => (await import('../youtube/oauth.js')).isAuthorized(ch),
+  avatarClip: async ({ audio }) => { const r = await (await import('./avatar.js')).create({ audio, aspectRatio: '9:16', wait: true }); if (!r?.file || r.status !== 'completed') throw err(`avatar video ${r?.status || 'failed'}${r?.error ? ': ' + r.error : ''}`, 502); return r.file; },
+  cutAudio: async ({ file, from = 0, to, output }) => { const ren = await import('./render.js'); const { execFileSync } = await import('node:child_process'); execFileSync(ren.ffmpegPath(), ['-y', '-loglevel', 'error', '-ss', String(from), '-to', String(to), '-i', file, '-c:a', 'libmp3lame', '-q:a', '2', output]); return output; },
   processQueue: async () => (await import('./clips.js')).processQueue(),
   syncOwn: async () => (await import('./igwatch.js')).syncMedia({ limit: 30 }),
   discover: async u => (await import('./social.js')).syncAccount(u),
@@ -154,11 +161,13 @@ function ensureCfg(username) {
   db.prepare('INSERT INTO igagent_accounts (username) VALUES (?) ON CONFLICT(username) DO NOTHING').run(username);
   return cfgRow(username);
 }
+const DOWS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const avatarDays = c => String(c?.avatar_days || '').split(',').filter(x => x !== '').map(Number).filter(n => n >= 0 && n <= 6).map(n => DOWS[n]);
 const DEFAULT_PALETTE = { bg: '#101318', accent: '#c6ff3d', text: '#ffffff', muted: '#9aa3b2' };
 const pubCfg = c => c && ({
   username: c.username, enabled: !!c.enabled, niche: c.niche, audience: c.audience, voice: c.voice, style: c.style,
   keywords: J(c.keywords_json, []), watch: J(c.watch_json, []), palette: { ...DEFAULT_PALETTE, ...J(c.palette_json, {}) },
-  postTime: c.post_time || settings().postTime, postTimeIsDefault: !c.post_time, voiceId: c.voice_id || null, format: c.format === 'diagram' ? 'diagram' : 'cards', brandMark: c.brand_mark || null, replies: !!c.replies, repliesOnly: !!c.replies_only, keywordReplies: J(c.keyword_replies_json, []), fiction: !!c.fiction, repliesError: c.replies_error || null,
+  postTime: c.post_time || settings().postTime, postTimeIsDefault: !c.post_time, voiceId: c.voice_id || null, format: c.format === 'diagram' ? 'diagram' : 'cards', brandMark: c.brand_mark || null, replies: !!c.replies, repliesOnly: !!c.replies_only, keywordReplies: J(c.keyword_replies_json, []), fiction: !!c.fiction, repliesError: c.replies_error || null, youtubeShorts: c.youtube_shorts !== 0, avatarDays: avatarDays(c),
   instagramResearch: c.discovery_ok === null || c.discovery_ok === undefined ? 'not checked yet' : c.discovery_ok ? 'working' : 'not available on this login type (research uses your own winners + YouTube Shorts outliers)',
   bootstrappedAt: c.bootstrapped_at, updatedAt: c.updated_at,
 });
@@ -194,6 +203,12 @@ export function configure(sel, body = {}) {
   if (b.voiceId !== undefined) set.voice_id = String(b.voiceId || '').trim().slice(0, 80) || null;
   if (b.format !== undefined) { if (b.format && !['cards', 'diagram'].includes(b.format)) throw err("format must be 'cards' or 'diagram'."); set.format = b.format || null; }
   if (b.repliesOnly !== undefined) set.replies_only = b.repliesOnly ? 1 : 0;
+  if (b.youtubeShorts !== undefined) set.youtube_shorts = b.youtubeShorts ? 1 : 0;
+  if (b.avatarDays !== undefined) {
+    const list = (Array.isArray(b.avatarDays) ? b.avatarDays : String(b.avatarDays || '').split(',')).map(d => String(d).trim().toLowerCase().slice(0, 3)).filter(Boolean);
+    const bad = list.filter(d => !DOWS.includes(d)); if (bad.length) throw err(`avatarDays: use mon, tue, wed, thu, fri, sat or sun (got ${bad.join(', ')}).`);
+    set.avatar_days = [...new Set(list.map(d => DOWS.indexOf(d)))].sort().join(',') || null;
+  }
   if (b.keywordReplies !== undefined) set.keyword_replies_json = JSON.stringify(cleanKeywordRules(b.keywordReplies));
   if (b.brandMark !== undefined) set.brand_mark = String(b.brandMark || '').trim().slice(0, 40) || null;
   if (b.postTime !== undefined) { if (b.postTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(b.postTime))) throw err('postTime must be HH:MM (24-hour, local time).'); set.post_time = b.postTime || null; }
@@ -207,7 +222,7 @@ const getRun = id => db.prepare('SELECT * FROM igagent_runs WHERE id = ?').get(i
 const pubRun = r => r && ({
   id: r.id, account: '@' + r.username, day: r.day, status: r.status, stage: r.stage, topic: r.topic, hook: r.hook,
   strategy: J(r.strategy_json, null), script: J(r.script_json, null), factCheck: J(r.factcheck_json, null), frameCheck: J(r.framecheck_json, null),
-  file: r.file, cover: r.cover, caption: r.caption, publishAt: r.publish_at, mediaId: r.media_id, permalink: r.permalink,
+  file: r.file, cover: r.cover, caption: r.caption, publishAt: r.publish_at, mediaId: r.media_id, permalink: r.permalink, youtubeUrl: r.yt_url || null,
   views: r.views, baseline: r.baseline, x: r.x, verdict: r.verdict, reviewedAt: r.reviewed_at,
   log: r.log ? r.log.trim().split('\n').slice(-40) : [], error: r.error, createdAt: r.created_at, updatedAt: r.updated_at,
 });
@@ -481,6 +496,10 @@ export function buildTimeline({ scenes, times, images = [], palette = DEFAULT_PA
   return { width: W, height: H, fps: 30, duration: total, loudness: -14, background: P.bg, tracks, output };
 }
 
+/** The finished reel with the avatar clip laid full-screen over its opening (its own sound off: the reel already carries the same voice). */
+export function avatarOverlay({ base, avatar, start = 0, length, output }) {
+  return { width: 1080, height: 1920, fps: 30, loudness: -14, tracks: [{ type: 'video', src: base, start: 0 }, { type: 'video', src: avatar, start, duration: length, audio: false, fit: 'cover', focus: [0.5, 0.3] }], output };
+}
 /** Final mix for a diagram reel: the silent diagram video + voice + soft hits on each step. */
 export function diagramTimeline({ silent, voice, spec, palette = DEFAULT_PALETTE, output, VO = 0.3 }) {
   const tracks = [{ type: 'video', src: silent, start: 0, audio: false }, { type: 'audio', src: voice, start: VO, volume: 1 }];
@@ -559,6 +578,16 @@ export function nextPublishAt(postTime, nowMs = deps.now()) {
 }
 
 // ---------- the daily reel ----------
+/** Title/description for the YouTube copy of a reel: the spoken hook as the title (≤ 100 chars with #shorts), the caption as the description. */
+export function ytShortParams({ file, channelId, hook, headline, caption, keywords = [] }) {
+  let base = String(hook || headline || String(caption || '').split('\n')[0] || 'Short').replace(/\s+/g, ' ').trim();
+  if (base.length > 88) base = base.slice(0, 87).replace(/\s+\S*$/, '') + '…';
+  const title = `${base} #shorts`;
+  const description = `${String(caption || '').trim()}\n\nVoiced by the creator's AI voice clone.`.trim().slice(0, 4900);
+  const tags = ['shorts', ...keywords.map(k => String(k).trim()).filter(Boolean)].slice(0, 12);
+  return { file, channelId, title, description, tags, privacy: 'private', containsSyntheticMedia: true };
+}
+
 export async function makeReel(sel, { force = false, brief = null } = {}) {
   const row = rowFor(sel); const u = uname(row);
   let cfg = ensureCfg(u);
@@ -612,6 +641,17 @@ export async function makeReel(sel, { force = false, brief = null } = {}) {
       const toks = sc.text.split(/\s+/).filter(Boolean); // captions keep the script's punctuation and casing
       if (vo.words?.length === toks.length) vo.words = vo.words.map((w, i) => ({ ...w, word: toks[i] }));
       const times = sceneTimes(sc.scenes, vo.words || [], duration);
+      // avatar days: the HeyGen avatar speaks the hook (scene 1) full-screen, lip-synced to the same voice track
+      let avatar = null;
+      const pubDow = slots.localParts(Date.parse(nextPublishAt(cfg.post_time || settings().postTime))).dow;
+      if (avatarDays(cfg).includes(DOWS[pubDow]) && vo.file && times[0]?.end > 0.5) {
+        stage('avatar');
+        try {
+          const hookAudio = await deps.cutAudio({ file: vo.file, from: 0, to: +times[0].end.toFixed(2), output: path.join(dir, `hook-${id}.mp3`) });
+          avatar = { file: await deps.avatarClip({ audio: hookAudio }), length: +times[0].end.toFixed(2) };
+          log(`avatar hook ready (${avatar.length}s)`);
+        } catch (e) { log(`avatar skipped: ${e.message}`); }
+      }
       stage('visuals');
       const diagram = cfg.format === 'diagram' && sc.scenes.some(s => s.node);
       sc.images = diagram ? [] : await makeImages(sc, cfg, dir, log);
@@ -619,12 +659,18 @@ export async function makeReel(sel, { force = false, brief = null } = {}) {
       const output = path.join(dir, `reel-${id}.mp4`);
       const groups = vo.words?.length ? captionGroups(vo.words) : (vo.groups || []);
       const build = () => buildTimeline({ scenes: sc.scenes, times, images: sc.images, palette: P, handle: u, voice: vo.file, groups, duration, output });
-      const renderReel = async () => {
+      const renderBase = async () => {
         if (!diagram) return deps.render(build());
         const spec = diagramSpec({ sc, times, words: vo.words || [], groups, duration, palette: P, brand: cfg.brand_mark || '@' + u });
         const silent = path.join(dir, `diagram-${id}.mp4`);
         await deps.diagram(spec, { output: silent, log });
         return deps.render(diagramTimeline({ silent, voice: vo.file, spec, palette: P, output }));
+      };
+      const renderReel = async () => {
+        await renderBase();
+        if (!avatar) return output;
+        const base = path.join(dir, `base-${id}.mp4`); fs.renameSync(output, base);
+        return deps.render(avatarOverlay({ base, avatar: avatar.file, start: diagram ? 0.3 : 0, length: avatar.length, output }));
       };
       stage('render');
       await renderReel();
@@ -662,6 +708,14 @@ export async function makeReel(sel, { force = false, brief = null } = {}) {
       const q = await deps.enqueue({ platform: 'instagram', channelId: row.channel_id || null, publishAt, runAt: publishAt, params: { kind: 'reel', file: output, caption: cc.caption, cover, account: row.account_id } });
       upd(id, { status: 'queued', stage: 'queued', cover, caption: cc.caption, queue_id: q?.id ?? null, publish_at: publishAt });
       log(`queued for ${publishAt}`);
+      // the same reel as a YouTube Short on the brand's channel, public at the same time (uploaded early as private + publishAt)
+      if (cfg.youtube_shorts !== 0 && row.channel_id && await deps.ytAuthorized(row.channel_id)) {
+        const yt = ytShortParams({ file: output, channelId: row.channel_id, hook: plan.hook, headline: sc.headline, caption: cc.caption, keywords: J(cfg.keywords_json, []) });
+        const runAt = new Date(Date.parse(publishAt) - 90 * 60e3).toISOString();
+        const yq = await deps.enqueue({ platform: 'youtube', channelId: row.channel_id, publishAt, runAt, params: yt });
+        upd(id, { yt_queue_id: yq?.id ?? null });
+        log(`YouTube Short queued for ${publishAt}: "${yt.title}"`);
+      } else if (cfg.youtube_shorts !== 0 && row.channel_id) log('YouTube Short skipped: the linked channel is not signed in (Channels → Connect with Google)');
       return { account: '@' + u, ...pubRun(getRun(id)) };
     });
   } catch (e) {
@@ -735,6 +789,7 @@ export function cancel(id) {
   if (r.queue_id) db.prepare("UPDATE publish_queue SET status = 'cancelled', note = 'Cancelled by the Instagram agent' WHERE id = ? AND status = 'waiting'").run(r.queue_id);
   const q = r.queue_id ? db.prepare('SELECT status FROM publish_queue WHERE id = ?').get(r.queue_id) : null;
   if (q && q.status !== 'cancelled') throw err(`too late: the post is already ${q.status}.`);
+  if (r.yt_queue_id) db.prepare("UPDATE publish_queue SET status = 'cancelled', note = 'Cancelled by the Instagram agent' WHERE id = ? AND status = 'waiting'").run(r.yt_queue_id);
   upd(r.id, { status: 'cancelled', stage: 'cancelled' });
   return pubRun(getRun(r.id));
 }
@@ -753,6 +808,12 @@ export function settle() {
       upd(r.id, { status: 'failed', stage: 'publish', error: q.error || `publish ${q.status}` });
       out.push({ run: r.id, failed: q.error });
     } else if (q.publish_at && q.publish_at !== r.publish_at) upd(r.id, { publish_at: q.publish_at }); // moved to another slot
+  }
+  for (const r of db.prepare("SELECT * FROM igagent_runs WHERE yt_queue_id IS NOT NULL AND yt_url IS NULL AND status IN ('queued', 'posted', 'failed')").all()) {
+    const q = db.prepare('SELECT status, result_json, error FROM publish_queue WHERE id = ?').get(r.yt_queue_id);
+    if (!q) continue;
+    if (q.status === 'done') { const res = J(q.result_json, {}); const url = res.url || (res.id ? `https://youtu.be/${res.id}` : null); if (url) { upd(r.id, { yt_url: url }); logTo(r.id)(`YouTube Short uploaded: ${url}`); out.push({ run: r.id, youtube: url }); } }
+    else if (q.status === 'failed' || q.status === 'cancelled') { upd(r.id, { yt_url: `failed: ${String(q.error || q.status).slice(0, 200)}` }); logTo(r.id)(`YouTube Short ${q.status}: ${q.error || ''}`); out.push({ run: r.id, youtubeFailed: q.error }); }
   }
   return out;
 }
