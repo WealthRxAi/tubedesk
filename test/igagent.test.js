@@ -265,3 +265,58 @@ test('keyword replies: STEPS gets the DM + short public reply, falls back to a p
   agent.configure('wealthrx.ai', { repliesOnly: false, keywordReplies: [] });
   assert.equal((await agent.replyFor('wealthrx.ai')).skipped, 'replies off', 'reel off and no keyword rules → nothing runs');
 });
+
+test('each reel is also queued as a YouTube Short on the linked channel, unless switched off', async () => {
+  agent._setDeps({ ytAuthorized: async ch => ch === 'UC1' });
+  const before = queued.length;
+  const r = await agent.makeReel('salstack.ai', { force: true });
+  assert.equal(r.status, 'queued', r.error || '');
+  const mine = queued.slice(before);
+  const ig = mine.find(q => q.platform === 'instagram'), yt = mine.find(q => q.platform === 'youtube');
+  assert.ok(ig && yt, JSON.stringify(mine.map(q => q.platform)));
+  assert.equal(yt.channelId, 'UC1');
+  assert.equal(yt.publishAt, ig.publishAt, 'public at the same time as the reel');
+  assert.equal(Date.parse(yt.publishAt) - Date.parse(yt.runAt), 90 * 60e3, 'uploaded 90 minutes early as private + publishAt');
+  assert.match(yt.params.title, /#shorts$/); assert.ok(yt.params.title.length <= 100);
+  assert.equal(yt.params.file, ig.params.file);
+  assert.equal(yt.params.containsSyntheticMedia, true);
+  assert.equal(yt.params.privacy, 'private');
+  assert.ok(agent.status().accounts.find(a => a.username === 'salstack.ai').youtubeShorts);
+  agent.configure('salstack.ai', { youtubeShorts: false });
+  const b2 = queued.length;
+  await agent.makeReel('salstack.ai', { force: true });
+  assert.ok(!queued.slice(b2).some(q => q.platform === 'youtube'), 'switched off: Instagram only');
+  agent.configure('salstack.ai', { youtubeShorts: true });
+  const long = agent.ytShortParams({ file: 'f', channelId: 'UC1', hook: 'word '.repeat(40), caption: 'c' });
+  assert.ok(long.title.length <= 100 && long.title.endsWith(' #shorts'), long.title);
+});
+
+test('avatar days: the hook opens with the avatar on chosen weekdays only; a failed avatar never blocks the reel', async () => {
+  const made = [], renders = [];
+  agent._setDeps({
+    cutAudio: async ({ output, to }) => { made.push(['cut', to]); fs.writeFileSync(output, 'mp3'); return output; },
+    avatarClip: async () => { made.push(['avatar']); const f = path.join(dir, 'av.mp4'); fs.writeFileSync(f, 'mp4'); return f; },
+    render: async spec => { renders.push(spec); fs.mkdirSync(path.dirname(spec.output), { recursive: true }); fs.writeFileSync(spec.output, 'mp4'); return spec.output; },
+  });
+  assert.throws(() => agent.configure('salstack.ai', { avatarDays: ['funday'] }), /avatarDays/);
+  agent.configure('salstack.ai', { avatarDays: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] });
+  assert.equal(agent.status().accounts.find(a => a.username === 'salstack.ai').avatarDays.length, 7);
+  const r = await agent.makeReel('salstack.ai', { force: true });
+  assert.equal(r.status, 'queued', r.error || '');
+  assert.deepEqual(made.map(m => m[0]), ['cut', 'avatar']);
+  const ov = renders.find(s => s.tracks.filter(t => t.type === 'video').length === 2);
+  assert.ok(ov, 'an overlay render with the avatar on top');
+  const av = ov.tracks[1];
+  assert.equal(av.audio, false); assert.equal(av.duration, made[0][1], 'avatar covers exactly the hook');
+  assert.ok(r.log.some(l => /avatar hook ready/.test(l)));
+  // avatar fails → reel still queued without it
+  agent._setDeps({ avatarClip: async () => { throw new Error('Insufficient credit'); } });
+  const r2 = await agent.makeReel('salstack.ai', { force: true });
+  assert.equal(r2.status, 'queued');
+  assert.ok(r2.log.some(l => /avatar skipped: Insufficient credit/.test(l)));
+  // no avatar days → no avatar call
+  agent.configure('salstack.ai', { avatarDays: [] });
+  made.length = 0;
+  await agent.makeReel('salstack.ai', { force: true });
+  assert.equal(made.length, 0);
+});
