@@ -316,7 +316,8 @@ test('publishing: contract, validation, YouTube upload job, Instagram reel job',
   const guide = await fetch(base + '/api/agent').then(r => r.text());
   assert.ok(guide.includes('POST /api/publish/youtube'));
   const st = await ok('/publish/status');
-  assert.equal(st.youtube.uploadCostUnits, 1600);
+  assert.equal(st.youtube.uploadCostUnits, 1);
+  assert.equal(st.youtube.uploadLimit, 100);
   // validation
   let r = await api('/publish/youtube', { method: 'POST', body: { title: 'x' } });
   assert.equal(r.status, 400); assert.ok(/file is required/.test(r.json.error));
@@ -336,7 +337,8 @@ test('publishing: contract, validation, YouTube upload job, Instagram reel job',
   assert.ok(calls.some(c => c.path.endsWith('/upload/thumbnails/set')));
   assert.ok(job.log.some(l => /thumbnail set/.test(l)));
   const list = await ok('/publish/jobs?platform=youtube'); assert.equal(list[0].id, job.id);
-  const quota = await ok('/quota'); assert.ok(quota.today.units >= 1650, 'upload units logged: ' + quota.today.units);
+  const quota = await ok('/quota'); assert.ok(quota.today.uploads.used >= 1, 'upload counted in its own bucket: ' + JSON.stringify(quota.today.uploads));
+  assert.ok(quota.today.units < 1600, 'an upload no longer eats the shared units: ' + quota.today.units);
   // instagram: not configured → 400; configure (public_base_url so no tunnel) → publish
   r = await api('/publish/instagram', { method: 'POST', body: { file: vid, caption: 'hi' } });
   assert.equal(r.status, 400); assert.ok(/not configured/.test(r.json.error));

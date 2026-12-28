@@ -773,7 +773,7 @@ PUBLISH A VIDEO TO YOUTUBE
   {"file":"/abs/path/video.mp4","title":"…","description":"…","tags":["a","b"],"privacy":"public","thumbnail":"/abs/path/cover.jpg","containsSyntheticMedia":true}
   → {"id":"…","status":"done","url":"https://youtu.be/VIDEO_ID", "log":[…]}   (status "failed" + "error" on problems)
   Schedule instead of publishing now: "privacy":"private","publishAt":"2026-11-02T14:00:00Z"
-  Cost: 1,600 API units per upload out of the free 10,000/day. GET /api/publish/status shows uploadsLeftToday.
+  Google allows 100 uploads a day per project, apart from the 10,000 daily units. GET /api/publish/status shows uploadsLeftToday.
 
 PUBLISH A REEL / IMAGE TO INSTAGRAM
   POST /api/publish/instagram?wait=1
