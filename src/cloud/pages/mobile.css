@@ -37,3 +37,9 @@ body { overflow-x: clip; }
 .pwa-card .pwa-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; background: none; color: #fff; font-size: 26px; line-height: 1; cursor: pointer; border-radius: 10px; }
 .pwa-card .pwa-share { vertical-align: -3px; margin: 0 2px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media print { .pwa-card { display: none !important; } }
+
+@media (max-width: 700px) {
+  .askbox, .askform { flex-direction: column; align-items: stretch; }
+  .chat .turn .q { max-width: 92%; }
+  .chat .turn .a { max-width: 100%; }
+}

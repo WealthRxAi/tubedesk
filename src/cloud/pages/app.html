@@ -24,7 +24,7 @@
 <nav class="side" aria-label="TubeDesk">
   <a class="brand" href="#/">TubeDesk</a>
   <div class="grp"><span>How am I doing?</span>
-    <a href="#/">Your channel</a><a href="#/week">This week</a><a href="#/charts">Growth charts</a><a href="#/growth">Channel report</a></div>
+    <a href="#/">Your channel</a><a href="#/ask">Ask TubeDesk</a><a href="#/week">This week</a><a href="#/charts">Growth charts</a><a href="#/growth">Channel report</a></div>
   <div class="grp"><span>What should I make?</span>
     <a href="#/next">What to make next</a><a href="#/research">Research across YouTube</a><a href="#/lookup">Look up a channel</a><a href="#/changes-seen">Competitor changes</a></div>
   <div class="grp"><span>What should I fix?</span>
@@ -44,6 +44,7 @@
     <div class="menu">
       <button id="more" aria-expanded="false" aria-controls="sheet">More</button>
       <div class="sheet" id="sheet" hidden>
+        <a href="#/ask">Ask TubeDesk</a>
         <a href="#/research">Research across YouTube</a>
         <a href="#/shorts">Shorts and thumbnails</a>
         <a href="#/week">This week</a>
@@ -66,6 +67,10 @@
   <div id="banner"></div>
   <div id="home" hidden>
     <div class="hello"><h1 id="hello"></h1><p id="standing"></p></div>
+    <form class="askbox" id="askbox" aria-label="Ask TubeDesk">
+      <input type="text" id="askbox-q" maxlength="500" placeholder="Ask TubeDesk anything about your channel" aria-label="Ask TubeDesk about your channel">
+      <button class="button" type="submit">Ask</button>
+    </form>
     <nav class="asks" aria-label="What do you want to do?">
       <button class="ask" data-go="#/next">What should I make next?<small>Keywords and idea material</small></button>
       <button class="ask" data-go="#/growth">Why isn't my channel growing?<small>Your report, with fixes</small></button>

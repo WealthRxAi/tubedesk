@@ -513,6 +513,7 @@ async function showApps() {
     h('h2', {}, 'Use TubeDesk inside ChatGPT or Claude'),
     h('p', { class: 'sub' }, 'In ChatGPT or Claude, TubeDesk checks titles and descriptions you paste into the chat and says what to change.'),
     h('div', { class: 'notice' }, 'The connector cannot see or change anything on YouTube. Google does not allow apps that use its sign-in to pass YouTube data to AI apps, so your channel\'s numbers, fixes, tests and comments stay here in TubeDesk.'),
+    h('div', { class: 'card' }, h('span', { class: 'kind' }, 'Want to chat about your channel?'), h('h3', {}, 'Ask TubeDesk answers from your own numbers, right here.'), h('a', { class: 'button small go', href: '#/ask' }, 'Ask TubeDesk')),
     h('ol', { class: 'steps' }, h('li', {}, 'In your AI app, open the settings for connectors (ChatGPT calls them apps or plugins) and choose to add a custom one.'), h('li', {}, 'Paste this address:'), ),
     h('code', { class: 'addr' }, addr), copy,
     h('ol', { class: 'steps', start: '3', style: 'margin-top:12px' }, h('li', {}, 'Approve the connection on the TubeDesk screen that opens.'), h('li', {}, 'Paste a title and ask: "Check this title with TubeDesk."')),
@@ -791,6 +792,8 @@ async function boot() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) { $('#sheet').hidden = true; $('#more').setAttribute('aria-expanded', 'false'); $('#more').focus(); } });
   for (const b of document.querySelectorAll('#signout, .signout')) b.addEventListener('click', async () => { try { await api('/auth/signout', { method: 'POST', body: {} }); } finally { location.href = '/'; } });
   for (const b of document.querySelectorAll('.ask')) b.addEventListener('click', () => { location.hash = b.dataset.go; });
+  // the home screen's question box opens Ask TubeDesk with the question already sent
+  $('#askbox').addEventListener('submit', e => { e.preventDefault(); const q = $('#askbox-q').value.trim(); $('#askbox-q').value = ''; location.hash = q ? `#/ask?q=${enc(q)}` : '#/ask'; });
   $('#channel').addEventListener('change', e => { state.channelId = e.target.value; store.set('td_channel', state.channelId); state.home = null; $('#hello').textContent = ''; route(); });
   view.tabIndex = -1;
   try { await loadMe(); } catch (e) { if (e.status !== 401) fill(view, problem(e)); return; }

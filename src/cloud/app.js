@@ -35,6 +35,7 @@ import { notifyAccount, apnsReady } from './push.js';
 import { withActor, changeHooks } from '../services/changelog.js';
 import * as ops from './ops.js';
 import { shellRoutes } from './shell.js';
+import { askChannel, askOn, cleanQuestion, SUGGESTIONS } from './ask.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = path.join(__dirname, 'pages');
@@ -438,6 +439,28 @@ export function createCloudApp() {
     if (!owned.length) return res.status(404).json({ error: 'No YouTube channel is connected to this account yet.' });
     const id = (owned.find(c => c.id === String(req.query.channel || '')) || owned[0]).id;
     res.json(await runAs(req.account.id, () => weeklySummary(id)));
+  }));
+
+  // Ask TubeDesk: a chat with one of the account's own channels, answered by TubeDesk's own AI inside TubeDesk
+  // (ask.js). No outside AI app sees the channel, and an answer only points to screens; it changes nothing.
+  const askState = account => ({ on: askOn() && !isOff('ask'), used: control.usageGet(account.id, 'ai'), cap: limitsOf(account).aiPerMonth, suggestions: SUGGESTIONS });
+  app.get('/api/app/ask', requireAccount, apiLimit, (req, res) => res.json(askState(req.account)));
+  app.post('/api/app/ask', requireAccount, apiLimit, w(async (req, res) => {
+    if (isOff('ask')) return res.status(503).json({ error: OFF_MESSAGE });
+    if (!askOn()) return res.status(503).json({ error: 'Ask TubeDesk is not switched on yet. Your report and fixes still work as usual.' });
+    if (!cleanQuestion(req.body?.question)) return res.status(400).json({ error: 'Type a question about your channel first.' });
+    const owned = runAs(req.account.id, () => listChannels('owned'));
+    if (!owned.length) return res.status(404).json({ error: 'No YouTube channel is connected to this account yet.' });
+    const id = (owned.find(c => c.id === String(req.body?.channel || '')) || owned[0]).id;
+    try { hit(req.account.id, 'ask'); } catch (e) { if (e.retryAfter) res.setHeader('Retry-After', e.retryAfter); return res.status(429).json({ error: e.message }); }
+    let reply;
+    try { reply = await runAs(req.account.id, () => askChannel({ channelId: id, question: req.body.question, history: req.body.history })); }
+    catch (e) {
+      if (e.status) throw e; // plan budget (402) and plain refusals pass through with their own message
+      console.error('[ask]', e.message);
+      return res.status(503).json({ error: 'TubeDesk\'s AI could not answer just now. Try again in a minute.' });
+    }
+    res.json({ ...reply, ...askState(req.account) });
   }));
 
   // ---------- the owner of the service ----------
