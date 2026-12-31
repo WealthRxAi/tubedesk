@@ -510,6 +510,7 @@ Check a channel
 Type a title. See whether phones cut it off, and what to try instead.
 Check a title
 What each tool checks: channel audit · title checker
+Guides: Why did my YouTube views drop? · Did my title change work? · Find outlier videos
 
 ## Want this for your whole channel?
 
@@ -803,7 +804,7 @@ Start free Check any channel
 
 ## Why not in ChatGPT or Claude?
 
-Google does not allow apps that use its sign-in to pass YouTube data to an outside AI app. TubeDesk follows that rule: its ChatGPT and Claude connector only checks titles and descriptions you paste into the chat. Your channel's numbers stay in TubeDesk, which reads them to you in sentences.
+Google does not allow apps that use its sign-in to pass YouTube data to an outside AI app. TubeDesk follows that rule: its ChatGPT and Claude connector only checks titles and descriptions you paste into the chat. Your channel's numbers stay in TubeDesk, which reads them to you in sentences. For a chat about your channel, use Ask TubeDesk inside the app: type a question like "why did my views drop?" and TubeDesk's own AI answers from your numbers. No outside AI app gets your channel's data.
 
 ## What TubeDesk tells you.
 
@@ -917,6 +918,73 @@ We don't promise more views; nobody honest can. What a log does is stop you gues
 See plans &rarr;
 
 ----
+URL: https://gettubedesk.com/guides/why-did-my-youtube-views-drop.html
+
+Founding price: $6 a month, not $9. Ends January 12.
+
+# Why did my YouTube views drop? Check these 5 things, in this order
+
+By the TubeDesk team · December 30, 2026
+Your views were steady, then they weren't. The natural reaction is to upload more, change your thumbnails, or decide the algorithm hates you. Don't do any of that yet.
+A drop almost always has one main cause, and YouTube Studio already shows you which one. You just have to read the reports in the right order.
+Here is the order we use. Each step rules something out, so stop at the first one that explains the drop.
+
+## 1. Compare the right dates
+
+Open YouTube Studio &rarr; Analytics and set the range to the last 28 days, then compare it with the 28 days before. Short ranges swing for no reason: a single video that did well three weeks ago will make this week look like a collapse.
+Also check the calendar. Late December and the weeks after big holidays change how people watch. If your drop lines up with a holiday week, compare with the same weeks last year before you change anything.
+What it rules out: a “drop” that is really one unusual spike ending.
+
+## 2. Find out where the lost views came from
+
+Go to Analytics &rarr; Content &rarr; Traffic source. YouTube splits your views by where they started: Browse features (home page), Suggested videos, YouTube search, Shorts feed, external sites and so on.
+Look for the one source that shrank the most. That single line tells you what kind of problem you have:
+Browse or Suggested fell: YouTube showed your videos to fewer people, or fewer of them clicked. Go to step 3.
+YouTube search fell: people stopped searching for your topic, or another video now ranks above yours. Search your main keyword in a private window and see who is on top.
+Shorts feed fell: look at how many viewers kept watching versus swiped away (the “viewed vs swiped away” figure on each Short).
+External fell: a link that used to send traffic (a forum post, a newsletter) stopped sending it.
+What it rules out: guessing. You now know which door the viewers stopped coming through.
+
+## 3. Check impressions and click-through rate together
+
+For Browse and Suggested, open Analytics &rarr; Reach and look at two numbers side by side: Impressions (how often YouTube showed your thumbnail) and Impressions click-through rate (how often people clicked).
+Impressions down, CTR about the same: YouTube is showing you less. This usually follows weaker viewer response on recent uploads. Go to step 4.
+Impressions about the same, CTR down: people see your videos but don't click. The packaging (title and thumbnail) is the problem. Fix that first and leave the content alone.
+Both down: start with the recent uploads in step 4.
+
+## 4. Look at your last five uploads, not your whole channel
+
+Open each of your last five videos and compare them with your channel's typical performance (YouTube shows this as a ranking against your recent videos). If one or two recent uploads did far worse than usual, YouTube is reacting to them. Ask what was different: a new topic, a different length, a title that promised something the video didn't deliver.
+Check average view duration and the audience retention graph for those videos. A steep drop in the first 30 seconds means the opening doesn't match what the title and thumbnail promised.
+
+## 5. Rule out the rare causes last
+
+Only after the first four steps, check the things people usually blame first:
+A Community Guidelines strike or limited ads: you would see a notice in Studio.
+A change in your upload schedule: a gap of several weeks often shows up as a slow, steady slide.
+Your audience's interest moving on: if a topic was hot last quarter, the drop may be the topic, not your channel.
+
+## Fix one thing, then wait
+
+Once you know the cause, change one thing: one title, one thumbnail, or the opening of your next video. Then give it about a week before you judge it. If you change three things at once, you will never know which one worked. How to check a title change in 7 days.
+
+## Or let TubeDesk do the check
+
+TubeDesk reads your YouTube Studio data for you and tells you, in plain English, what is happening and the one thing to fix first. It needs no browser extension, nothing changes until you approve it, and any title, tag or description change can be undone in one click. It is free for one channel.
+Check my channel &rarr;
+We do not sell your data, show ads, or use your YouTube data to train AI models. You can remove TubeDesk's access at any time in your Google account settings.
+More free checks: the channel audit, the title checker, and how to find outlier videos in your niche.
+
+## Questions
+
+Q: Is my channel shadowbanned?
+Run the five checks above before you assume it. A Community Guidelines strike or limited ads shows as a notice in YouTube Studio, and the traffic source report shows which kind of view fell.
+Q: Should I delete videos that did badly?
+No. Deleting a video does not fix the cause, and its views are gone for good. Fix the title and thumbnail, or leave it.
+Q: How long does a drop usually last?
+It depends on the cause. A packaging fix can show up within a week; a topic that lost interest won't come back on its own.
+
+----
 URL: https://gettubedesk.com/help.html
 
 Founding price: $6 a month, not $9. Ends January 12.
@@ -939,6 +1007,7 @@ TubeDesk changes nothing on YouTube until you press Apply. Every title, descript
 ## ChatGPT and Claude
 
 The TubeDesk connector for ChatGPT and Claude checks titles and descriptions you paste into the chat. It cannot see or change anything on YouTube: Google does not allow apps that use its sign-in to pass YouTube data to AI apps, so your channel's numbers, fixes, tests and comments stay in TubeDesk.
+To chat with your channel, use Ask TubeDesk. It is inside the TubeDesk app: type a question on your home screen, such as "why did my views drop?", and TubeDesk's own AI answers from your channel's numbers. It can point you to the screen with the fix, where you see the change before anything happens on YouTube.
 In ChatGPT or Claude, open Settings, then Connectors (ChatGPT may call them Apps), and add a custom connector.
 Paste this address: https://app.gettubedesk.com/mcp
 Approve the connection on the TubeDesk screen that opens.
@@ -984,7 +1053,7 @@ Founding price: $6 a month, not $9. Ends January 12.
 
 # Privacy Policy
 
-Last updated 26 December 2026
+Last updated 28 December 2026
 This policy covers the hosted TubeDesk service: the app at app.gettubedesk.com, the TubeDesk connector for ChatGPT and Claude (which checks text you paste and never receives YouTube data), the free tools at app.gettubedesk.com/check and app.gettubedesk.com/title-checker, and this website. TubeDesk is operated by LLCreativity LLC ("we", "us"). If you run the open-source version of TubeDesk on your own computer, your data stays on that computer and we do not receive it.
 
 ## What TubeDesk is
@@ -1029,7 +1098,8 @@ TubeDesk's use and transfer to any other app of information received from Google
 
 ## Artificial intelligence
 
-The hosted service does not send your data to an AI model provider of its own. Reports, fixes and scores are produced by TubeDesk's own code.
+Reports, fixes and scores are produced by TubeDesk's own code.
+TubeDesk's built-in AI (Ask TubeDesk and video ideas). On plans that include it, these answers are written by Anthropic's Claude API, which works for us as a processor. When you ask a question, TubeDesk sends Anthropic your question, the earlier messages of that chat, and a summary of your own channel's data: titles, view and subscriber counts, upload dates, analytics such as impressions and click-through rate, and TubeDesk's own scores. Anthropic returns the answer to TubeDesk and, under its commercial API terms, does not use this data to train its models. The AI cannot change anything on YouTube: an answer can only point you to a screen in TubeDesk where you preview a change and approve it. The chat is kept in your browser tab only; TubeDesk's servers do not store your questions or the answers.
 We do not pass Google user data to AI apps you connect. If you connect ChatGPT or Claude, the TubeDesk connector only checks titles and descriptions you paste into that chat and reads or changes your TubeDesk settings. It cannot read your YouTube channel, analytics or comments and cannot change anything on YouTube. What you type into the AI app is handled by the company that runs it (OpenAI or Anthropic) under its own terms. You can remove the connection at any time on your TubeDesk account page or in the AI app.
 
 ## Services that process data for us
@@ -1040,7 +1110,7 @@ We do not pass Google user data to AI apps you connect. If you connect ChatGPT o
 | Supabase | Storage for encrypted backups
 | Resend | Sending email
 | Stripe | Payments, when paid plans open
-| Anthropic (Claude API, commercial API terms) | Writes video ideas and title suggestions on paid plans from your channel's titles and numbers. Under its commercial API terms Anthropic does not use this data to train its models.
+| Anthropic (Claude API, commercial API terms) | Writes the answers in Ask TubeDesk, video ideas and title suggestions, on plans that include them, from your channel's titles and numbers. Under its commercial API terms Anthropic does not use this data to train its models.
 Each one may use the data only to provide its service to us.
 
 ## Who else we share information with

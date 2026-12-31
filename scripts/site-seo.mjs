@@ -142,7 +142,7 @@ Key facts:
 
 - Website: https://gettubedesk.com. The app: https://app.gettubedesk.com (sign in with Google).
 - Price: new accounts get everything free until January 2, 2027 (accounts made before December 27, 2026: until January 12, 2027). Agency ($49 a month) and Managed ($199 a month per channel) can be bought now. After that, Free stays $0 (1 channel), Creator is $9 a month or $79 a year (5 channels, fixes with undo, A/B title tests, Shorts), and Agency is $49 a month (25 channels, 10 seats). People who join before January 12, 2027 keep Creator at $6 a month.
-- No change reaches YouTube without the user's approval, and one click undoes it. TubeDesk does not pass YouTube data to AI apps such as ChatGPT or Claude.
+- No change reaches YouTube without the user's approval, and one click undoes it. TubeDesk does not pass YouTube data to AI apps such as ChatGPT or Claude. To chat about a channel, Ask TubeDesk inside the app answers from the channel's own numbers.
 - Changes to a channel happen only after the user approves them, and titles, tags and descriptions can be undone in one click.
 - Free tools with no sign-up: a channel check (${APP}/check) and a title checker (${APP}/title-checker).
 - A free, open-source Mac version exists at https://github.com/WealthRxAi/tubedesk.
@@ -153,7 +153,7 @@ ${group('Product', ['index.html', 'features.html', 'analytics.html', 'research.h
 
 ${group('Pricing and comparisons', ['pricing.html', 'compare.html', 'vidiq-alternative.html', 'tubebuddy-alternative.html'])}
 
-${group('Free tools and guides', ['tools.html', 'youtube-channel-audit.html', 'youtube-title-checker.html', 'youtube-title-optimizer.html', 'youtube-analytics-plain-english.html', 'youtube-analytics-chatgpt-claude.html', 'guides/find-outlier-videos.html', 'guides/did-my-title-change-work.html'])}
+${group('Free tools and guides', ['tools.html', 'youtube-channel-audit.html', 'youtube-title-checker.html', 'youtube-title-optimizer.html', 'youtube-analytics-plain-english.html', 'youtube-analytics-chatgpt-claude.html', 'guides/find-outlier-videos.html', 'guides/did-my-title-change-work.html', 'guides/why-did-my-youtube-views-drop.html'])}
 
 ## Optional
 

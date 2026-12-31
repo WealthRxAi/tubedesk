@@ -90,6 +90,26 @@ test('the "did my title change work" guide is published, listed and linked from 
   assert.ok(link - row < 2000, 'the link sits next to the compare table');
 });
 
+test('the "why did my views drop" guide is published with FAQPage, listed, and linked from tools', () => {
+  const f = 'guides/why-did-my-youtube-views-drop.html';
+  const html = read(f);
+  assert.match(html, /<title>Why Did My YouTube Views Drop\? A 5-Step Check \(2027\)<\/title>/);
+  assert.match(html, /<meta name="description" content="Views fell and you don't know why\? Check these five reports in YouTube Studio, in this order, to find the one cause worth fixing before you upload again\.">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/gettubedesk\.com\/guides\/why-did-my-youtube-views-drop\.html">/);
+  assert.match(html, /<h1>Why did my YouTube views drop\? Check these 5 things, in this order<\/h1>/);
+  assert.match(html, /<base href="\/">/);
+  assert.match(html, /"@type":"FAQPage"/);
+  assert.match(html, /"name":"Is my channel shadowbanned\?"/);
+  assert.match(html, /href="https:\/\/app\.gettubedesk\.com\/check\?ref=guide-views-drop"/);
+  for (const l of ['youtube-channel-audit.html', 'youtube-title-checker.html', 'youtube-analytics-plain-english.html', 'guides/find-outlier-videos.html']) {
+    assert.ok(html.includes(`href="${l}"`), 'links ' + l);
+  }
+  assert.ok(urls.includes('https://gettubedesk.com/' + f), 'in sitemap.xml');
+  assert.ok(read('llms.txt').includes('https://gettubedesk.com/' + f), 'in llms.txt');
+  assert.ok(read('llms-full.txt').includes('URL: https://gettubedesk.com/' + f), 'in llms-full.txt');
+  assert.ok(read('tools.html').includes(`href="${f}"`), 'tools.html links it under Guides');
+});
+
 let s;
 before(async () => { s = await boot(5300 + Math.floor(Math.random() * 40)); });
 after(() => s?.stop());
