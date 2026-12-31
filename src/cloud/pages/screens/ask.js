@@ -9,7 +9,17 @@ const keep = {
   set(t) { try { sessionStorage.setItem(KEY(), JSON.stringify(t.slice(-12))); } catch { /* storage blocked: the chat lasts until the page closes */ } },
   clear() { try { sessionStorage.removeItem(KEY()); } catch { /* */ } },
 };
-const paras = text => String(text).split(/\n{2,}|\n(?=[-•*] |\d+\. )/).map(p => p.trim()).filter(Boolean).map(p => h('p', {}, p.replace(/\*\*(.+?)\*\*/g, '$1')));
+// The answer as paragraphs, with "- " lines shown as a real bulleted list and **bold** marks removed.
+const bullet = /^[-•*]\s+/;
+const clean = t => t.replace(/\*\*(.+?)\*\*/g, '$1').trim();
+function paras(text) {
+  const out = []; let list = null;
+  for (const line of String(text).split(/\n+/).map(l => l.trim()).filter(Boolean)) {
+    if (bullet.test(line)) { if (!list) { list = h('ul', {}); out.push(list); } list.append(h('li', {}, clean(line.replace(bullet, '')))); }
+    else { list = null; out.push(h('p', {}, clean(line))); }
+  }
+  return out;
+}
 
 function turnView(t) {
   return h('li', { class: 'turn' },
