@@ -121,3 +121,8 @@ test('the web app has the Ask TubeDesk screen, the home box and the menu links',
   assert.equal(screen.status, 200);
   assert.match(await screen.text(), /\/api\/app\/ask/);
 });
+
+test('the AI asks for a current Claude model, not one Anthropic retired', () => {
+  const model = sent.at(-1)?.body?.model;
+  assert.equal(model, 'claude-sonnet-5-6');
+});
