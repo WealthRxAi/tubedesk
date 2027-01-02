@@ -208,7 +208,7 @@ ${resultsSection(PROOF) || sampleSection()}${quotesSection(PROOF)}  <section cla
     <details><summary>Is TubeDesk free?</summary><p>Yes, to start. New accounts get everything free until January 2, 2027 (accounts made before December 27 keep it until January 12). After that the Free plan stays free for one channel, Creator is $9 a month for five channels, and Agency is $49 a month. People who join before January 12, 2027 keep Creator at $6 a month.</p></details>
     <details><summary>Is TubeDesk a vidIQ or TubeBuddy alternative?</summary><p>Yes. TubeDesk covers channel analytics, research, title, tag and description fixes, A/B title tests and Shorts, for $9 a month instead of vidIQ Boost's $19 (list price on 22 November 2026). It needs no browser extension. See the <a href="compare.html">full comparison</a>.</p></details>
     <details><summary>Can TubeDesk change my channel without asking?</summary><p>No. TubeDesk changes a title, tag or description, or replies to a comment, only after you approve it, and you can undo any title, tag or description change in one click.</p></details>
-    <details><summary>Does TubeDesk work with ChatGPT and Claude?</summary><p>Only for checking titles and descriptions you paste into the chat. TubeDesk does not pass your YouTube data to AI apps: Google does not allow apps that use its sign-in to do that, so your channel's numbers and changes stay in TubeDesk.</p></details>
+    <details><summary>Does TubeDesk work with ChatGPT and Claude?</summary><p>Only for checking titles and descriptions you paste into the chat. TubeDesk does not pass your YouTube data to AI apps: Google does not allow apps that use its sign-in to do that, so your channel's numbers and changes stay in TubeDesk. To ask questions about your channel in a chat, use Ask TubeDesk inside the app: it answers from your own numbers and changes nothing until you approve it.</p></details>
     <details><summary>What does TubeDesk do with my Google data?</summary><p>It reads your channel and YouTube Analytics to explain your numbers. It does not sell your data, show ads, or use your YouTube data to train AI models, and you can remove its access at any time.</p></details>
     </div>
   </section>
@@ -434,6 +434,7 @@ ${hero('Free tools. No sign-up.', 'Two quick checks, no account needed.')}
     </div>
   </section>
   <p class="ap-note">What each tool checks: <a href="youtube-channel-audit.html">channel audit</a> · <a href="youtube-title-checker.html">title checker</a></p>
+  <p class="ap-note">Guides: <a href="guides/why-did-my-youtube-views-drop.html">Why did my YouTube views drop?</a> · <a href="guides/did-my-title-change-work.html">Did my title change work?</a> · <a href="guides/find-outlier-videos.html">Find outlier videos</a></p>
 ${end('Want this for your whole channel?')}` });
 
 // ---------- search pages: one question each, answered with what TubeDesk really does ----------
@@ -600,7 +601,7 @@ ${end()}` });
 
 pages.push({ file: 'youtube-analytics-chatgpt-claude.html', og: 'shots/s-charts.jpg', title: 'Can ChatGPT or Claude read my YouTube analytics? | TubeDesk', crumb: 'YouTube analytics and AI apps', desc: 'Why TubeDesk does not pass your YouTube Analytics to ChatGPT or Claude, and how it explains your numbers in plain sentences instead.', body: `
 ${hero('Your YouTube analytics, in plain sentences.', 'TubeDesk explains your numbers itself, so your YouTube data never has to leave it.', go())}
-${sec('Why not in ChatGPT or Claude?', `<p class="what">Google does not allow apps that use its sign-in to pass YouTube data to an outside AI app. TubeDesk follows that rule: its ChatGPT and Claude connector only checks titles and descriptions you paste into the chat. Your channel's numbers stay in TubeDesk, which reads them to you in sentences.</p>`)}
+${sec('Why not in ChatGPT or Claude?', `<p class="what">Google does not allow apps that use its sign-in to pass YouTube data to an outside AI app. TubeDesk follows that rule: its ChatGPT and Claude connector only checks titles and descriptions you paste into the chat. Your channel's numbers stay in TubeDesk, which reads them to you in sentences. For a chat about your channel, use Ask TubeDesk inside the app: type a question like "why did my views drop?" and TubeDesk's own AI answers from your numbers. No outside AI app gets your channel's data.</p>`)}
 ${sec('What TubeDesk tells you.', specs([
   ['Channel analytics', 'Views, watch time, subscribers and average viewing, from YouTube Analytics.'],
   ['Traffic and searches', 'Where views come from, impressions and click-through, the searches that found you.'],
@@ -696,6 +697,70 @@ pages.push({ file: 'guides/did-my-title-change-work.html', og: 'shots/s-report.j
   <p>TubeDesk logs every change it makes on YouTube: who made it, what changed and when, with undo. Once YouTube has a full week of numbers, the changed videos are compared with the rest of the channel in one sentence you can paste into a report. It's free to try until January 2, 2027 for new accounts, and the Free plan stays $0 for one channel after that.</p>
   <p>We don't promise more views; nobody honest can. What a log does is stop you guessing.</p>
   <p><a class="pill" href="pricing.html?ref=guide-title-change">See plans &rarr;</a></p>
+  </article>` });
+
+// Guide: Marketing's "why did my views drop" article (Google Doc 1AZ1pQL7SxRwT_mhJ8JCYKnMfL_l2zZPR1wGdOGk_4g0, Dec 30).
+// Product lines match index.html and pricing.html (free for one channel, approve first, undo titles/tags/descriptions,
+// the "what we never do" line). Two FAQ answers keep only what YouTube Studio itself shows (no shadowban or deletion claims).
+pages.push({ file: 'guides/why-did-my-youtube-views-drop.html', og: 'shots/s-report.jpg', ogAlt: 'The TubeDesk channel report: a score, three graded parts and what to fix first.', title: 'Why Did My YouTube Views Drop? A 5-Step Check (2027)', crumb: 'Why did my views drop?', desc: 'Views fell and you don\'t know why? Check these five reports in YouTube Studio, in this order, to find the one cause worth fixing before you upload again.', body: `
+  <article class="legal guide">
+  <h1>Why did my YouTube views drop? Check these 5 things, in this order</h1>
+  <p class="byline"><i>By the TubeDesk team &middot; <time datetime="2026-12-30">December 30, 2026</time></i></p>
+  <p class="lead">Your views were steady, then they weren't. The natural reaction is to upload more, change your thumbnails, or decide the algorithm hates you. Don't do any of that yet.</p>
+  <p>A drop almost always has one main cause, and YouTube Studio already shows you which one. You just have to read the reports in the right order.</p>
+  <p>Here is the order we use. Each step rules something out, so stop at the first one that explains the drop.</p>
+
+  <h2>1. Compare the right dates</h2>
+  <p>Open YouTube Studio &rarr; Analytics and set the range to the last 28 days, then compare it with the 28 days before. Short ranges swing for no reason: a single video that did well three weeks ago will make this week look like a collapse.</p>
+  <p>Also check the calendar. Late December and the weeks after big holidays change how people watch. If your drop lines up with a holiday week, compare with the same weeks last year before you change anything.</p>
+  <p><b>What it rules out:</b> a &ldquo;drop&rdquo; that is really one unusual spike ending.</p>
+
+  <h2>2. Find out where the lost views came from</h2>
+  <p>Go to Analytics &rarr; Content &rarr; Traffic source. YouTube splits your views by where they started: Browse features (home page), Suggested videos, YouTube search, Shorts feed, external sites and so on.</p>
+  <p>Look for the one source that shrank the most. That single line tells you what kind of problem you have:</p>
+  <ul>
+    <li><b>Browse or Suggested fell:</b> YouTube showed your videos to fewer people, or fewer of them clicked. Go to step 3.</li>
+    <li><b>YouTube search fell:</b> people stopped searching for your topic, or another video now ranks above yours. Search your main keyword in a private window and see who is on top.</li>
+    <li><b>Shorts feed fell:</b> look at how many viewers kept watching versus swiped away (the &ldquo;viewed vs swiped away&rdquo; figure on each Short).</li>
+    <li><b>External fell:</b> a link that used to send traffic (a forum post, a newsletter) stopped sending it.</li>
+  </ul>
+  <p><b>What it rules out:</b> guessing. You now know which door the viewers stopped coming through.</p>
+
+  <h2>3. Check impressions and click-through rate together</h2>
+  <p>For Browse and Suggested, open Analytics &rarr; Reach and look at two numbers side by side: <b>Impressions</b> (how often YouTube showed your thumbnail) and <b>Impressions click-through rate</b> (how often people clicked).</p>
+  <ul>
+    <li><b>Impressions down, CTR about the same:</b> YouTube is showing you less. This usually follows weaker viewer response on recent uploads. Go to step 4.</li>
+    <li><b>Impressions about the same, CTR down:</b> people see your videos but don't click. The packaging (title and thumbnail) is the problem. Fix that first and leave the content alone.</li>
+    <li><b>Both down:</b> start with the recent uploads in step 4.</li>
+  </ul>
+
+  <h2>4. Look at your last five uploads, not your whole channel</h2>
+  <p>Open each of your last five videos and compare them with your channel's typical performance (YouTube shows this as a ranking against your recent videos). If one or two recent uploads did far worse than usual, YouTube is reacting to them. Ask what was different: a new topic, a different length, a title that promised something the video didn't deliver.</p>
+  <p>Check <b>average view duration</b> and the audience retention graph for those videos. A steep drop in the first 30 seconds means the opening doesn't match what the title and thumbnail promised.</p>
+
+  <h2>5. Rule out the rare causes last</h2>
+  <p>Only after the first four steps, check the things people usually blame first:</p>
+  <ul>
+    <li><b>A Community Guidelines strike or limited ads:</b> you would see a notice in Studio.</li>
+    <li><b>A change in your upload schedule:</b> a gap of several weeks often shows up as a slow, steady slide.</li>
+    <li><b>Your audience's interest moving on:</b> if a topic was hot last quarter, the drop may be the topic, not your channel.</li>
+  </ul>
+
+  <h2>Fix one thing, then wait</h2>
+  <p>Once you know the cause, change one thing: one title, one thumbnail, or the opening of your next video. Then give it about a week before you judge it. If you change three things at once, you will never know which one worked. <a href="guides/did-my-title-change-work.html">How to check a title change in 7 days</a>.</p>
+
+  <h2>Or let TubeDesk do the check</h2>
+  <p>TubeDesk reads your YouTube Studio data for you and tells you, in <a href="youtube-analytics-plain-english.html">plain English</a>, what is happening and the one thing to fix first. It needs no browser extension, nothing changes until you approve it, and any title, tag or description change can be undone in one click. It is free for one channel.</p>
+  <p><a class="pill" href="${APP}/check?ref=guide-views-drop">Check my channel &rarr;</a></p>
+  <p class="ap-note left">We do not sell your data, show ads, or use your YouTube data to train AI models. You can remove TubeDesk's access at any time in your <a href="https://myaccount.google.com/permissions">Google account settings</a>.</p>
+  <p>More free checks: the <a href="youtube-channel-audit.html">channel audit</a>, the <a href="youtube-title-checker.html">title checker</a>, and how to <a href="guides/find-outlier-videos.html">find outlier videos</a> in your niche.</p>
+
+  <h2>Questions</h2>
+  ${faq([
+    ['Is my channel shadowbanned?', 'Run the five checks above before you assume it. A Community Guidelines strike or limited ads shows as a notice in YouTube Studio, and the traffic source report shows which kind of view fell.'],
+    ['Should I delete videos that did badly?', 'No. Deleting a video does not fix the cause, and its views are gone for good. Fix the title and thumbnail, or leave it.'],
+    ['How long does a drop usually last?', 'It depends on the cause. A packaging fix can show up within a week; a topic that lost interest won\'t come back on its own.'],
+  ])}
   </article>` });
 
 for (const p of pages) { fs.mkdirSync(path.dirname(path.join(DOCS, p.file)), { recursive: true }); fs.writeFileSync(path.join(DOCS, p.file), page(p)); }
